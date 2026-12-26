@@ -46,20 +46,20 @@ try{
   }
   console.log('Two fares, wrong pier, arrival speed and lingering checks passed')
   const {rig,floatBoard}=await vite.ssrLoadModule('/src/stroke.ts')
-  const {Boarding,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
+  const {Docking,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
   const passenger=passengerRig(),sup=new Group()
   const dock=new Trip().target
   for(const heading of [0,Math.PI,12.4,-7]){
     const board=new Paddleboard()
     Object.assign(board,{x:dock.x+1,z:dock.z+2.7,heading,speed:.4})
-    const boarding=new Boarding(board)
+    const boarding=new Docking(board,false)
     const previous=new Vector3(dock.x,1.38,dock.z-.135)
     for(let i=1;i<=220;i++){
       const done=boarding.advance(1/60,board,dock)
       assert(!blocked(board.x,board.z))
       assert(Math.abs(board.heading-heading)<=Math.PI+1e-6)
       floatBoard(sup,board,i/60)
-      passenger.update(dock,sup,i/60,boarding.elapsed)
+      passenger.update(dock,sup,i/60,false,boarding)
       assert(passenger.root.position.distanceTo(previous)<.05,'passenger jumped between frames')
       previous.copy(passenger.root.position)
       if(done){
@@ -69,7 +69,34 @@ try{
       assert(i<220)
     }
   }
-  console.log('Docking, transfer continuity and seat alignment passed')
+  for(const heading of [0,Math.PI,-1.45,7]){
+    const fare=new Trip(),board=new Paddleboard()
+    fare.onboard=true
+    const pier=fare.target
+    Object.assign(board,{x:pier.x-1,z:pier.z+2.7,heading,speed:.49})
+    const arrival=new Docking(board,true)
+    floatBoard(sup,board,0)
+    passenger.update(pier,sup,0,true,null)
+    const previous=passenger.root.position.clone()
+    for(let i=1;i<=270;i++){
+      const done=arrival.advance(1/60,board,pier)
+      floatBoard(sup,board,i/60)
+      passenger.update(pier,sup,i/60,true,arrival)
+      assert(!blocked(board.x,board.z))
+      assert(passenger.root.position.distanceTo(previous)<.1,'jump while disembarking')
+      previous.copy(passenger.root.position)
+      assert.equal(fare.earnings,0)
+      if(done){
+        assert(previous.distanceTo(new Vector3(pier.x,1.38,pier.z-.135))<1e-6)
+        assert(fare.dropOff(board))
+        assert(!fare.dropOff(board))
+        assert.equal(fare.earnings,24)
+        break
+      }
+      assert(i<270)
+    }
+  }
+  console.log('Docking, boarding and west pier disembarkation passed')
   const group=new Group(),blade=new Vector3(),pose=rig(group)
   const {paddleLength}=await vite.ssrLoadModule('/src/sculpt.ts')
   const stance=group.getObjectByName('Stance').children[0].geometry.getAttribute('position')
@@ -247,6 +274,57 @@ try{
 const server=await preview({preview:{host:'127.0.0.1',port:4188}})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
+  // Seed the last metres of a fare only in this test server. Exercise the
+  // real frame loop and touch controls without a 198 m paddle in SwiftShader.
+  const west=await createServer({server:{host:'127.0.0.1',port:4190,hmr:false},plugins:[{
+    name:'west-pier-fixture',
+    transform(code,id){
+      if(id.endsWith('/src/main.ts'))return code+`
+        window.approachWest=()=>{
+          trip.onboard=true
+          player.x=trip.target.x+.72
+          player.z=trip.target.z+2.55
+          player.speed=.3
+          player.heading=followHeading=-.5
+          player.travelView=1
+        }
+        window.transferTime=()=>docking?.elapsed??0
+      `
+    }
+  }]})
+  try{
+    await west.listen()
+    const touch=await browser.newPage({hasTouch:true,viewport:{width:844,height:390}})
+    touch.on('pageerror',err=>console.error(err))
+    await touch.goto(west.resolvedUrls.local[0])
+    await touch.waitForFunction(()=>window.approachWest)
+    const begin=async()=>{
+      await touch.evaluate(()=>window.approachWest())
+      await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
+      assert(await touch.locator('.pad').first().isDisabled())
+      assert(await touch.locator('#pickup').isHidden())
+    }
+    await begin()
+    await touch.locator('#reset').tap()
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up'))
+    assert.equal(await touch.locator('#balance').textContent(),'€0.00')
+    await begin()
+    await touch.waitForFunction(()=>window.transferTime()>2.95)
+    await touch.locator('#pause').tap()
+    const frozenAt=await touch.evaluate(()=>window.transferTime())
+    assert(frozenAt>0)
+    await touch.screenshot({path:'disembarking.png'})
+    assert.equal(await touch.evaluate(()=>window.transferTime()),frozenAt)
+    assert.equal(await touch.locator('#balance').textContent(),'€0.00')
+    await touch.locator('#pause').tap()
+    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€24.00')
+    assert.match(await touch.locator('#goal').textContent(),/Pick up/)
+    assert(await touch.locator('#receipt').isVisible())
+    assert(await touch.locator('.pad').first().isEnabled())
+    await touch.screenshot({path:'arrived.png'})
+    await touch.close()
+    console.log('West pier touch, reset, pause and payment passed')
+  }finally{await west.close()}
   const page=await browser.newPage({viewport:{width:960,height:540}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

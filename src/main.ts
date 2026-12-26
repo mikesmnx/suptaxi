@@ -1,5 +1,5 @@
 import { Trip, fareEuros } from './trip'
-import { Boarding, passengerRig } from './passenger'
+import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
@@ -21,11 +21,11 @@ const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 const passenger=passengerRig()
 scene.add(passenger.root)
-passenger.update(trip.target,sup,0,0)
+passenger.update(trip.target,sup,0,false,null)
 const arrived=passenger.root.clone()
 arrived.visible=false
 scene.add(arrived)
-let boarding:Boarding|null=null
+let docking:Docking|null=null
 const pose=rig(sup)
 const blade=new T.Vector3()
 let followHeading=startHeading
@@ -134,7 +134,7 @@ function preset(i:number){
   Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=aerial?.09:.009
-  enableStrokes(i<2&&!paused&&!boarding)
+  enableStrokes(i<2&&!paused&&!docking)
   document.body.classList.toggle("shore",i===4)
   route.hidden=i<2||i===4
   route.classList.toggle('overlay',i===2)
@@ -146,15 +146,16 @@ function preset(i:number){
 buttons.forEach((b,i)=>b.onclick=()=>{
   if(i<5)return preset(i)
   paused=!paused
-  enableStrokes(view<2&&!paused&&!boarding)
+  enableStrokes(view<2&&!paused&&!docking)
   b.textContent=paused?'Resume':'Pause'
 })
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
   trip.onboard=false
+  dockedAt=-10
   paidUntil=0
   receipt.hidden=true
-  boarding=null
+  docking=null
   arrived.visible=false
   followHeading=startHeading
   speed.textContent='0.0 m/s'
@@ -175,8 +176,8 @@ const marker=document.querySelector<SVGSVGElement>('#waypoint')!
 const pickup=document.querySelector<HTMLButtonElement>('#pickup')!
 const balance=document.querySelector('#balance')!
 const receipt=document.querySelector<HTMLElement>('#receipt')!
-let boardedAt=0,paidUntil=0
-function checkArrival(){
+let dockedAt=-10,paidUntil=0
+function finishArrival(){
   const pier=trip.target
   if(!trip.dropOff(player))return
   arrived.position.set(pier.x,1.38,pier.z-.135)
@@ -185,12 +186,14 @@ function checkArrival(){
   receipt.textContent='Trip complete · +€'+fareEuros.toFixed(2)
   paidUntil=time+3.5
 }
-function boardPassenger(){
-  if(paused || view>=2 || boarding || trip.onboard || trip.status(player)!=='ready')return
+function startDocking(){
   enableStrokes(false)
-  boarding=new Boarding(player)
+  docking=new Docking(player,trip.onboard)
   arrived.visible=false
   pickup.hidden=true
+}
+function boardPassenger(){
+  if(!paused && view<2 && !docking && !trip.onboard && trip.status(player)==='ready')startDocking()
 }
 pickup.onclick=boardPassenger
 window.addEventListener('keydown',e=>{
@@ -199,11 +202,11 @@ window.addEventListener('keydown',e=>{
 const waypoint=new T.Vector3()
 function guide(){
   const distance=trip.distance(player)
-  const label=boarding?'Boarding…':(trip.onboard?'West pier':'Pick up')+' · '+Math.round(distance)+' m'
+  const label=docking?(docking.unloading?'Getting off…':'Boarding…'):(trip.onboard?'West pier':'Pick up')+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
   receipt.hidden=time>=paidUntil || view>=2
-  pickup.hidden=!!boarding || paused || view>=2 || status==='away' || (trip.onboard && status==='ready')
+  pickup.hidden=!!docking || paused || view>=2 || status==='away' || (trip.onboard && status==='ready')
   pickup.disabled=status!=='ready'
   const prompt=status==='slow'?'Slow down':matchMedia('(pointer:coarse)').matches?'Pick up':'Pick up · E'
   if(pickup.textContent!==prompt)pickup.textContent=prompt
@@ -214,7 +217,7 @@ function guide(){
   const offscreen=behind || Math.abs(waypoint.x)>1-80/innerWidth
   const left=offscreen?(side<0?34:innerWidth-34):(waypoint.x+1)*innerWidth/2
   const top=offscreen?innerHeight*.42:T.MathUtils.clamp((1-waypoint.y)*innerHeight/2,80,innerHeight-88)
-  marker.toggleAttribute('hidden',!!boarding || view>=2)
+  marker.toggleAttribute('hidden',!!docking || view>=2)
   marker.style.transform='translate('+(left-18)+'px,'+(top-18)+'px) rotate('+(offscreen?-90*side:0)+'deg)'
 }
 const target=new T.Vector3(),mirrorTarget=new T.Vector3(),lookAhead=new T.Vector3()
@@ -241,16 +244,17 @@ function frame(now:number){
   const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   time+=dt
   if(view<2 && !paused){
-    if(boarding){
-      if(boarding.advance(dt,player,trip.target)){
-        trip.board(player)
-        boardedAt=time
-        boarding=null
+    if(docking){
+      if(docking.advance(dt,player,trip.target)){
+        if(docking.unloading)finishArrival()
+        else trip.board(player)
+        dockedAt=time
+        docking=null
         enableStrokes(true)
       }
     }else{
       player.advance(dt)
-      checkArrival()
+      if(trip.onboard && trip.status(player)==='ready')startDocking()
     }
   }
   const reading=player.contact && trip.status(player)!=='ready'?'Turn':player.speed.toFixed(1)+' m/s'
@@ -259,7 +263,7 @@ function frame(now:number){
   if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
-  passenger.update(trip.target,sup,time,boarding?.elapsed??(trip.onboard?4:0))
+  passenger.update(trip.target,sup,time,trip.onboard,docking)
   pose(player,time,blade)
   uniforms.speed.value=player.speed
   // Expose the rendered contact side, independently of the input button.
@@ -274,8 +278,8 @@ function frame(now:number){
   previous=now
   // Ease from the concept framing to a chase view with the bow centred.
   const blend=view===0?player.travelView**2*(3-2*player.travelView):0
-  const reveal=view!==0?0:boarding?T.MathUtils.smoothstep(boarding.elapsed,0,1.32):
-    trip.onboard?1-T.MathUtils.smoothstep(time-boardedAt,1.8,3.1):0
+  const reveal=view!==0?0:docking?T.MathUtils.smoothstep(docking.elapsed,0,1.32):
+    1-T.MathUtils.smoothstep(time-dockedAt,1.8,3.1)
   const distance=(radius+blend*2.35)*(1-.24*reveal)*Math.max(1,Math.min(view===4?1.19:2.4,.82/camera.aspect))
   const tilt=Math.min(1.52,pitch+blend*.135)
   const horizontal=distance*Math.cos(tilt)

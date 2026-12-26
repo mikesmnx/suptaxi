@@ -16,7 +16,7 @@ You start about 9 metres from the passenger at the east landing. Follow the yell
 
 For the west pier, hold **Right** until the bow points along the coast with land on your right, then hold W or both touch buttons. Open **Route** or **Overhead** to check your white position arrow. These views and **Shore** suspend travel. After returning, press again to paddle.
 
-At the west pier, approach the yellow marker from open water. Slow to 0.5 m/s or less within 3.25 metres of the boarding gap. The passenger gets off automatically and you earn €24. Follow the marker back east for another pickup. Earnings last until you reload the page, including across **Reset**.
+At the west pier, approach the yellow marker from open water. Slow to 0.5 m/s or less within 3.25 metres of the boarding gap. The bow lines up automatically. While **Getting off…** is shown, paddling stops as the passenger turns, braces on the timber and climbs onto the pier. You earn €24 once the passenger settles on the pier. **Pause** freezes the transfer and **Reset** cancels an unfinished fare. Follow the marker back east for another pickup. Earnings last until you reload the page, including across **Reset**.
 
 **Turn** means the board reached an obstacle or the practice area boundary. Hold one side until you face clear water. **Reset** returns you to the start. **Pause** freezes movement and clears held inputs.
 
