@@ -150,6 +150,31 @@ body.shore aside{display:none}
   .credit{top:20px;left:50%;transform:translateX(-50%)}
   #minimap{top:54px;width:160px}
 }
+#station.orders{background:#ffca53;color:#08263d}
+#orders{width:min(440px,96vw);max-width:96vw;max-height:96dvh;padding:18px;border:1px solid #ffffff50;border-radius:22px;background:linear-gradient(155deg,#103e56,#061f35);color:white;box-shadow:0 12px 48px #001c36aa;overscroll-behavior:contain}
+#orders::backdrop{background:#041b3299}
+#orders h2{margin:0 0 14px;font-size:21px}
+#orders h2 small{display:block;color:#77e6da;font:700 11px system-ui;letter-spacing:.13em;text-transform:uppercase}
+#orders button{min-height:44px}
+#orders button:focus-visible{outline:2px solid white;outline-offset:1px}
+#closeOrders{position:absolute;top:10px;right:10px;width:44px;background:#ffffff13;font-size:23px;padding:0}
+#orderList{display:grid;gap:7px}
+#orderList button{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;border-radius:13px;border:1px solid #ffffff26;padding:10px 13px;background:#ffffff0c;font-size:16px}
+#orderList button:is(:hover,[aria-current=true]){background:#16536a;border-color:#ffca53}
+#orderList b{color:#ffce59;grid-area:1/2/3/3;font-size:21px}
+#orderList small{font-size:12px;color:#c3e5ee}
+#orderList i{font-style:normal;color:#77e6da}
+#cancelOrder{color:#ffda80;width:100%;margin-top:5px}
+@media(max-height:460px),(max-width:380px){
+  #orders{padding:10px 12px}
+  #orders h2{font-size:17px;margin-bottom:8px}
+  #closeOrders{top:4px;right:5px}
+  #orderList{gap:4px}
+  #orderList button{font-size:14px;padding:5px 10px}
+  #orderList b{font-size:18px}
+  #orderList small{font-size:11px}
+  #cancelOrder{margin:0}
+}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <div id="fastForward" hidden>
@@ -164,6 +189,12 @@ body.shore aside{display:none}
 <button id="minimap" aria-label="Minimap" aria-expanded="true"></button>
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
 <button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
+<dialog id="orders" aria-labelledby="orderTitle">
+  <h2 id="orderTitle"><small>Taxi station</small>Choose an order</h2>
+  <button id="closeOrders" aria-label="Close orders">×</button>
+  <div id="orderList"></div>
+  <button id="cancelOrder" hidden>Cancel current order</button>
+</dialog>
 <button id="auto" hidden aria-pressed="false"><strong>Auto</strong><small></small></button>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
 <div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>

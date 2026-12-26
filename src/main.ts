@@ -211,8 +211,46 @@ for(let i=0;i<48;i++){
   ray.style.animationDelay=-((i*31)%82)/100+'s'
   trails.append(ray)
 }
+const orders=document.querySelector<HTMLDialogElement>('#orders')!
+const orderList=document.querySelector<HTMLElement>('#orderList')!
+const cancelOrder=document.querySelector<HTMLButtonElement>('#cancelOrder')!
+const atStation=()=>stationDistance(player)<=3.25 && Math.abs(player.speed)<=.5
+function cancelReservation(){
+  trip.cancel()
+  trip.nearest(player)
+  paidUntil=0
+}
+document.querySelector<HTMLButtonElement>('#closeOrders')!.onclick=()=>orders.close()
+cancelOrder.onclick=()=>{
+  cancelReservation()
+  orders.close()
+}
+orders.onclose=()=>enableStrokes(view<2 && !paused && !docking && !pilot)
+function showOrders(){
+  enableStrokes(false)
+  paidUntil=0
+  cancelOrder.hidden=!trip.reserved
+  orderList.replaceChildren()
+  for(const {origin,destination,approach,metres,fare} of trip.orders(player)){
+    const row=document.createElement('button')
+    const selected=trip.reserved && trip.origin===origin
+    row.setAttribute('aria-current',String(selected))
+    row.innerHTML=`<strong>${berths[origin].name} <i>→</i> ${berths[destination].name}</strong>
+      <small>${selected?'Selected · ':''}${Math.round(approach)} m to pickup · ${Math.round(metres)} m trip</small>
+      <b>€${fare}</b>`
+    row.onclick=()=>{
+      trip.reserve(origin)
+      orders.close()
+    }
+    orderList.append(row)
+  }
+  if(!orderList.childElementCount)orderList.textContent='No orders available'
+  orders.showModal()
+}
 returnButton.onclick=()=>{
   if(trip.onboard || docking || paused || view>=2)return
+  if(!pilot && atStation())return showOrders()
+  if(trip.reserved)return cancelReservation()
   pilot=pilot?undefined:stationPilot()
   enableStrokes(!pilot)
   paidUntil=0
@@ -263,7 +301,7 @@ window.addEventListener('keydown',e=>{
 })
 const waypoint=new T.Vector3()
 function guide(){
-  if(view<2)updateMap(player,trip.onboard?trip.destination:-1)
+  if(view<2)updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1)
   const returning=!!pilot && !trip.onboard
   fastForward.hidden=!pilot || paused || view>=2
   if(!fastForward.hidden){
@@ -271,17 +309,22 @@ function guide(){
     if(rateLabel.textContent!==rate+'×')rateLabel.textContent=rate+'×'
   }
   const distance=returning?stationDistance(player):trip.distance(player)
-  const destination=returning?'Taxi station':trip.onboard?berths[trip.destination].name:'Pick up'
+  const destination=returning?'Taxi station':trip.onboard?berths[trip.destination].name:
+    trip.reserved?'Pick up · '+berths[trip.origin].name.replace(' pier',''):'Pick up'
   const slow=trip.onboard && !trip.auto && trip.status(player)==='slow'
   const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):destination+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
   receipt.hidden=time>=paidUntil || view>=2
   autoButton.hidden=!trip.onboard || !!docking || paused || view>=2
-  returnButton.hidden=trip.onboard || !!docking || paused || view>=2 || (!returning && stationDistance(player)<1)
-  const action=returning?'Take over':'Auto to station'
+  returnButton.hidden=trip.onboard || !!docking || paused || view>=2
+  const browse=!returning && atStation()
+  const action=returning?'Take over':browse?(trip.reserved?'Change order':'View orders'):
+    trip.reserved?'Cancel order':'Auto to station'
   if(returnButton.textContent!==action){
     returnButton.textContent=action
+    returnButton.title=action
+    returnButton.classList.toggle('orders',browse)
     returnButton.setAttribute('aria-pressed',String(returning))
   }
   pickup.hidden=returning || trip.onboard || !!docking || paused || view>=2 || status==='away'
@@ -312,7 +355,7 @@ for(const type of ['pointermove','wheel','click','resize']){
 }
 function frame(now:number){
   requestAnimationFrame(frame)
-  if(view===3 || ((paused||view===2)&&!dirty)){previous=now;return}
+  if(view===3 || ((paused||orders.open||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){
     scene.fog=null
@@ -325,10 +368,10 @@ function frame(now:number){
     previous=now
     return
   }
-  const realDt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  const realDt=paused||orders.open?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   const dt=view<2?playback.advance(realDt,pilot):realDt
   time+=dt
-  if(view<2 && !paused){
+  if(view<2 && !paused && !orders.open){
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
     if(docking){
       if(docking.advance(dt,player,trip.target)){

@@ -10,18 +10,37 @@ export const berths=landings.map(({x,z,name})=>({
 }))
 
 const initialOffers=()=>berths.map((_,i)=>i===1?0:(i+1)%berths.length)
+const price=(metres:number)=>Math.round(4+metres*.1)
 
 export class Trip {
   origin=1
   // Each pier keeps its offer until completion, then cycles through the other piers.
   private offers=initialOffers()
+  reserved=false
+  orders(player:Pick<Paddleboard,'x'|'z'>){
+    if(this.onboard)return []
+    return this.offers.map((destination,origin)=>{
+      const {pickup}=berths[origin]
+      const approach=Math.hypot(player.x-pickup.x,player.z-pickup.z)
+      const metres=routeDistance(origin,destination)
+      return {origin,destination,approach,metres,fare:price(metres)}
+    }).sort((a,b)=>a.approach-b.approach)
+  }
+  reserve(origin:number){
+    if(this.onboard || this.offers[origin]===undefined)return
+    this.origin=origin
+    this.reserved=true
+  }
+  cancel(){
+    this.reserved=false
+  }
   get destination(){return this.offers[this.origin]}
   get metres(){return routeDistance(this.origin,this.destination)}
-  get fare(){return Math.round(4+this.metres*.1)}
+  get fare(){return price(this.metres)}
   get autoFee(){return this.fare*autoPercent/100}
   get target(){return this.onboard?berths[this.destination].arrival:berths[this.origin].pickup}
   nearest(player:Pick<Paddleboard,'x'|'z'>){
-    if(this.onboard)return
+    if(this.onboard || this.reserved)return
     const distance=({pickup:p}:typeof berths[number])=>Math.hypot(p.x-player.x,p.z-player.z)
     this.origin=berths.reduce((best,b,i)=>distance(b)<distance(berths[best])?i:best,this.origin)
   }
@@ -36,6 +55,7 @@ export class Trip {
     this.assisted=true
   }
   reset(){
+    this.cancel()
     this.origin=1
     this.offers=initialOffers()
     this.auto=this.assisted=this.onboard=false
@@ -50,6 +70,7 @@ export class Trip {
   board(player:Paddleboard){
     this.nearest(player)
     if(this.onboard || this.status(player)!=='ready')return false
+    this.reserved=false
     this.onboard=true
     return true
   }

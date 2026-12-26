@@ -12,7 +12,7 @@ Use **Board** for a following camera or **Pier** for a side view. Each button na
 
 Tap and release before the blade enters the water for a full turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Forward power stays the same per stroke. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Tap Board to recenter.
 
-Passengers wait at four piers. From west to east they are West, Palm, East and Bay. You start near the east pier. When the board is empty, the yellow marker points to the closest pickup. Slow to 0.5 m/s or less within 3.25 metres of the passenger. The pickup button shows the destination, distance and fare. Tap it or press **E** to accept the order. The bow lines up and the passenger steps down and turns into the front seat. Paddling resumes when the marker switches to the destination. **Pause** freezes boarding and **Reset** cancels the order and returns you to the start.
+Passengers wait at four piers. From west to east they are West, Palm, East and Bay. You start near the east pier. When the board is empty, the yellow marker points to your reserved pickup or the closest waiting passenger. Slow to 0.5 m/s or less within 3.25 metres of the passenger. The pickup button shows the destination, distance and fare. Tap it or press **E** to accept the order. The bow lines up and the passenger steps down and turns into the front seat. Paddling resumes when the marker switches to the destination. **Pause** freezes boarding and **Reset** cancels the order and returns you to the start.
 
 Each pier rotates through the other three destinations as you complete its orders. The fare is €4 plus €0.10 per metre of straight-line distance between the piers, rounded to the nearest euro. Detours do not change it. Reset restores the initial offers.
 
@@ -21,6 +21,10 @@ The **minimap** keeps the coast at the top, with west on the left. The white arr
 Both Auto modes **fast-forward game time** from 1× to 4× over five real seconds. At 4×, one real second advances the game by four seconds. The speedometer still reports metres per in-game second. Pause freezes the ramp. Taking over, docking or reaching the station restores normal playback.
 
 **Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards and hands control back to you. The other paddlers stay at the station. They do not claim orders. Tap **Take over** to interrupt the return and regain pickup controls.
+
+**View orders** appears when you slow to 0.5 m/s or less within 3.25 metres of the station berth. The list pauses paddling and sorts offers by distance to pickup. Each row shows the pickup and destination, the distance to the passenger, the trip length and the full fare. Tap a row to reserve it. Close the list with × or Escape to keep your current selection.
+
+Use **Change order** at the station to switch or cancel. Paddle to the highlighted pickup and tap the boarding prompt or press **E**. The marker stays on the reserved pier until you board or select **Cancel order**. Canceling is free and restores nearby pickups and **Auto to station**.
 
 **Passenger Auto** appears once a passenger is seated. Tap **Auto** to let the paddler navigate to the destination and finish the order. Auto deducts 30% of the fare. For example, the €24 East–West trip pays **€16.80** after the €7.20 fee. Tap **Take over** to paddle manually. Resuming Auto on the same trip adds no extra fee. Pause and map views suspend both Auto modes along with travel. Reset cancels the order without charging you.
 
