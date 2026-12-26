@@ -124,6 +124,32 @@ body.shore aside{display:none}
 #coastViews button{min-height:40px;padding-inline:clamp(5px,2.1vw,16px)}
 @media(max-width:899px){body.shore #coastViews{bottom:68px}}
 @media(max-height:500px) and (min-width:630px){body.shore #coastViews{bottom:10px}}
+#minimap{position:fixed;left:12px;top:104px;width:254px;padding:0;overflow:hidden;background:linear-gradient(#126781,#082c4b 85%);border:1px solid #ffffff80;border-radius:16px;box-shadow:0 3px 14px #002b4755}
+#minimap svg{display:block;width:100%;fill:white}
+#minimap text{font:700 13px system-ui;text-anchor:middle;stroke:#08263d;stroke-width:3px;paint-order:stroke}
+#minimap .destination{fill:#ffce42}
+#minimap .destination circle{r:9;stroke:#ffce42;fill:#092a43;stroke-width:4}
+#minimap span,#minimap[aria-expanded=false] svg,body.shore #minimap,body:has(#route:not([hidden])) #minimap{display:none}
+#minimap[aria-expanded=false]{width:72px;height:44px;background:#08263de8}
+#minimap[aria-expanded=false] span{display:inline}
+@media(max-width:850px),(pointer:coarse),(max-height:500px){
+  #minimap{left:10px;top:83px;width:196px;border-radius:12px}
+}
+@media(max-height:500px) and (pointer:fine) and (min-width:851px){.credit{top:58px}}
+@media(max-width:730px){
+  #minimap{width:178px}
+  body:has(#minimap[aria-expanded=true]) #fastForward div{top:166px}
+}
+@media(max-height:310px){#minimap{width:152px;top:78px}}
+@media(min-width:540px) and (max-width:730px) and (max-height:500px){
+  body:has(#minimap[aria-expanded=true]) #fastForward div{top:58px;grid-template-columns:24px auto 38px;column-gap:5px;padding-left:6px}
+  #fastForward strong{font-size:11px}
+  #fastForward span{font-size:17px;line-height:38px}
+}
+@media(min-width:540px) and (max-width:629px) and (max-height:345px){
+  .credit{top:20px;left:50%;transform:translateX(-50%)}
+  #minimap{top:54px;width:160px}
+}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <div id="fastForward" hidden>
@@ -135,6 +161,7 @@ body.shore aside{display:none}
 <section id="route" hidden><svg role="img" aria-label="Molos shoreline with four landings and straight-line distance"></svg><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></section><a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg><span id="goal"></span></header>
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<button id="minimap" aria-label="Minimap" aria-expanded="true"></button>
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
 <button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
 <button id="auto" hidden aria-pressed="false"><strong>Auto</strong><small></small></button>

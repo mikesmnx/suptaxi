@@ -1,6 +1,7 @@
 import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
 import { Trip, berths, autoPercent } from './trip'
+import { minimap } from './minimap'
 import { riders, riderQueue } from './riders'
 import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
@@ -22,6 +23,8 @@ const scene=new T.Scene()
 scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
+const mapButton=document.querySelector<HTMLButtonElement>('#minimap')!
+const updateMap=minimap(mapButton)
 let pilot:ReturnType<typeof autoPilot>|undefined
 const playback=new AutoClock()
 // Build each figure once and move the same rig from seat to walkway.
@@ -260,6 +263,7 @@ window.addEventListener('keydown',e=>{
 })
 const waypoint=new T.Vector3()
 function guide(){
+  if(view<2)updateMap(player,trip.onboard?trip.destination:-1)
   const returning=!!pilot && !trip.onboard
   fastForward.hidden=!pilot || paused || view>=2
   if(!fastForward.hidden){
@@ -289,11 +293,14 @@ function guide(){
   const behind=waypoint.z>=0,side=waypoint.x<0?-1:1
   waypoint.applyMatrix4(camera.projectionMatrix)
   const offscreen=behind || Math.abs(waypoint.x)>1-80/innerWidth
-  const left=offscreen?(side<0?34:innerWidth-34):(waypoint.x+1)*innerWidth/2
-  // Keep the destination arrow clear of the playback badge on the horizon.
+  const inset=innerHeight<=345?102:34
+  const left=offscreen?(side<0?inset:innerWidth-inset):(waypoint.x+1)*innerWidth/2
+  // A turn indicator can land behind the map even when the target is offscreen.
+  const map=mapButton.getBoundingClientRect()
   const badge=fastForward.hidden?null:rateLabel.parentElement!.getBoundingClientRect()
-  const minTop=badge && left>badge.left-18 && left<badge.right+18?badge.bottom+22:80
-  const top=offscreen?innerHeight*.42:T.MathUtils.clamp((1-waypoint.y)*innerHeight/2,minTop,innerHeight-88)
+  const minTop=Math.max(80,left<map.right+18?map.bottom+22:0,
+    badge && left>badge.left-18 && left<badge.right+18?badge.bottom+22:0)
+  const top=T.MathUtils.clamp(offscreen?innerHeight*.42:(1-waypoint.y)*innerHeight/2,minTop,innerHeight-88)
   marker.toggleAttribute('hidden',!!docking || view>=2)
   marker.style.transform='translate('+(left-18)+'px,'+(top-18)+'px) rotate('+(offscreen?-90*side:0)+'deg)'
 }

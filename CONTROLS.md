@@ -16,6 +16,8 @@ Passengers wait at four piers. From west to east they are West, Palm, East and B
 
 Each pier rotates through the other three destinations as you complete its orders. The fare is €4 plus €0.10 per metre of straight-line distance between the piers, rounded to the nearest euro. Detours do not change it. Reset restores the initial offers.
 
+The **minimap** keeps the coast at the top, with west on the left. The white arrow shows your position and heading. The turquoise square marks the taxi station. While a passenger is aboard, a gold ring and dashed line point to the destination. Tap the map to collapse it and **Map +** to reopen it. The full **Route** and **Overhead** views keep north at the top.
+
 Both Auto modes **fast-forward game time** from 1× to 4× over five real seconds. At 4×, one real second advances the game by four seconds. The speedometer still reports metres per in-game second. Pause freezes the ramp. Taking over, docking or reaching the station restores normal playback.
 
 **Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards and hands control back to you. The other paddlers stay at the station. They do not claim orders. Tap **Take over** to interrupt the return and regain pickup controls.

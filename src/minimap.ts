@@ -1,0 +1,61 @@
+import { beach, landings, lookouts, reefs, scenePoint, segments, shore, station } from './route'
+import type { Paddleboard } from './paddling'
+
+// Keep the coastline horizontal and show the whole playable bay at one scale.
+type Point={x:number,z:number}
+const px=(p:Point)=>97+p.x*.36
+const py=(p:Point)=>53+p.z*.36
+const points=(path:Point[])=>path.map(p=>px(p)+','+py(p)).join(' ')
+
+export function minimap(button:HTMLButtonElement){
+  button.innerHTML=`
+    <svg viewBox="0 0 262 108" aria-hidden="true">
+      <g fill="#458982" stroke="#90d5bb" stroke-width="1.5">
+        <polygon points="-100,-100 ${points(shore.map(scenePoint))} 300,-100"/>
+        ${[...lookouts,beach].map(p=>`<polygon points="${points(p)}"/>`).join('')}
+      </g>
+      <g stroke="#c6e4da" stroke-width="2" fill="none" stroke-linecap="round">
+        ${segments.map(({a,b})=>`<polyline points="${points([a,b])}"/>`).join('')}
+        ${reefs.map(path=>`<polyline stroke="#709faa" points="${points(path)}"/>`).join('')}
+      </g>
+      <line stroke="#ffce42" stroke-width="2" stroke-dasharray="3 4" visibility="hidden"/>
+      ${landings.map((p,i)=>`<g class="pier" transform="translate(${px(p)} 0)">
+        <circle cy="${py(p)}" r="5" stroke="#08263d" stroke-width="2"/>
+        <text x="${i===0?-5:i===2?4:0}" y="16">${p.name.replace(' pier','')}</text>
+      </g>`).join('')}
+      <g class="rank" transform="translate(${px(station)} ${py(station)})">
+        <rect x="-7" y="-7" width="14" height="14" rx="3" fill="#42e8db" stroke="#08263d" stroke-width="2"/>
+        <text y="31">Taxi station</text>
+      </g>
+      <path class="player" d="M0 -10 L7 8 L0 5 L-7 8 Z" fill="white" stroke="#071d34" stroke-linejoin="round" stroke-width="2"/>
+      <path d="M237 93h13" stroke="white" stroke-width="3" stroke-linecap="round"/>
+    </svg><span>Map +</span>`
+  const arrow=button.querySelector('.player')!
+  const line=button.querySelector('line')!
+  const pins=button.querySelectorAll('.pier')
+  let active=-1
+  button.onclick=()=>{
+    const expanded=button.getAttribute('aria-expanded')!=='true'
+    button.setAttribute('aria-expanded',String(expanded))
+  }
+  return (player:Paddleboard,destination:number)=>{
+    if(destination!==active){
+      pins[active]?.classList.remove('destination')
+      active=destination
+      const target=landings[active]
+      line.setAttribute('visibility',target?'visible':'hidden')
+      if(target){
+        pins[active].classList.add('destination')
+        line.setAttribute('x2',String(px(target)))
+        line.setAttribute('y2',String(py(target)))
+      }
+      button.setAttribute('aria-label','Minimap'+(target?', destination '+target.name:''))
+    }
+    const x=String(px(player)),y=String(py(player))
+    arrow.setAttribute('transform',`translate(${x} ${y}) rotate(${player.heading*180/Math.PI})`)
+    if(active>=0){
+      line.setAttribute('x1',x)
+      line.setAttribute('y1',y)
+    }
+  }
+}
