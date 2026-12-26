@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { riders, type Rider } from './riders'
 import { passengerParts } from './sculpt'
 import { decks } from './route'
 import { surface } from './surface'
@@ -70,14 +71,17 @@ export class Docking {
   }
 }
 
-export function passengerRig(west=false){
-  const p=passengerParts(west)
-  const {path,length,pier}=walks[west?1:0]
-  function deckHeight(p:T.Vector3){
+export function passengerRig(rider:Rider=riders[0]){
+  const p=passengerParts(rider)
+  const {width,height}=rider
+  function deckHeight(p:T.Vector3,pier:Pier){
     return Math.abs(p.x-pier.x)<4 && Math.abs(p.z-pier.z)<2.2?1.26:1.24
   }
   const mesh=(smooth:typeof p.head)=>surface({hard:new Float32Array(),smooth},'joint')
   const root=mesh(p.hips),body=mesh(p.trunk),head=mesh(p.head)
+  root.name=rider.style
+  body.scale.set(width,height,1)
+  head.scale.set(1/width,1/height,1)
   root.add(body)
   body.add(head)
   head.position.set(0,.633,-.044)
@@ -159,7 +163,7 @@ export function passengerRig(west=false){
       foot.rotation.x=-.58*(1-lowerBody)*(1-support*release)
       pole.set(.34*s,1,-1)
       bend(thigh,shin,foot.position,.36,.35)
-      base.set(s*.179,.438,-.009).applyQuaternion(body.quaternion)
+      base.set(s*.179*width,.438*height,-.009).applyQuaternion(body.quaternion)
       hand.position.set(s*(.271+.268*reach),-.085+.278*reach+s*.064*reach,
         .102+.098*lean-.25*reach*turn)
       if(support>0){
@@ -173,16 +177,18 @@ export function passengerRig(west=false){
     }
   }
   const tangent=new T.Vector3(),from=new T.Vector3(),to=new T.Vector3()
-  function footprint(distance:number,s:number,out:T.Vector3){
+  function footprint({path,length,pier}:typeof walks[number],distance:number,s:number,out:T.Vector3){
     const u=T.MathUtils.clamp(distance/length,0,1)
     path.getPointAt(u,out)
     path.getTangentAt(u,tangent)
     out.x-=s*.107*tangent.z
     out.z+=s*.107*tangent.x
-    out.y=deckHeight(out)+.059
+    out.y=deckHeight(out,pier)+.059
   }
 
-  function depart(seconds:number,time:number){
+  function depart(seconds:number,time:number,destination=0){
+    const walk=walks[destination]
+    const {path,length,pier}=walk
     const tuck=smoothstep(seconds,.18,.84)
     const pivot=smoothstep(seconds,.69,1.31)
     const stand=smoothstep(seconds,1.23,2.1)
@@ -198,7 +204,7 @@ export function passengerRig(west=false){
     root.rotation.set(0,lerp(PI,yaw,pivot),0)
     root.position.x+=.30*(1-stand)
     root.position.z+=.275*(1-pivot)
-    root.position.y=deckHeight(root.position)+.12+.103*tuck+.49*stand
+    root.position.y=deckHeight(root.position,pier)+.12+.103*tuck+.49*stand
       +.032*gait*sin(PI*steps)**2
     body.rotation.set(-.04-.45*push+.017*sin(time*2.7),.12*swing,.025*sin(time*1.6)+.033*swing)
     head.rotation.set(-.07+.24*push+.03*cos(time*1.4),.23*sin(time*.95)+.43*sin(PI*pivot),.054*sin(time*1.7))
@@ -208,8 +214,8 @@ export function passengerRig(west=false){
       const offset=s>0?0:1
       const beat=2*Math.floor((steps-offset)/2)+offset
       const phase=smoothstep(steps-beat,0,1)
-      footprint((beat-1)*stride,s,from)
-      footprint((beat+1)*stride,s,to)
+      footprint(walk,(beat-1)*stride,s,from)
+      footprint(walk,(beat+1)*stride,s,to)
       // The planks are 2 cm higher than the connecting walkway.
       const rise=Math.abs(from.y-to.y)
       from.lerp(to,phase)
@@ -221,7 +227,7 @@ export function passengerRig(west=false){
       base.set(s*.102,0,0)
       pole.set(.34*s,1,-1)
       bend(thigh,shin,foot.position,.36,.35)
-      base.set(s*.179,.438,-.009).applyQuaternion(body.quaternion)
+      base.set(s*.179*width,.438*height,-.009).applyQuaternion(body.quaternion)
       hand.position.set(s*(.271-.057*stand),-.085+.103*push+.042*swing*swing,
         .102-.144*stand-.176*s*swing-.32*push)
       hand.rotation.z=-s*(.38*push+1.28*stand)
@@ -230,5 +236,5 @@ export function passengerRig(west=false){
     }
     return distance<length
   }
-  return {root,update,depart}
+  return {rider,root,update,depart}
 }

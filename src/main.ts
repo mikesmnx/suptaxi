@@ -1,5 +1,6 @@
 import { autoPilot } from './auto'
 import { Trip, berths, autoPercent, autoFee, fareEuros } from './trip'
+import { riders, riderQueue } from './riders'
 import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
@@ -21,14 +22,23 @@ scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 let pilot:ReturnType<typeof autoPilot>|undefined
-// Keep a separate walking figure so the next pickup can begin immediately.
-const passengers=berths.map((_,i)=>passengerRig(i===0))
-const walkers=berths.map((_,i)=>passengerRig(i===0))
-const walkingTime=[0,0]
-for(const [i,walker] of walkers.entries()){
-  walker.root.visible=false
-  scene.add(passengers[i].root,walker.root)
+// Build each figure once and move the same rig from seat to walkway.
+const roster=riders.map(rider=>passengerRig(rider))
+for(const person of roster){
+  person.root.visible=false
+  scene.add(person.root)
 }
+const drawRider=riderQueue()
+function nextPassenger(){
+  const busy=new Set(roster.filter(p=>p.root.visible).map(p=>p.rider))
+  const next=drawRider(busy)
+  const person=roster.find(p=>p.rider===next)!
+  person.root.visible=true
+  return person
+}
+const passengers=berths.map(()=>nextPassenger())
+const walkers=berths.map(():ReturnType<typeof passengerRig>|null=>null)
+const walkingTime=[0,0]
 let docking:Docking|null=null
 const pose=rig(sup)
 const blade=new T.Vector3()
@@ -161,7 +171,8 @@ document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   paidUntil=0
   receipt.hidden=true
   docking=null
-  for(const walker of walkers)walker.root.visible=false
+  for(const walker of walkers)if(walker)walker.root.visible=false
+  walkers.fill(null)
   followHeading=startHeading
   speed.textContent='0.0 m/s'
   preset(0)
@@ -201,7 +212,10 @@ function finishArrival(){
   if(!trip.dropOff(player))return
   pilot=undefined
   walkingTime[origin]=0
-  walkers[origin].root.visible=true
+  const previous=walkers[origin]
+  if(previous)previous.root.visible=false
+  walkers[origin]=passengers[origin]
+  passengers[origin]=nextPassenger()
   balance.textContent='€'+trip.earnings.toFixed(2)
   receipt.textContent=(payout<fareEuros?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
   paidUntil=time+3.5
@@ -266,7 +280,7 @@ function frame(now:number){
   const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   time+=dt
   if(view<2 && !paused){
-    walkers.forEach((walker,i)=>{if(walker.root.visible)walkingTime[i]+=dt})
+    walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
     if(docking){
       if(docking.advance(dt,player,trip.target)){
         if(docking.unloading)finishArrival()
@@ -291,7 +305,10 @@ function frame(now:number){
     if(i===trip.origin)passenger.update(trip.target,sup,time,trip.onboard,docking)
     else passenger.update(berths[i].pickup,sup,time,false,null)
     const walker=walkers[i]
-    if(walker.root.visible)walker.root.visible=walker.depart(walkingTime[i],time)
+    if(walker && !walker.depart(walkingTime[i],time,1-i)){
+      walker.root.visible=false
+      walkers[i]=null
+    }
   })
   pose(player,time,blade)
   uniforms.speed.value=player.speed

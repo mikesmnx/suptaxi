@@ -1,3 +1,4 @@
+import {writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import {preview,createServer} from 'vite'
 import {Box3,Triangle,Vector3,Group} from 'three'
@@ -35,6 +36,14 @@ try{
     assert.equal(order.earnings,16.8)
     assert.equal(order.payout,24)
     console.log('Auto from',x,z,'in',Math.round(t),'s')
+  }
+  const {riders,riderQueue}=await vite.ssrLoadModule('/src/riders.ts')
+  const draw=riderQueue(),active=[]
+  for(let i=0;i<80;i++){
+    const next=draw(new Set(active.slice(-4)))
+    assert(next && !active.slice(-4).includes(next))
+    active.push(next)
+    if(i%riders.length===riders.length-1)assert.equal(new Set(active.slice(-riders.length)).size,riders.length)
   }
   const {Docking,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
   const roundTrip=new Trip(),supTaxi=new Paddleboard()
@@ -150,6 +159,17 @@ try{
   const soles=[]
   for(let i=0;i<stance.count;i++)if(stance.getY(i)<.25)soles.push([i,stance.getX(i),stance.getY(i),stance.getZ(i)])
   assert(soles.length>0)
+  const seatedBounds=riders.map(rider=>{
+    const model=passengerRig(rider)
+    const board=new Group(),bounds=new Box3()
+    for(let i=0;i<16;i++){
+      model.update(dock,board,i*.5,true,null)
+      bounds.expandByObject(model.root,true)
+    }
+    assert(bounds.min.y>.16 && bounds.max.y<1.32 && bounds.min.z> -1.75)
+    return bounds
+  })
+  const sample=new Vector3()
   const paddle=group.getObjectByName('Paddle'),shaft=new Vector3()
   const torso=group.getObjectByName('Torso')
   for(const side of ['left','right'])for(const reverse of [true,false]){
@@ -173,6 +193,10 @@ try{
         const p=paddle.position
         const radius=d>paddleLength*.7?.11:.02
         const gap=Math.hypot(p.x+shaft.x*d,p.z+shaft.z*d+.946)
+        sample.copy(p).addScaledVector(shaft,d)
+        for(const [j,box] of seatedBounds.entries()){
+          assert(box.distanceToPoint(sample)>radius,'paddle near '+riders[j].style)
+        }
         assert(gap>.30+radius || p.y+shaft.y*d>1.25+radius,'paddle crossed the passenger')
       }
     }
@@ -313,12 +337,12 @@ try{
     if(box.min.y>1.23 && box.max.y<1.27)planks.push(tri)
     if(box.min.y>1.3 && box.max.y<2.4)rails.push(tri)
   }
-  for(const [index,rider] of [passenger,passengerRig(true)].entries()){
+  for(const [index,rider] of [passenger,passengerRig(riders[1])].entries()){
     const foot=rider.root.getObjectByName('Right foot')
     const last=new Vector3(),contact=new Vector3(),nearest=new Vector3()
     for(let i=0;i<1300;i++){
       const t=i/10
-      const walking=rider.depart(t,t)
+      const walking=rider.depart(t,t,index)
       const p=rider.root.position
       if(i===0)assert(p.distanceTo(new Vector3(landings[index].x,1.38,landings[index].z+2.065))<1e-5)
       if(i>0)assert(p.distanceTo(last)<.18,'walking discontinuity')
@@ -335,9 +359,9 @@ try{
       }
       assert(i<1299)
     }
-    rider.depart(2.56,0)
+    rider.depart(2.56,0,index)
     foot.getWorldPosition(contact)
-    rider.depart(2.9,0)
+    rider.depart(2.9,0,index)
     assert(foot.getWorldPosition(nearest).distanceTo(contact)<1e-5,'stance foot slid')
   }
   console.log('Stand, foot planting and both walkway clearances passed')
@@ -388,7 +412,41 @@ try{
           player.heading=followHeading=0
           player.speed=0
         }
-        window.walkTime=()=>walkers[1].root.visible?walkingTime[1]:-1
+        window.faces=()=>({
+          waiting:passengers.map(p=>p.root.name),
+          walking:walkers.map(p=>p?.root.name),
+          visible:roster.filter(p=>p.root.visible).map(p=>p.root.name)
+        })
+        window.lineup=()=>{
+          view=3
+          const studio=new T.Scene()
+          const lens=new T.OrthographicCamera(-3.65,3.65,1.08,-1.08,.1,30)
+          lens.position.set(0,2.4,8)
+          lens.lookAt(0,1.35,0)
+          const light=new T.DirectionalLight(0xffe2bf,2.7)
+          light.position.set(-4,6,4)
+          light.castShadow=true
+          light.shadow.mapSize.set(2048,2048)
+          light.shadow.normalBias=.004
+          studio.add(light,new T.HemisphereLight(0xfffaff,0x939be4,1.85))
+          const floor=new T.Mesh(new T.BoxGeometry(20,1,20),new T.MeshStandardMaterial({color:0x9acdd9}))
+          floor.receiveShadow=true
+          studio.add(floor)
+          studio.background=new T.Color(0xaccfe4)
+          roster.forEach((p,i)=>{
+            p.update({x:(i-3.5)*.88,z:.135},sup,i*.6,false,null)
+            p.root.visible=true
+            const bench=new T.Mesh(new T.BoxGeometry(.8,.71,.65),new T.MeshStandardMaterial({color:0xd29154}))
+            bench.position.set(p.root.position.x,.855,-.185)
+            bench.receiveShadow=true
+            studio.add(bench,p.root)
+          })
+          renderer.setSize(1460,432)
+          renderer.shadowMap.needsUpdate=true
+          renderer.render(studio,lens)
+          return canvas.toDataURL()
+        }
+        window.walkTime=()=>walkers[1]?walkingTime[1]:-1
         window.transferTime=()=>docking?.elapsed??0
       `
     }
@@ -453,16 +511,25 @@ try{
     await touch.screenshot({path:'auto-paid.png'})
     const pickup=touch.locator('#pickup')
     assert.match(await pickup.textContent(),/East pier/)
+    const beforeReturn=await touch.evaluate(()=>window.faces())
+    assert.equal(new Set(beforeReturn.visible).size,3)
     await pickup.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
     assert.match(await auto.textContent(),/30%/)
     assert.equal(await auto.getAttribute('aria-pressed'),'false')
+    assert.deepEqual(await touch.evaluate(()=>window.faces()),beforeReturn)
     await touch.screenshot({path:'return-order.png'})
     await touch.evaluate(()=>window.nearEast())
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
     await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€64.80')
     assert.match(await pickup.textContent(),/West pier/)
+    const afterReturn=await touch.evaluate(()=>window.faces())
+    assert.equal(afterReturn.walking[0],beforeReturn.waiting[0])
+    assert.equal(afterReturn.waiting[1],beforeReturn.waiting[1])
+    assert(!beforeReturn.visible.includes(afterReturn.waiting[0]))
     await touch.screenshot({path:'east-return.png'})
+    const lineup=await touch.evaluate(()=>window.lineup())
+    await writeFile('passengers.png',Buffer.from(lineup.split(',')[1],'base64'))
     await touch.close()
     console.log('West pier touch, reset, pause and payment passed')
   }finally{await west.close()}
