@@ -9,7 +9,21 @@ const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server
 try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
   const {Trip,berths}=await vite.ssrLoadModule('/src/trip.ts')
-  const {autoPilot}=await vite.ssrLoadModule('/src/auto.ts')
+  const {autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
+  const {station,stationDistance,waitingBoards}=await vite.ssrLoadModule('/src/route.ts')
+  assert(blocked(station.x,station.z))
+  for(const p of waitingBoards)assert(blocked(p.x,p.z))
+  for(const {x,z} of [{x:0,z:0},...berths.map(b=>({x:b.arrival.x,z:b.arrival.z+2.06})),
+    {x:station.x,z:station.z-7},{x:station.x+22,z:station.z+19},{x:311,z:-46}]){
+    const board=new Paddleboard(),pilot=stationPilot()
+    Object.assign(board,{x,z})
+    for(let i=0;i<3500 && !stopAtStation(board);i++){
+      board.advance(.1,pilot)
+      assert(!board.contact,'station collision from '+x+' at '+board.x+','+board.z)
+    }
+    assert(stationDistance(board)<=.4 && board.speed===0,'missed station from '+x+' at '+JSON.stringify(board))
+  }
+  console.log('Free station Auto from spawn, both piers, open water and breakwaters passed')
   for(const [x,z,heading,dt] of [[1,-6.74,0,1/30],[1,-6.74,0,.1],[-72,-21,2.4,.05],
     [-218,-6,4,.1],[311,-46,-2,.1],[-183,47,-.6,.1]]){
     const order=new Trip(),board=new Paddleboard()
@@ -390,6 +404,12 @@ try{
     name:'west-pier-fixture',
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
+        window.nearStation=()=>{
+          player.x=station.x
+          player.z=station.z+11
+          player.heading=followHeading=0
+          player.travelView=1
+        }
         window.approachWest=()=>{
           trip.onboard=true
           player.x=trip.target.x+.72
@@ -457,6 +477,24 @@ try{
     touch.on('pageerror',err=>console.error(err))
     await touch.goto(west.resolvedUrls.local[0])
     await touch.waitForFunction(()=>window.approachWest)
+    const stationButton=touch.locator('#station')
+    await touch.evaluate(()=>window.nearStation())
+    await stationButton.tap()
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Taxi station'))
+    assert(await touch.locator('.pad').first().isDisabled())
+    await stationButton.tap()
+    assert(await touch.locator('.pad').first().isEnabled())
+    await stationButton.tap()
+    await touch.locator('#pause').tap()
+    await stationButton.waitFor({state:'hidden'})
+    await touch.locator('#pause').tap()
+    assert(await touch.locator('.pad').first().isDisabled())
+    await touch.waitForFunction(()=>document.querySelector('#receipt').textContent.includes('Taxi station'))
+    assert(await touch.locator('.pad').first().isEnabled())
+    assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
+    assert.equal(await touch.locator('#balance').textContent(),'€0.00')
+    await touch.screenshot({path:'station.png'})
+    await touch.locator('#reset').tap()
     const begin=async()=>{
       await touch.evaluate(()=>window.approachWest())
       await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
@@ -515,6 +553,7 @@ try{
     assert.equal(new Set(beforeReturn.visible).size,3)
     await pickup.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
+    assert(await stationButton.isHidden())
     assert.match(await auto.textContent(),/30%/)
     assert.equal(await auto.getAttribute('aria-pressed'),'false')
     assert.deepEqual(await touch.evaluate(()=>window.faces()),beforeReturn)
@@ -593,6 +632,7 @@ try{
   await page.getByText('Route',{exact:true}).click()
   assert(await page.locator('#route').isVisible())
   assert.equal(await page.locator('#route polyline').count(),8)
+  assert(await page.getByText('Taxi station',{exact:true}).isVisible())
   await shot('molos-route')
   await page.getByText('Board',{exact:true}).click()
   assert(await page.locator('#route').isHidden())
@@ -654,6 +694,10 @@ try{
     await phone.screenshot({path:'skyline-'+width+'.png'})
     await phone.getByRole('button',{name:'Board',exact:true}).tap()
     assert(await phone.locator('#coastViews').isHidden())
+    await phone.locator('#station').tap()
+    await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Taxi station'))
+    await phone.locator('#reset').tap()
+    await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up'))
     const left=phone.locator('[data-stroke=left]'),right=phone.locator('[data-stroke=right]')
     await phone.evaluate(()=>{
       window.monitor?.disconnect()

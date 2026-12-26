@@ -25,6 +25,11 @@ export function scenePoint(p:typeof east){
 }
 export const decks=piers.map(path=>path.map(scenePoint))
 export const landings=[west,east].map(scenePoint)
+// A floating rank offshore of the passenger corridor, with an open central berth.
+export const station={x:(landings[0].x+landings[1].x)/2,z:37}
+export const stationBerth={x:station.x,z:station.z+5.4}
+export const waitingBoards=[-1,1].map(side=>({x:station.x+side*4.45,z:station.z+2.6,side}))
+export const stationDistance=(p:Point)=>Math.hypot(p.x-stationBerth.x,p.z-stationBerth.z)
 export const segments=decks.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b})))
 
 type Point=typeof east
@@ -87,8 +92,12 @@ export function drawRoute(svg:SVGSVGElement,overlay=false,board={x:0,z:0,heading
     </g>
     </g>
     <path d="M${a} ${b} L${eastX} ${eastY}" stroke="#fff" stroke-dasharray="4 6" stroke-width="2"/>
-    <text x="${(a+eastX)/2+12}" y="${(b+eastY)/2+10}" fill="white">${Math.round(span)} m</text>
+    <g transform="translate(${(a+eastX)/2-36} ${(b+eastY)/2-9})">
+      <rect x="-26" y="-12" width="52" height="23" rx="8" fill="#08263de6"/>
+      <text y="4" text-anchor="middle" fill="white">${Math.round(span)} m</text>
+    </g>
     ${marker(west,'West pier')}${marker(east,'East landing')}
+    ${marker(toMap(station),'Taxi station')}
     <g transform="translate(${point(player).join(' ')}) rotate(${(board.heading-bearing)*180/Math.PI})">
       <path d="M0 -10 L7 7 L0 4 L-7 7 Z" fill="#fff" stroke="#103951" stroke-width="2"/>
     </g>

@@ -694,6 +694,60 @@ export function sailboat(){
   }
   return complete()
 }
+export function taxiPontoon(){
+  const navy=0x143952,teal=0x058c96,yellow=0xffbb16,cream=0xfff0ce,wood=0xb65f32
+  box(0,.09,0,6.32,.53,3.98,navy)
+  box(0,.25,0,6.37,.085,4.02,yellow)
+  for(let i=0;i<20;i++)box(0,.397,i*.2-1.9,6.4,.1,.195,i%3?0xe49654:0xf5b66d)
+  // Slatted kiosk, counter, roof supports and mooring posts.
+  box(0,.87,-.27,3.68,.83,1.66,teal)
+  for(let i=-9;i<=9;i++)box(i*.19,.87,.57,.17,.81,.04,i%2?0x129da5:0x088891)
+  box(0,1.31,-.27,3.98,.12,1.89,wood)
+  box(0,1.37,-.27,4,.055,1.9,cream)
+  for(const s of [-1,1]){
+    for(const z of [-1.03,.48]){
+      box(s*1.72,1.94,z,.118,1.89,.118,cream)
+      sweep([s*1.72,2.18,z],[s*1.28,2.69,z],[[0,.049],[1,.049]],wood)
+    }
+    for(const z of [-1.75,1.75]){
+      taper(s*2.96,.29,z,.105,.093,.7,navy)
+      taper(s*2.96,.87,z,.111,.108,.13,yellow)
+    }
+    for(const x of [1.01,2.55]){
+      oval(x*s,.24,2.04,.115,.22,.11,0xf5f2cb)
+      sweep([x*s,.44,1.8],[x*s,.36,2.07],[[0,.019],[1,.019]],navy)
+    }
+    // A rope rail leaves the seaward edge open.
+    for(let i=0;i<10;i++){
+      const knot=(t:number):V=>[s*2.96,.87-.23*sin(PI*t),-1.75+3.5*t]
+      sweep(knot(i/10),knot((i+1)/10),[[0,.024],[1,.024]],cream,6)
+    }
+  }
+  // Pitched canvas awning with scalloped trim.
+  for(let i=0;i<13;i++){
+    const x=(i-6)*.36,c=i%2?cream:yellow
+    for(const side of [-1,1]){
+      const edge=side*1.46-.26
+      quad([x-.18,3.38,-.26],[x+.18,3.38,-.26],[x+.18,2.78,edge],[x-.18,2.78,edge],c)
+      box(x,2.69,edge,.36,.19,.038,c)
+      oval(x,2.61,edge,.18,.1,.025,c)
+    }
+  }
+  for(const s of [-1,1])tri([s*2.34,2.78,-1.72],[s*2.34,3.38,-.26],[s*2.34,2.78,1.2],teal)
+  box(0,3.38,-.26,4.75,.072,.076,navy)
+  // Roof pennant and a chilled drinks chest beside the counter.
+  taper(-1.78,3.33,-.26,.033,.026,1.28,navy)
+  tri([-1.78,4.58,-.26],[-1.78,4.01,-.26],[-.65,4.31,-.2],0xff511e)
+  box(2.4,.702,.49,.79,.51,.66,0xe75037)
+  box(2.4,.99,.49,.82,.1,.69,cream)
+  box(2.4,.868,.838,.16,.13,.033,navy)
+  for(let i=0;i<3;i++){
+    taper(1.05+i*.17,1.4,.37,.056,.046,.21,0x71dafa)
+    taper(1.05+i*.17,1.61,.37,.036,.034,.045,cream)
+  }
+  return complete()
+}
+
 export function board(){
   // Rounded inflatable rail, tapered nose, raised traction pad.
   const point=(i:number,y:number,r:number):V=>{

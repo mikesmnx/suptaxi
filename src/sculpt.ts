@@ -78,8 +78,8 @@ function legs(s:number,skin:number,navy:number){
 }
 
 // The hip, neck and shoulders are the animation pivots in stroke.ts.
-export function paddlerParts(){
-  const skin=0xf59a60,navy=0x20345a,teal=0x058da0,orange=0xff7416
+export function paddlerParts(orange=0xff7416,teal=0x058da0){
+  const skin=0xf59a60,navy=0x20345a
   for(const s of [-1,1]){
     legs(s,skin,navy)
     const x=.21*s,z=.57-.104*s

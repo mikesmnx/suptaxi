@@ -83,6 +83,10 @@ body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 :is(#pickup,#auto){position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;min-height:46px;font-size:15px;white-space:nowrap}
 #auto{display:inline-flex;align-items:center;gap:9px;padding:8px 16px}
 #auto[hidden]{display:none}
+#station{position:fixed;right:22px;top:76px;background:#08263de8;color:#ffda80;border:1px solid #ffca53;min-height:44px;font-size:13px}
+#station[aria-pressed=true]{background:#ffca53;color:#102f45}
+body:has(#route:not([hidden])) #station,body.shore #station{display:none}
+@media(max-width:850px),(pointer:coarse){#station{right:10px;top:58px;font-size:12px;padding:8px 11px}}
 #auto small{font-size:12px;font-weight:600}
 #auto[aria-pressed=true]{color:white;background:#08263de8;border:1px solid #ffca53}
 #auto[aria-pressed=true] strong{color:#ffda80}
@@ -109,6 +113,7 @@ body.shore aside{display:none}
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg><span id="goal"></span></header>
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
+<button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
 <button id="auto" hidden aria-pressed="false"><strong>Auto</strong><small></small></button>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
 <div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>

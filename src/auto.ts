@@ -1,4 +1,5 @@
 import { blocked, catchTime, exitTime, drag, thrust, type AutoStroke, type Paddleboard } from './paddling'
+import { stationBerth, stationDistance } from './route'
 
 type Point={x:number,z:number}
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -44,6 +45,21 @@ function route(start:Point,goal:Point):Point[]{
 export function autoPilot(destination:Point){
   const berth={x:destination.x,z:destination.z+2.55}
   const approach={x:destination.x,z:destination.z+9}
+  return navigate(berth,approach,false)
+}
+
+export function stationPilot(){
+  return navigate(stationBerth,{x:stationBerth.x,z:stationBerth.z+6},true)
+}
+
+export function stopAtStation(board:Paddleboard){
+  if(stationDistance(board)>.4 || Math.abs(board.speed)>.3)return false
+  board.speed=board.turn=0
+  board.contact=false
+  return true
+}
+
+function navigate(berth:Point,approach:Point,align:boolean){
   let path:Point[]|undefined
   let strokes=0
   return (board:Paddleboard):AutoStroke|undefined=>{
@@ -56,7 +72,8 @@ export function autoPilot(destination:Point){
       }
       if(Math.abs(board.speed)>.015 || Math.abs(board.turn)>.002)return
       board.contact=false
-      path=clear(board,berth)?[]:route(board,approach)
+      const finalLeg=!align || (Math.abs(board.x-berth.x)<1.2 && board.z<=approach.z)
+      path=finalLeg && clear(board,berth)?[]:route(board,approach)
       path.push(berth)
     }
     if(!path.length)return

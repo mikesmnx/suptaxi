@@ -1,4 +1,4 @@
-import { beach, reefs, lookouts, landings, scenePoint, segments, shore } from './route'
+import { beach, reefs, lookouts, landings, scenePoint, segments, shore, station, waitingBoards } from './route'
 
 export type Side='left'|'right'
 export type AutoStroke={side:Side,yaw:number,power:number}
@@ -19,6 +19,12 @@ const obstacles=[
 // The 2 m turning radius encloses the 4 m board even while pivoting at a pier.
 export function blocked(x:number,z:number){
   if(x < -232 || x > 421 || z > 96)return true
+  if(Math.abs(x-station.x)<8 && Math.abs(z-station.z)<8){
+    if(Math.hypot(Math.max(0,Math.abs(x-station.x)-3.2),Math.max(0,Math.abs(z-station.z)-2))<2)return true
+    for(const p of waitingBoards){
+      if(Math.hypot(x-p.x,Math.max(0,Math.abs(z-p.z)-2))<2.8)return true
+    }
+  }
   for(const edge of shoreEdges){
     if(x<edge[0].x || x>edge.at(-1)!.x)continue
     for(let i=1;i<edge.length;i++){

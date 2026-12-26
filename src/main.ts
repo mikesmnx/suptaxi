@@ -1,11 +1,12 @@
-import { autoPilot } from './auto'
+import { autoPilot, stationPilot, stopAtStation } from './auto'
+import { createStation } from './station'
 import { Trip, berths, autoPercent, autoFee, fareEuros } from './trip'
 import { riders, riderQueue } from './riders'
 import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
-import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings } from './route'
+import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings, station, stationDistance } from './route'
 import * as T from 'three'
 import { trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
@@ -41,6 +42,7 @@ const walkers=berths.map(():ReturnType<typeof passengerRig>|null=>null)
 const walkingTime=[0,0]
 let docking:Docking|null=null
 const pose=rig(sup)
+const animateStation=createStation(scene)
 const blade=new T.Vector3()
 let followHeading=startHeading
 const sunlight=new T.Vector3(-.945,.162,-.305).normalize()
@@ -75,6 +77,7 @@ const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
 mirror.texture.colorSpace=T.SRGBColorSpace
 const shadows=segments.map(({a,b})=>new T.Vector4(a.x,a.z,b.x,b.z))
+shadows.push(new T.Vector4(station.x-2,station.z,station.x+2,station.z))
 const player=new Paddleboard()
 const enableStrokes=bindStrokes(player)
 const speed=document.querySelector('output')!
@@ -148,7 +151,7 @@ function preset(i:number){
   Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=aerial?.09:.009
-  enableStrokes(i<2&&!paused&&!docking&&!trip.auto)
+  enableStrokes(i<2&&!paused&&!docking&&!pilot)
   document.body.classList.toggle("shore",i===4)
   route.hidden=i<2||i===4
   route.classList.toggle('overlay',i===2)
@@ -160,7 +163,7 @@ function preset(i:number){
 buttons.forEach((b,i)=>b.onclick=()=>{
   if(i<5)return preset(i)
   paused=!paused
-  enableStrokes(view<2&&!paused&&!docking&&!trip.auto)
+  enableStrokes(view<2&&!paused&&!docking&&!pilot)
   b.textContent=paused?'Resume':'Pause'
 })
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
@@ -190,6 +193,13 @@ canvas.onwheel=e=>{
 const goal=document.querySelector('#goal')!
 const marker=document.querySelector<SVGSVGElement>('#waypoint')!
 const pickup=document.querySelector<HTMLButtonElement>('#pickup')!
+const returnButton=document.querySelector<HTMLButtonElement>('#station')!
+returnButton.onclick=()=>{
+  if(trip.onboard || docking || paused || view>=2)return
+  pilot=pilot?undefined:stationPilot()
+  enableStrokes(!pilot)
+  paidUntil=0
+}
 const autoButton=document.querySelector<HTMLButtonElement>('#auto')!
 const autoDetail=autoButton.querySelector('small')!
 function updateAuto(){
@@ -227,7 +237,7 @@ function startDocking(){
   pickup.hidden=true
 }
 function boardPassenger(){
-  if(!paused && view<2 && !docking && !trip.onboard && trip.status(player)==='ready')startDocking()
+  if(!paused && view<2 && !docking && !pilot && !trip.onboard && trip.status(player)==='ready')startDocking()
 }
 pickup.onclick=boardPassenger
 window.addEventListener('keydown',e=>{
@@ -235,19 +245,27 @@ window.addEventListener('keydown',e=>{
 })
 const waypoint=new T.Vector3()
 function guide(){
-  const distance=trip.distance(player)
+  const returning=!!pilot && !trip.onboard
+  const distance=returning?stationDistance(player):trip.distance(player)
+  const destination=returning?'Taxi station':trip.onboard?berths[trip.destination].name:'Pick up'
   const slow=trip.onboard && !trip.auto && trip.status(player)==='slow'
-  const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):(trip.onboard?berths[trip.destination].name:'Pick up')+' · '+Math.round(distance)+' m'
+  const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):destination+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
   receipt.hidden=time>=paidUntil || view>=2
   autoButton.hidden=!trip.onboard || !!docking || paused || view>=2
-  pickup.hidden=trip.onboard || !!docking || paused || view>=2 || status==='away'
+  returnButton.hidden=trip.onboard || !!docking || paused || view>=2 || (!returning && stationDistance(player)<1)
+  const action=returning?'Take over':'Auto to station'
+  if(returnButton.textContent!==action){
+    returnButton.textContent=action
+    returnButton.setAttribute('aria-pressed',String(returning))
+  }
+  pickup.hidden=returning || trip.onboard || !!docking || paused || view>=2 || status==='away'
   pickup.disabled=status!=='ready'
   const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+(matchMedia('(pointer:coarse)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
-  const {x,z}=trip.target
-  waypoint.set(x,trip.onboard?1.95:2.65,z).applyMatrix4(camera.matrixWorldInverse)
+  const {x,z}=returning?station:trip.target
+  waypoint.set(x,returning?4.2:trip.onboard?1.95:2.65,z).applyMatrix4(camera.matrixWorldInverse)
   const behind=waypoint.z>=0,side=waypoint.x<0?-1:1
   waypoint.applyMatrix4(camera.projectionMatrix)
   const offscreen=behind || Math.abs(waypoint.x)>1-80/innerWidth
@@ -292,6 +310,12 @@ function frame(now:number){
     }else{
       player.advance(dt,pilot)
       trip.nearest(player)
+      if(pilot && !trip.onboard && stopAtStation(player)){
+        pilot=undefined
+        enableStrokes(true)
+        receipt.textContent='Taxi station · Ready for orders'
+        paidUntil=time+3
+      }
       if(trip.onboard && trip.status(player)==='ready')startDocking()
     }
   }
@@ -301,6 +325,7 @@ function frame(now:number){
   if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
+  animateStation(time)
   passengers.forEach((passenger,i)=>{
     if(i===trip.origin)passenger.update(trip.target,sup,time,trip.onboard,docking)
     else passenger.update(berths[i].pickup,sup,time,false,null)
