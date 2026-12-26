@@ -27,20 +27,28 @@ function taper(x:number,y:number,z:number,r:number,R:number,h:number,col:number,
   }
 }
 function palm(x:number,z:number,h:number){
-  taper(x,1,z,.165,.124,h-1,0xad693d)
+  const lean=(random()-.5)*1.95
+  const spread=.88+.48*random(),phase=random()*PI,fronds=13+Math.floor(random()*6)
+  const trunk=(t:number):V=>[x+lean*t*t,1+(h-1)*t,z+.18*sin(t*PI)]
+  for(let i=0;i<8;i++){
+    const r=.218-i*.009
+    sweep(trunk(i/8),trunk((i+1)/8),[[0,r],[.82,r-.01],[1,r+.013]],i%2?0xa66035:0x995932,8)
+  }
+  x+=lean
   oval(x,h-.16,z,.46,.44,.46,0x69771b)
   for(let i=0;i<5;i++){
     const a=i*2.4
     sweep([x,h-.1,z],[x+.95*cos(a),h+.88,z+.95*sin(a)],[[0,.15],[.53,.39],[.83,.24],[1,0]],0xa0bc27)
   }
-  for(let j=0;j<14;j++){
-    const a=j*2.4,r=2+random()*1.28,lift=2.2+random()*3.6
+  for(let j=0;j<fronds;j++){
+    const a=j*2.4+phase,r=spread*(2.25+random()*1.18),lift=2.6+random()*3.25
+    const leaf=lift>4.5?0xc2cb36:lift>3.6?0x93af23:0x476f2d
     const p=(u:number,v:number):V=>[x+r*u*cos(a)+v*sin(a),h+lift*u-5.3*u*u+.5*u,z+r*u*sin(a)-v*cos(a)]
     for(let i=0;i<10;i++){
-      const t=i/10,s=t+.1,w=.59*sin(t*PI),v=.59*sin(s*PI)
+      const t=i/10,s=t+.1,w=.68*sin(t*PI),v=.68*sin(s*PI)
       for(const k of [-1,1]){
         const b=p(t,k*w),c=p(s,k*v);b[1]-=w*.66;c[1]-=v*.66
-        quad(p(t,0),b,c,p(s,0),lift>4?0xb6c533:0x558624,.86+.22*sin(t*PI*1.6)+k*.13-.16*cos(a))
+        quad(p(t,0),b,c,p(s,0),leaf,.86+.22*sin(t*PI*1.6)+k*.13-.16*cos(a))
       }
     }
   }
@@ -162,7 +170,7 @@ export function promenade(){
     box(i,1.132,-17,2,.06,2,0xb77960)
     for(const z of [-15.98,-18.02])box(i,1.157,z,2,.024,.065,0xfff0ce)
     for(const offset of [-.5,.5]){
-      oval(i+offset,.45,.43+random()*.86,.74+random()*.33,.5+random()*.44,.81,
+      oval(i+offset,.35+random()*.2,.36+random()*.85,.66+random()*.48,.46+random()*.51,.6+random()*.55,
         random()>.5?0xffdeba:0xe7b286,8)
     }
   }
@@ -176,8 +184,9 @@ export function promenade(){
     if(Math.abs(x+191)<6 || Math.abs(x)<24)continue
     lamp(x,-.64)
     for(const offset of [-.84,.84])box(x+3+offset,1.46,-3.9,.09,.63,.54,steel)
-    box(x+3,1.78,-3.9,2.1,.09,.55,0xad5d35)
-    box(x+3,2.05,-4.13,2.1,.36,.076,0xce7d40)
+    for(const z of [-4.08,-3.9,-3.72])box(x+3,1.78,z,2.1,.09,.163,0xad5d35)
+    for(const y of [1.93,2.12])box(x+3,y,-4.13,2.1,.154,.076,0xce7d40)
+    for(const dx of [-.84,.84])box(x+3+dx,1.96,-4.19,.065,.51,.06,steel)
   }
   return followShore()
 }
@@ -212,10 +221,16 @@ function church(){
 }
 
 export function scenery(){
-  for(let x=-233;x<195;x+=5+random()*4){
+  for(let x=-233;x<195;x+=4.5+random()*7){
+    const row=-7.55-random()*1.7
     if(Math.abs(x+191)<5 || Math.abs(x-15)<6 || Math.abs(x+14)<6)continue
-    palm(x,-7-random(),7.6+random()*5.6)
-    for(let j=0;j<3;j++)oval(x+j,1.68,-7.2,1.23,.86,.9,j===1&&random()<.42?0xe43775:0x659730,10)
+    palm(x,row,7.6+random()*5.6)
+    const flowering=random()<.38
+    for(let j=0;j<6;j++){
+      const px=x+random()*3,pz=row+random()*1.3
+      oval(px,1.54+random()*.6,pz,.9,.66,.85,random()>.5?0x73982c:0x48772e,10)
+      if(flowering)oval(px,2.17+random()*.4,pz+.18,.54,.42,.49,j%2?0xe73176:0xfa6288,10)
+    }
   }
   for(let i=-232;i<195;i+=3.4){
     const y=3+random()*2,z=-10-random()*5
@@ -225,7 +240,7 @@ export function scenery(){
   }
   for(let x=-220;x<168;x+=13){
     if(Math.abs(x+26)<13)continue
-    const floors=3+Math.floor(random()*5),h=2+floors*3,z=-23-random()*8
+    const floors=x===-77?7:3+Math.floor(random()*4),h=2+floors*3,z=-23-random()*8
     const glass=x===-77 || x===27 || x===-168
     box(x,h/2,z,12,h,11,[0xffd5a5,0xf3b282,0xffe6c6,0xeeb687][Math.floor(random()*4)])
     box(x,h,z,12.4,.37,11.4,0xfff1d4)
@@ -236,9 +251,18 @@ export function scenery(){
       for(let j=-3;j<=3;j++)box(x+j*1.72,h*.5,z+5.7,.1,h,.14,0x9fcddd)
     }
     for(let y=3;y<h;y+=3){
-      if(!glass)for(let j=-2;j<=2;j++)box(x+j*2.19,y,z+5.5,1.75,2,.1,0x39547c)
+      if(!glass)for(let j=-2;j<=2;j++){
+        const px=x+j*2.19
+        box(px,y,z+5.5,1.75,2,.1,random()<.24?0x596887:0x334d72)
+        box(px,y,z+5.57,.061,2,.07,0xf2ccad)
+        if(random()<.18)box(px,y+.94,z+5.91,1.96,.14,.83,0xd78b57)
+      }
       box(x,y-1,z+5.52,12.1,.21,glass?.48:2.1,0xffe3c2)
-      if(!glass)box(x,y-.51,z+6.53,12,.44,.08,0xedc4a0)
+      if(!glass){
+        box(x,y-.51,z+6.53,12,.44,.08,0xedc4a0)
+        box(x,y-.17,z+6.53,12,.062,.1,0x695466)
+        if(x%2)for(const edge of [-5.79,5.79])box(x+edge,y,z+6.13,.26,3,.85,0xf5c999)
+      }
     }
   }
   // Scale the dome and twin towers together, set back behind the palm row.
@@ -303,16 +327,15 @@ export function board(){
     const a=i*PI/48,z=cos(a)
     return [r*.49*Math.sign(sin(a))*Math.pow(Math.abs(sin(a)),.8)*(1+.12*z),y+.09*Math.pow(Math.max(0,-z),6),r*2*z]
   }
-  const rings=[[0,.94,0xff7127],[.06,1,0xff6b20],[.15,1,0xff9027],[.19,.97,0xfff2d1],[.2,.83,0xfff3d9],[.202,.8,0x134658],[.204,.77,0x159993]]
+  const rings=[[0,.94,0xff7127],[.036,.984,0xfe6316],[.083,1,0xff6b20],[.133,.994,0xff9027],[.162,.978,0xff9a27],[.183,.947,0xfff2d1],[.2,.83,0xfff3d9],[.202,.8,0x197e86],[.204,.79,0x36b8b2]]
   for(let i=0;i<96;i++){
     for(let j=1;j<rings.length;j++){
       const [a,b]=rings[j-1],[y,r,c]=rings[j]
-      quad(point(i,a,b),point(i+1,a,b),point(i+1,y,r),point(i,y,r),c,j<4?.9-.18*sin(i*PI/48):1)
+      quad(point(i,a,b),point(i+1,a,b),point(i+1,y,r),point(i,y,r),c,j<6?.9-.18*sin(i*PI/48):1)
     }
-    tri(point(i,.204,.77),point(i+1,.204,.77),[0,.204,0],0x159993)
+    tri(point(i,.204,.79),point(i+1,.204,.79),[0,.204,0],0x36b8b2)
   }
-  for(let i=-23;i<=23;i++)box(0,.209,i*.05,.61*(1-i*i*.00065),.006,.009,0x177e80)
-  for(const z of [-1.03,-.94,.97])box(0,.218,z,.5,.008,.036,0xffcb61)
+  sweep([-.088,.224,1.73],[.088,.224,1.73],[[0,.013],[.1,.028],[.9,.028],[1,.013]],0x172b3a)
   for(const x of [-.21,.21]){
     sweep([x,.23,1.12],[-x,.23,1.52],[[0,.009],[1,.009]],0x193745)
     for(const z of [1.12,1.52])oval(x,.228,z,.031,.013,.031,0x25364a)

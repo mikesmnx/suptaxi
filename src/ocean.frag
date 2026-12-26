@@ -101,7 +101,7 @@ void main(){
   c+=vec3(.17,.21,.23)*crest;
   float glint=max(0.,dot(r,sun));
   c+=vec3(1.,.57,.235)*(pow(glint,45.)*.31+pow(glint,530.)*1.9)*(1.-mirror.a);
-  float paddle=length(b-vec2(1.028,.69));
+  float paddle=length(b-vec2(1.151,.687));
   float foam=noise(b*32.-time*1.4);
   float rail=length(b/vec2(.5*(1.+.06*b.y),2.));
   float ring=abs(rail-1.009-.052*sin(b.y*13.+time*2.)-.035*w);

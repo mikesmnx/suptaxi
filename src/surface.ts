@@ -15,6 +15,17 @@ export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck
     shader.fragmentShader='varying vec3 localPoint;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>','#include <color_fragment>\n'+
       (kind==='crew'?'#define ON_BOARD\n':kind==='deck'?'#define ON_DECK\n':'')+detail)
+    if(kind==='crew'){
+      // Warm reflected light along the sun-facing silhouette and cool fill
+      // from the water underneath. Normals and view direction are in eye space.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
+        float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+        float sunset=smoothstep(-.4,.7,dot(nWorld,normalize(vec3(-1.,.52,-.35))));
+        outgoingLight+=vec3(1.,.42,.105)*sunset*(.055+.74*edge)*smoothstep(.2,.35,localPoint.y);
+        outgoingLight+=vec3(.014,.049,.064)*max(-nWorld.y,0.);
+        #include <opaque_fragment>`)
+    }
   }
   for(const vertices of [hard,smooth.vertices]){
     if(!vertices.length)continue
