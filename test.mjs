@@ -1,0 +1,35 @@
+import {chromium} from 'playwright-core'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const server=await preview({preview:{host:'127.0.0.1',port:4188}})
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage({viewport:{width:960,height:540}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForTimeout(1000)
+  assert.deepEqual(errors,[])
+  const shot=async name=>page.screenshot({path:name+'.png'})
+  const start=await shot('board')
+  await page.getByText('Pause').click()
+  const frozen=await shot('frozen')
+  assert(frozen.equals(await shot('still')))
+  await page.getByText('Resume').click()
+  await page.getByText('Pier',{exact:true}).click()
+  assert(!start.equals(await shot('pier')))
+  await page.getByText('Overhead').click()
+  await shot('overhead')
+  await page.mouse.move(400,200);await page.mouse.down()
+  await page.mouse.move(500,250,{steps:4});await page.mouse.up()
+  await page.mouse.wheel(0,200)
+  await page.setViewportSize({width:390,height:844})
+  await page.getByText('Board',{exact:true}).click()
+  await shot('portrait')
+  await page.goto(new URL('./SUP-Taxi.html',import.meta.url).href)
+  await page.getByText('Pause').click()
+  assert(await page.getByText('Resume').isVisible())
+  assert.deepEqual(errors,[])
+  console.log('Scene and camera checks passed')
+}finally{await browser.close();server.httpServer.close()}
