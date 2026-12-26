@@ -13,8 +13,8 @@ export const west=piers[0].at(-1)!,east=piers[2].at(-1)!
 export const span=Math.hypot(east.x-west.x,east.z-west.z)
 
 export const inland=[...shore,{x:2000,z:-2500},{x:-2500,z:-2500},{x:-2500,z:1600}]
-export const mapCenter={x:136,z:-23}
-export const mapScale=(w:number,h:number)=>Math.min(w/425,Math.max(h*.55,h-145)/385)
+export const mapCenter={x:243,z:-144}
+export const mapScale=(w:number,h:number)=>Math.min(w/650,Math.max(h*.55,h-125)/625)
 
 // Rigid translation and rotation keep the water shader centred on the SUP.
 // The eastern tip lies 1 metre along X and 11 metres along negative Z.
@@ -27,10 +27,35 @@ export const decks=piers.map(path=>path.map(scenePoint))
 export const landings=[west,east].map(scenePoint)
 export const segments=decks.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b})))
 
+type Point=typeof east
+const coastline=shore.map(scenePoint)
+export function seawall(x:number){
+  const k=coastline.findIndex(p=>p.x>x)
+  const a=coastline[k-1],b=coastline[k]
+  return a.z+(b.z-a.z)*(x-a.x)/(b.x-a.x)
+}
+// Condense the long eastern walk beyond the taxi piers. Each curved
+// platform shares its seaward outline between the mesh, map and physics.
+export const lookouts=[[70,15,12],[122,19,10],[194,26,18]].map(([x,r,depth])=>
+  Array.from({length:25},(_,i)=>{
+    const u=i/12-1,px=x+u*r
+    return {x:px,z:seawall(px)+depth*(1-u*u)*(1+.22*u)}
+  }))
+export const reefs=[
+  [{x:255,z:seawall(255)},{x:259,z:-54},{x:267,z:-50}],
+  [{x:291,z:-37},{x:320,z:-31}],
+  [{x:337,z:-27},{x:365,z:-21}],
+  [{x:385,z:-17},{x:414,z:-11}]
+]
+export const beach=Array.from({length:33},(_,i)=>{
+  const x=260+i*5
+  return {x,z:seawall(x)+12*Math.sin(Math.PI*i/32)**.65}
+})
+export const cafes=[-213,-104,-46,50,106,171,287]
 export function drawRoute(svg:SVGSVGElement,overlay=false,board={x:0,z:0,heading:.27}){
   const c=Math.cos(bearing),s=Math.sin(bearing)
-  const dx=board.x-1,dz=board.z+11
-  const player={x:east.x+c*dx+s*dz,z:east.z-s*dx+c*dz}
+  const toMap=({x,z}:Point)=>({x:east.x+c*(x-1)+s*(z+11),z:east.z-s*(x-1)+c*(z+11)})
+  const player=toMap(board)
   // Keep the map north up and the text at screen size across aspect ratios.
   const w=innerWidth,h=innerHeight
   const scale=mapScale(w,h)
@@ -53,6 +78,10 @@ export function drawRoute(svg:SVGSVGElement,overlay=false,board={x:0,z:0,heading
     <rect width="100%" height="100%" fill="url(#depth)"/>
     <polygon points="${line(inland)}" fill="#f3deb4"/>
     <polyline points="${line(shore)}" fill="none" stroke="#fff1d2" stroke-width="5"/>
+    <polygon points="${line(beach.map(toMap))}" fill="#f3deb4"/>
+    ${lookouts.map(deck=>`<polygon points="${line(deck.map(toMap))}" fill="#bb8151"/>`).join('')}
+    ${reefs.map(path=>`<path d="M${line(path.map(toMap))}" fill="none" stroke="#635f60" stroke-linecap="round" stroke-width="4"/>`).join('')}
+    ${cafes.map(x=>`<circle cx="${point(toMap({x,z:seawall(x)-10}))[0]}" cy="${point(toMap({x,z:seawall(x)-10}))[1]}" r="3" fill="#b95429"/>`).join('')}
     <g fill="none" stroke="#95593a" stroke-linecap="round" stroke-linejoin="round" stroke-width="${Math.max(3,scale*3)}">
       ${piers.map(p=>`<polyline points="${line(p)}"/>`).join('')}
     </g>

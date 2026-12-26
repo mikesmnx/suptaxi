@@ -1,6 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three'
-import { inland, scenePoint, segments, shore, landings } from './route'
-import { collect, crew, oval, sweep } from './sculpt'
+import { beach, cafes, lookouts, reefs, seawall, inland, scenePoint, segments, shore, landings } from './route'
+import { collect, oval, sweep } from './sculpt'
 type V = [number, number, number]
 const {sin,cos,PI}=Math
 let seed=17
@@ -62,7 +62,15 @@ function complete(){
 function mappedGround(){
   const ring=inland.map(scenePoint).map(p=>new Vector2(p.x,p.z))
   const top=(i:number):V=>[ring[i].x,1.1,ring[i].y]
-  for(const [a,b,c] of ShapeUtils.triangulateShape(ring,[]))tri(top(a),top(b),top(c),0xd6b98a)
+  // The mapped outer harbour wall encloses a schematic marina basin.
+  const basin=[[-397,-84],[-268,-84],[-332,31],[-397,24]].map(([x,z])=>new Vector2(x,z))
+  const faces=ShapeUtils.triangulateShape(ring,[basin])
+  ring.push(...basin)
+  for(const [a,b,c] of faces)tri(top(a),top(b),top(c),0xd6b98a)
+  for(let i=0;i<basin.length;i++){
+    const a=basin[i],b=basin[(i+1)%basin.length]
+    quad([a.x,0,a.y],[b.x,0,b.y],[b.x,1.1,b.y],[a.x,1.1,a.y],0xad8166)
+  }
   for(let i=1;i<shore.length;i++){
     const a=top(i-1),b=top(i)
     quad(a,b,[b[0],-.4,b[2]],[a[0],-.4,a[2]],0xc68a62)
@@ -150,31 +158,158 @@ export function walkways(){
 // Local promenade coordinates use z=0 at the seawall and negative z inland.
 function followShore(){
   const mesh=complete()
-  const coast=shore.map(scenePoint)
   for(const vertices of [mesh.hard,mesh.smooth.vertices]){
     for(let i=0;i<vertices.length;i+=6){
-      const x=vertices[i]
-      const k=coast.findIndex(p=>p.x>x)
-      const a=coast[k-1],b=coast[k]
-      vertices[i+2]+=a.z+(b.z-a.z)*(x-a.x)/(b.x-a.x)
+      vertices[i+2]+=seawall(vertices[i])
     }
   }
   return mesh
 }
 
+// Waterside kiosks with a shaded counter and an open terrace.
+function parasol(x:number,z:number,y:number,color:number,r=1.55){
+  taper(x,y,z,.045,.038,2.7,0x77513e,6)
+  const rim=(i:number):V=>[x+r*cos(i*PI/6),y+2.28,z+r*sin(i*PI/6)]
+  for(let i=0;i<12;i++){
+    const a=rim(i),b=rim(i+1),cloth=i%2?color:0xfff2d4
+    tri(a,b,[x,y+2.76,z],cloth)
+    tri(a,b,[(a[0]+b[0])/2,y+2.07,(a[2]+b[2])/2],cloth,.83)
+  }
+}
+function cafe(x:number,accent:number){
+  const wood=0x9c532e,cream=0xffedc4
+  box(x,1.22,-9.6,22,.17,12,0xba7952)
+  box(x,3,-12.5,17,3.55,5.6,0x28455a)
+  box(x,4.92,-12.3,18.3,.36,6.6,cream)
+  box(x,5.18,-12.6,17.8,.18,6,accent)
+  for(let i=-8;i<=8;i+=2){
+    box(x+i,3,-9.66,.14,3.5,.19,wood)
+    box(x+i,3.6,-9.54,.06,1.8,.07,0xffd385)
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<10;i++)box(x+s*8.55,3,-15+i*.55,.13,3.48,.2,wood)
+    box(x+s*8.85,2.86,-7.3,.16,3.1,.16,cream)
+    box(x+s*10,1.57,-6,.85,.58,4,0xd08b51)
+    for(let j=0;j<5;j++)oval(x+s*10,2,-7.5+j*.75,.52,.56,.58,0x4c8839,8)
+  }
+  for(let i=0;i<24;i++){
+    const a=x-9+i*.75,col=i%2?accent:cream
+    quad([a,4.78,-9.6],[a+.75,4.78,-9.6],[a+.75,4.42,-7],[a,4.42,-7],col)
+    box(a+.375,4.27,-7,.75,.32,.07,col)
+  }
+  box(x,1.93,-9,12,1.22,.7,wood)
+  box(x,2.58,-9,12.4,.13,1.03,cream)
+  for(let j=-2;j<=2;j++){
+    const px=x+j*3.7
+    parasol(px,-5.45,1.31,accent)
+    taper(px,1.31,-5.45,.09,.07,.78,steel,6)
+    taper(px,2.09,-5.45,.58,.57,.09,cream)
+    for(const s of [-1,1]){
+      const cx=px+s*.87
+      box(cx,1.76,-5.45,.48,.1,.51,accent)
+      box(cx+s*.24,2.03,-5.45,.07,.52,.51,wood)
+      for(const dz of [-.19,.19])box(cx,1.52,-5.45+dz,.39,.45,.055,wood)
+    }
+  }
+}
+
+function boulder(x:number,z:number,r:number,h:number){
+  const color=[0xb68c71,0xe3c09d,0x96857b,0xf5d8b7,0x887771][Math.floor(random()*5)]
+  const phase=random()*PI
+  const rim:V[]=[],top:V[]=[]
+  for(let j=0;j<6;j++){
+    const a=phase+j*PI/3,dx=r*cos(a),dz=r*sin(a)
+    rim.push([x+dx,-.16,z+dz])
+    top.push([x+.63*dx,h*(.58+random()*.46),z+.68*dz])
+  }
+  for(let j=0;j<6;j++){
+    const k=(j+1)%6
+    quad(rim[j],rim[k],top[k],top[j],color,.64+.28*sin(j))
+    tri(top[j],top[k],[x,h*1.04,z],color,1.1)
+  }
+}
+export function breakwaters(){
+  for(const path of reefs){
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z))
+      for(let j=0;j<=n;j++){
+        for(const lane of [-1,0,1]){
+          boulder(a.x+(b.x-a.x)*j/n+random()*.48,a.z+(b.z-a.z)*j/n+lane+random()*.42,
+            .77+random()*.42,.4+random()*.6+(lane===0?.47:0))
+        }
+      }
+    }
+  }
+  // Old Port's west arm already forms part of the mapped coastline.
+  for(let j=0;j<116;j++)boulder(-246-j*.62,-79+j*1.1,1.48,1.1+random()*.78)
+  for(let i=1;i<beach.length;i++){
+    const a=beach[i-1],b=beach[i]
+    quad([a.x,1.24,seawall(a.x)-.4],[b.x,1.24,seawall(b.x)-.4],[b.x,-.02,b.z],[a.x,-.02,a.z],0xedc891)
+    if(i>4 && i<29){
+      for(const offset of [2.4,6.2]){
+        const y=1.24-1.26*(offset+.4)/(b.z-seawall(b.x)+.4)
+        const z=seawall(b.x)+offset
+        parasol(b.x,z,y,i%3?0x24a4b9:0xe37d40,1.36)
+        for(const side of [-1,1])box(b.x+side*.83,y+.22,z,.63,.24,1.96,0xffefd0)
+      }
+    }
+  }
+  return complete()
+}
+
+export function timberDecks(){
+  for(const edge of lookouts){
+    for(let i=1;i<edge.length;i++){
+      const a=edge[i-1],b=edge[i]
+      quad([a.x,1.25,seawall(a.x)-.46],[b.x,1.25,seawall(b.x)-.46],[b.x,1.25,b.z],[a.x,1.25,a.z],0xc08d60)
+      quad([a.x,1.25,a.z],[b.x,1.25,b.z],[b.x,.91,b.z],[a.x,.91,a.z],0x835338)
+      for(let z=b.z-.38;z>seawall(b.x);z-=4.2)taper(b.x,0,z,.17,.16,1.18,0x63442e,7)
+      if(i%3===0 && i<24){
+        for(let z=b.z-1;z>seawall(b.x);z-=6){
+          taper(b.x,1.24,z,.071,.047,3.1,steel,7)
+          oval(b.x,4.54,z,.265,.265,.265,0xfff6d0,10)
+        }
+      }
+    }
+  }
+  return complete()
+}
+
+const crossings=[-192,-32,14,66,182,302,361]
+const terrace=(x:number)=>Math.abs(x-232)<8 || cafes.some(c=>Math.abs(x-c)<12)
 export function promenade(){
+  cafes.forEach((x,i)=>cafe(x,[0x277f86,0xc8482d,0x098485,0xf3a723,0xd13631,0x25566b,0xdd6a35][i]))
   for(let i=-239;i<440;i+=2){
     box(i,1.116,-3,1.988,.03,6,i%4===1?0xf4ddba:0xe6ccaa)
     box(i,1.13,-.25,2,.14,.5,0xffedd2)
     box(i,1.122,-12,2,.04,12,0x84a656)
     box(i,1.132,-17,2,.06,2,0xb77960)
     for(const z of [-15.98,-18.02])box(i,1.157,z,2,.024,.065,0xfff0ce)
+    // Boulevard behind the cycle path, with a planted median.
+    box(i,1.12,-26,2,.035,16,0x535760)
+    if(crossings.every(x=>Math.abs(x-i)>2))box(i,1.18,-25,2,.17,1.4,0x719045)
+    if(i%6===1 || i%6===-5){
+      for(const row of [-22,-28])box(i,1.15,row,1.8,.024,.093,0xfff5df)
+      if(random()>.31 && crossings.every(x=>Math.abs(i-x)>3)){
+        box(i,1.62,-31.6,1.86,.8,3.8,random()>.5?0x456685:0xffe6c6)
+        box(i,2.2,-31.6,1.67,.51,2.4,0x354757)
+        box(i,2.48,-31.6,1.61,.12,1.72,0xd1dad9)
+        for(const s of [-1,1])box(i+s*.64,1.72,-29.68,.37,.16,.09,0xffefb4)
+      }
+    }
+    if((i>259 && i<421) || lookouts.some(edge=>i>edge[0].x && i<edge.at(-1)!.x))continue
     for(const offset of [-.5,.5]){
-      oval(i+offset,.35+random()*.2,.36+random()*.85,.66+random()*.48,.46+random()*.51,.6+random()*.55,
-        random()>.5?0xffdeba:0xe7b286,8)
+      boulder(i+offset,.42+random()*.94,.73+random()*.46,.67+random()*.59)
+    }
+  }
+  for(const x of crossings){
+    for(const lane of [-29,-21]){
+      for(let j=-3;j<=3;j++)box(x,1.161,lane+j*.83,3.8,.025,.42,0xfff9da)
+      for(const s of [-1,1])box(x+3*s,1.166,lane,.23,.025,5.6,0xfff5dc)
     }
   }
   for(let i=-228;i<420;i+=24){
+    if(terrace(i))continue
     for(const direction of [-1,1]){
       const x=i+direction*11
       quad([i-1,1.15,-6],[i+1,1.15,-6],[x+1,1.15,-16],[x-1,1.15,-16],0xffe6c6)
@@ -182,6 +317,7 @@ export function promenade(){
   }
   for(let x=-232;x<430;x+=14){
     if(Math.abs(x+191)<6 || Math.abs(x)<24)continue
+    if(terrace(x+3))continue
     lamp(x,-.64)
     for(const offset of [-.84,.84])box(x+3+offset,1.46,-3.9,.09,.63,.54,steel)
     for(const z of [-4.08,-3.9,-3.72])box(x+3,1.78,z,2.1,.09,.163,0xad5d35)
@@ -191,15 +327,123 @@ export function promenade(){
   return followShore()
 }
 
-function church(){
+// The long axis follows the boulevard. Heights share the same scale as
+// the compressed eastern promenade, retaining the relative tower heights.
+export function trilogy(){
+  const ivory=0xfff4df,aluminium=0xd4e1e4,slate=0x203951
+  const centre=361,street=seawall(centre)-35
+  const tower=(x:number,floors:number,height:number,west:boolean)=>{
+    const z=street-12,step=(height-9)/floors
+    // Rounded glass returns, a flat recessed seafront and a sloping crown.
+    const outline:V[]=[]
+    for(const s of [-1,1]){
+      for(let j=0;j<=10;j++){
+        const a=PI*j/10
+        outline.push([s*(5.8+3.3*sin(a)),0,-s*7*cos(a)])
+      }
+    }
+    const edge=(i:number,y:number,offset=0):V=>{
+      const [u,,v]=outline[i%outline.length]
+      return [x+u*(1+offset/9),y,z+v*(1+offset/7)]
+    }
+    function wrap(y:number,h:number,offset:number,color:number){
+      for(let j=0;j<outline.length;j++){
+        const a=edge(j,y+h,offset),b=edge(j+1,y+h,offset)
+        quad(edge(j,y,offset),edge(j+1,y,offset),b,a,color)
+      }
+    }
+    for(let i=0;i<floors;i++){
+      const y=9+i*step
+      const glass=i%7===2?0x42617c:i%4===0?0x52768d:0x345672
+      wrap(y,step,0,glass)
+      wrap(y,.17,.14,aluminium)
+      for(let j=0;j<outline.length;j++){
+        if(j===10||j===21)continue
+        const a=edge(j,y,.04),b=edge(j,y+step,.04)
+        const w=j%2?.052:.104
+        quad(a,[a[0]+w,a[1],a[2]+w], [b[0]+w,b[1],b[2]+w],b,aluminium)
+      }
+      const office=west && i<16
+      const shade=i%5===1?0x739bb0:0x537993
+      for(let k=-3;k<=3;k++){
+        box(x+k*1.65,y+step*.5,z+7.035,1.52,step-.22,.055,(i*7+k*11)%23===2?0xf9cb87:shade)
+      }
+      if(!office){
+        box(x,y,z+7.77,12.4,.22,1.8,ivory)
+        box(x,y+.38,z+8.59,12.3,.52,.064,0x7094a8)
+        box(x,y+.67,z+8.6,12.36,.055,.085,ivory)
+      }
+    }
+    for(const s of [-1,1]){
+      box(x+s*6.16,(height+9)/2,z+7.51,.49,height-9,2.4,ivory)
+      box(x+s*5.86,(height+9)/2,z-7.12,.52,height-9,.38,aluminium)
+    }
+    if(west){
+      const y=9+16*step
+      box(x,y,z+7,15,.58,7.3,ivory)
+      box(x,y+.69,z+10.54,14.95,.85,.11,slate)
+      for(const s of [-1,1])sweep([x+s*5,y-3,z+7],[x+s*7,y,z+10],[[0,.2],[1,.34]],ivory,6)
+    }
+    const crown=(i:number):V=>{
+      const p=edge(i,height,.26)
+      p[1]+=3.3+(west?-1:1)*(p[0]-x)*.27
+      return p
+    }
+    for(let j=0;j<outline.length;j++){
+      const a=crown(j),b=crown(j+1)
+      quad(edge(j,height),edge(j+1,height),b,a,slate)
+      quad([a[0],a[1]-.65,a[2]],[b[0],b[1]-.65,b[2]],b,a,ivory)
+      tri(a,b,[x,height+3.3,z],aluminium)
+    }
+  }
+  box(centre,1.22,street-23,74,.24,46,0xdac6a4)
+  for(const s of [-1,1]){
+    const x=centre+s*23
+    box(x,5,street-14,26,8,24,slate)
+    for(const y of [2,4.4,6.8,9])box(x,y,street-14,26.4,.38,24.5,ivory)
+    for(let j=-5;j<=5;j++)box(x+j*2.5,5,street-1.91,.15,8,.27,aluminium)
+    for(const offset of [-9,9])oval(x+offset,9.5,street-5,2,.8,1.6,0x58864b,8)
+  }
+  tower(centre-23,39,86,true)
+  tower(centre+23,37,79,false)
+  box(centre,18,street-35,40,35,13,0x406078)
+  for(let i=0;i<=16;i++)box(centre,2+i*2.1,street-35,40.5,.32,15,ivory)
+  for(let i=-5;i<=5;i++)box(centre+i*3.86,18,street-28,.28,34,1.5,ivory)
+  box(centre,1.42,street-14,7,.16,18,0x40b8b8)
+  for(const s of [-1,1])for(let i=0;i<5;i++){
+    const x=centre+6.6*s,z=street-5-i*4.5
+    taper(x,1.3,z,.14,.12,3,0x705038,7)
+    oval(x,4.72,z,1.55,1.54,1.55,0x518747,8)
+  }
+  return complete()
+}
+
+// Keep the entire cathedral lot on the inland side of the 16 m boulevard.
+export function cathedral(){
   for(const x of [7,11]){
     box(x,6,-52,1.35,12,1.5,0xffd480)
     for(const y of [8,10.3,11.9])box(x,y,-52,1.6,.15,1.7,0xfff0cc)
     for(const dx of [-.26,.26])box(x+dx,11.1,-51.23,.26,1,.1,0x684040)
     box(x,9,-51.23,.39,1.2,.1,0x976646)
     taper(x,12,-52,.8,.1,1,0xcd7653)
+    box(x,13.2,-52,.065,.69,.07,0xffdb73)
+    box(x,13.32,-52,.37,.075,.075,0xffdb73)
+    for(const s of [-1,1]){
+      box(x+s*.59,6,-51.24,.105,11.8,.14,0xffebbd)
+      box(x+s*.68,11.1,-52,.06,1.08,.56,0x563c37)
+    }
+    for(const y of [2,6,9.86])box(x,y,-52,1.52,.12,1.64,0xffedc4)
   }
-  box(9,4,-52,4,8,2,0xffcd94)
+  box(9,4,-54,4,8,5.92,0xffcd94)
+  for(const s of [-1,1]){
+    quad([9,9.62,-51],[9,9.62,-57],[9+s*2.35,8,-57],[9+s*2.35,8,-51],0xb25132)
+    tri([9,9.62,-51],[9+s*2.35,8,-51],[9,8,-51],0xffda99)
+  }
+  for(const dx of [-1.42,-.49,.49,1.42]){
+    taper(9+dx,.1,-50.83,.083,.073,5.6,0xffedca,8)
+    box(9+dx,5.59,-50.83,.24,.17,.24,0xfff0ce)
+  }
+  box(9,5.81,-50.85,3.25,.25,.49,0xffe6bc)
   for(const s of [-1,1]){
     box(9+s*2.7,3.8,-54,1.8,7.6,4,0xffcc88)
     box(9+s*2.7,7.65,-54,2,.3,4.2,0xd16226)
@@ -209,21 +453,62 @@ function church(){
     box(9+j,3,-50.94,.57,4,.1,0x874432)
     oval(9+j,5,-50.94,.285,.44,.07,0x874432)
   }
-  for(let i=-1;i<=1;i++)box(9+i,7,-50.98,.46,1.32,.1,0x7f5450)
+  for(let i=-1;i<=1;i++){
+    box(9+i,7,-50.98,.46,1.32,.1,0x7f5450)
+    oval(9+i,7.66,-50.99,.23,.27,.055,0x7f5450)
+    box(9+i,7.03,-50.91,.039,1.49,.045,0xffdb9c)
+    box(9+i,7.5,-50.91,.46,.046,.045,0xffdb9c)
+    box(9+i,6.32,-50.93,.67,.092,.23,0xffecc8)
+    box(9+i,1.43,-50.87,.57,2.52,.083,0x643423)
+    box(9+i,1.43,-50.8,.028,2.52,.056,0xd78f4b)
+    box(9+i,2.74,-50.82,.64,.084,.093,0xe8a369)
+  }
+  for(const s of [-1,1]){
+    sweep([9,9.64,-50.95],[9+s*2.35,8,-50.95],[[0,.084],[1,.084]],0xffe6bc,8)
+    for(let j=0;j<=4;j++)box(9+s*3.59,3.8,-56+j,.12,7.6,.12,0xffdfac)
+  }
+  box(9,8.06,-50.93,4.55,.14,.26,0xffe6bc)
+  oval(9,8.68,-50.94,.34,.39,.066,0xffe7b5)
+  oval(9,8.68,-50.87,.235,.28,.05,0x57627d)
+  box(9,8.68,-50.8,.052,.56,.052,0xffe7b5)
+  box(9,8.68,-50.8,.46,.052,.052,0xffe7b5)
   box(9,13.3,-54,.09,1,.09,0xffe6ad)
   box(9,13.48,-54,.58,.09,.09,0xffe6ad)
   taper(9,8,-54,2.4,2.2,3,0xffdaab)
+  for(const y of [8.8,10.8])taper(9,y,-54,2.39,2.38,.22,0xffe7b6)
   for(let i=0;i<8;i++)taper(9,11+2*sin(i*.19),-54,2.2*cos(i*.19),2.2*cos((i+1)*.19),2*(sin((i+1)*.19)-sin(i*.19)),0xd58352)
   for(let i=0;i<12;i++){
     const a=2*PI*i/12
     taper(9+2.25*cos(a),9.2,-54+2.25*sin(a),.16,.145,1.48,0x784c43)
   }
+  const landmark=complete()
+  const x=-31.5,z=seawall(x)-44.5
+  for(const vertices of [landmark.hard,landmark.smooth.vertices]){
+    for(let i=0;i<vertices.length;i+=6){
+      vertices[i]=(vertices[i]-9)*2.1+x
+      vertices[i+1]=vertices[i+1]*1.86+1.66
+      vertices[i+2]=(vertices[i+2]+54)*1.8+z
+    }
+  }
+  return landmark
 }
 
 export function scenery(){
-  for(let x=-233;x<195;x+=4.5+random()*7){
+  box(-31.5,1.18,-44.5,25,.15,20,0xdac29d)
+  for(let i=0;i<4;i++)box(-31.5,1.3+i*.12,-44.5,18.3-i*.42,.16,16-i*.63,0xffe6be)
+  for(const side of [-1,1]){
+    for(const z of [-37,-42,-47,-52]){
+      const x=-31.5+side*10.4
+      box(x,1.51,z,2.3,.54,3.45,0xcc9468)
+      oval(x,2,z,1.1,.69,1.66,0x598343,8)
+      oval(x,5,z,.76,3.7,.76,0x225938,10)
+    }
+    for(let j=0;j<5;j++)box(-31.5+side*(4+j*1.1),1.32,-35,.75,.11,1.1,0xc79974)
+  }
+  for(let x=-233;x<423;x+=4.5+random()*7){
     const row=-7.55-random()*1.7
     if(Math.abs(x+191)<5 || Math.abs(x-15)<6 || Math.abs(x+14)<6)continue
+    if(terrace(x))continue
     palm(x,row,7.6+random()*5.6)
     const flowering=random()<.38
     for(let j=0;j<6;j++){
@@ -232,22 +517,52 @@ export function scenery(){
       if(flowering)oval(px,2.17+random()*.4,pz+.18,.54,.42,.49,j%2?0xe73176:0xfa6288,10)
     }
   }
-  for(let i=-232;i<195;i+=3.4){
+  for(let i=-232;i<423;i+=4.6){
+    if(terrace(i))continue
     const y=3+random()*2,z=-10-random()*5
     taper(i,1,z,.16,.12,y-1,0x71412c)
     for(let j=0;j<5;j++)oval(i+cos(j*2.4),y+random()*1.7,z+sin(j*2.4),
       1.56,1.82,1.56,[0x548637,0x397244,0x7d9d2a,0x255e42,0x91aa29][j],10)
   }
-  for(let x=-220;x<168;x+=13){
-    if(Math.abs(x+26)<13)continue
-    const floors=x===-77?7:3+Math.floor(random()*4),h=2+floors*3,z=-23-random()*8
-    const glass=x===-77 || x===27 || x===-168
-    box(x,h/2,z,12,h,11,[0xffd5a5,0xf3b282,0xffe6c6,0xeeb687][Math.floor(random()*4)])
+  // Small stepped outdoor theatre between the big lookout and the beach.
+  for(let j=0;j<4;j++){
+    const r=4+j*.85
+    for(let i=0;i<18;i++){
+      const point=(k:number,radius:number,y:number):V=>[232+radius*cos(k*PI/18),y,-8-radius*sin(k*PI/18)]
+      const y=1.42+j*.29
+      quad(point(i,r,1.12),point(i+1,r,1.12),point(i+1,r,y),point(i,r,y),0xc99c76)
+      quad(point(i,r,y),point(i+1,r,y),point(i+1,r+.85,y),point(i,r+.85,y),0xffead1)
+      quad(point(i,r+.85,y),point(i+1,r+.85,y),point(i+1,r+.85,1.12),point(i,r+.85,1.12),0xc99c76)
+    }
+  }
+  for(let x=-230;x<430;x+=8){
+    if(crossings.some(c=>Math.abs(c-x)<4))continue
+    taper(x,1.14,-25,.17,.12,3,0x71412c,6)
+    oval(x,4.42,-25,2.4,1.83,2.13,x%3?0x508131:0x7d9d36,8)
+  }
+  for(let x=-220;x<430;x+=13){
+    if(Math.abs(x-361)<43 || Math.abs(x+26)<13 || x===66 || x===183 || x===300)continue
+    const floors=x===-77?11:x===157?9:x%5===0?3:5+Math.floor(random()*5),h=2+floors*3,z=-41-random()*3
+    const glass=x===-77 || x===27 || x===79 || x===222 || x===-168 || x===157 || x===287 || x===365
+    box(x,h/2,z,12,h,11,[0xfff2d9,0xf3c49e,0xffe6c6,0xe5e4d7][Math.floor(random()*4)])
     box(x,h,z,12.4,.37,11.4,0xfff1d4)
     box(x+1,h+.7,z,6,1.4,6,0xffce97)
     box(x+2,h+1.6,z,3,.6,3,0xffe6ba)
+    // Side windows, rooftop solar tanks and shaded shopfronts.
+    for(const side of [-1,1]){
+      for(let y=4;y<h-1;y+=3){
+        for(const dz of [-2.7,1.5])box(x+side*6.015,y,z+dz,.08,1.57,1.69,glass?0x405e78:0x606580)
+      }
+    }
+    for(const offset of [-3.6,3.8]){
+      sweep([x+offset-.82,h+1.07,z+3.45],[x+offset+.82,h+1.07,z+3.45],
+        [[0,.22],[.1,.38],[.9,.38],[1,.22]],0xfaf0d9,8)
+      quad([x+offset-1,h+.9,z+3.7],[x+offset+1,h+.9,z+3.7],
+        [x+offset+1,h+.28,z+4.9],[x+offset-1,h+.28,z+4.9],0x293f5a)
+    }
     if(glass){
-      box(x,h*.5,z+5.52,10.6,h-.4,.24,0x3977ab)
+      box(x,h*.5,z+5.52,10.6,h-.4,.24,x===157?0x202c42:0x3977ab)
+      for(const s of [-1,1])box(x+s*5.58,h*.5,z+5.91,.54,h+.72,.96,0xfff9ec)
       for(let j=-3;j<=3;j++)box(x+j*1.72,h*.5,z+5.7,.1,h,.14,0x9fcddd)
     }
     for(let y=3;y<h;y+=3){
@@ -257,6 +572,10 @@ export function scenery(){
         box(px,y,z+5.57,.061,2,.07,0xf2ccad)
         if(random()<.18)box(px,y+.94,z+5.91,1.96,.14,.83,0xd78b57)
       }
+      if(!glass && x%3===0){
+        for(const s of [-1,1])taper(x+s*4,y-1,z+6.15,1.95,1.94,.37,0xfff8ec,10)
+      }
+      if(glass && x===157)continue
       box(x,y-1,z+5.52,12.1,.21,glass?.48:2.1,0xffe3c2)
       if(!glass){
         box(x,y-.51,z+6.53,12,.44,.08,0xedc4a0)
@@ -265,24 +584,49 @@ export function scenery(){
       }
     }
   }
-  // Scale the dome and twin towers together, set back behind the palm row.
-  for(let x=-229;x<192;x+=9){
-    const y=8+random()*13,z=-42-random()*12
+  // A single taller silhouette towards the Old Port.
+  box(-177,26,-76,12,52,15,0x406281)
+  for(let y=4;y<52;y+=3)box(-177,y,-76,12.6,.4,15.6,0xc0cbd3)
+  for(const x of [-183,-171])box(x,27,-76,.95,54,16,0xffeed9)
+  box(-177,53,-76,9,2,12,0x50677c)
+  for(let x=-229;x<430;x+=9){
+    if(Math.abs(x-361)<43 || Math.abs(x+31.5)<16)continue
+    const y=8+random()*13,z=-57-random()*12
     box(x,y/2,z,8.8,y,9,random()>.5?0xc59185:0xffe0bc)
     box(x,y,z,9.2,.36,9.4,0xffe3ce)
     box(x+1,y+.67,z,4,1.3,4,0xd69c86)
   }
-  const buildings=followShore()
-  church()
-  const landmark=complete()
-  for(const vertices of [landmark.hard,landmark.smooth.vertices]){
-    for(let i=0;i<vertices.length;i+=6){
-      vertices[i]=(vertices[i]-9)*2.1-26
-      vertices[i+1]*=1.58
-      vertices[i+2]=(vertices[i+2]+52)*2-97
+  for(let x=-224;x<433;x+=12){
+    if(Math.abs(x-361)<43)continue
+    const y=6+random()*11
+    box(x,y/2,-86,11,y,16,random()>.5?0xc68a77:0xf5caaa)
+    box(x,y,-86,11.4,.51,16.3,0xf1bd93)
+  }
+  const blocks=followShore()
+  // Step the distant districts up the hillside and around the end of the bay.
+  for(let row=0;row<8;row++){
+    for(let x=-398;x<896;x+=14){
+      if(x<430 && row<3)continue
+      const z=-113-row*18+random()*5-Math.max(0,x-430)*.14
+      const h=6+row*.65+random()*(row===0?25:11)
+      box(x,h/2,z,12,h,14,[0xf7dfc2,0xd39883,0xecd7bd,0xe4c6a9][(row+x+400)%4])
+      box(x+1,h+.8,z,6,1.6,6,0xe4cfbb)
+      if(row<2)for(let y=3;y<h;y+=3)box(x,y,z+7.06,9.5,1.33,.16,0x65788c)
     }
   }
-  return [buildings,landmark]
+  // Continue the boulevard past the playable boundary towards the headland.
+  for(let x=440;x<820;x+=6){
+    const z=seawall(440)-.145*(x-440)
+    box(x,1.12,z-25,6.03,.04,16,0x555c69)
+    box(x,1.13,z-11,6.03,.06,12,0x86a262)
+    box(x,1.12,z-2.5,6.03,.05,5,0xf6dab4)
+    for(const lane of [-9,-25]){
+      taper(x,1.1,z+lane,.19,.15,3.4,0x65432e,6)
+      oval(x,4.8,z+lane,2.63,2.2,2.44,random()>.5?0x527e43:0x7e9637,8)
+    }
+  }
+  const hillside=complete()
+  return [blocks,cathedral(),hillside]
 }
 
 export function horizon(){
@@ -290,14 +634,36 @@ export function horizon(){
   for(const layer of [0,1]){
     const z=-345+layer*90
     const peak=(x:number):V=>[x,35-9*layer+6*sin(x*.032+layer)+3*sin(x*.086)+random()*3,z]
-    let prev=peak(-530)
-    for(let x=-523;x<=340;x+=7){
+    let prev=peak(-887)
+    for(let x=-880;x<=1450;x+=7){
       const next=peak(x)
       quad([x-7,0,z],[x,0,z],next,prev,layer?0x9889b1:0xb0a0c4,.93+random()*.12)
       prev=next
     }
   }
-  // Marina skyline and harbour cranes beyond the west pier.
+  return complete()
+}
+
+export function harbour(){
+  for(let x=-431;x<-235;x+=13){
+    for(const z of [-96,-121,-146]){
+      const h=7+random()*11
+      box(x,h/2,z,12,h,14,random()>.5?0xffd5a5:0xe9a486)
+      box(x,h,z,12.4,.65,14.4,0xba6746)
+      for(let y=4;y<h;y+=3)box(x,y,z+7,10,1.4,.17,0x535e75)
+    }
+  }
+  for(const z of [-57,-17,13]){
+    const count=z===-57?10:7
+    box(-397+count*4,.58,z,count*8,1.18,2,0xbc905e)
+    for(let i=0;i<count;i++){
+      const x=-392+8*i
+      box(x,.66,z+7,3.8,1.4,10,0xffeed9)
+      box(x,1.65,z+7,3,.94,4,0x8db0bd)
+      taper(x,1.3,z+7,.11,.053,9+random()*6,steel,6)
+    }
+  }
+  // Harbour cranes beyond the west pier.
   box(-420,.49,-31,57,1.1,130,0x77516a)
   for(let i=0;i<18;i++){
     const z=-83+i*6
@@ -349,6 +715,5 @@ export function board(){
   }
   for(const z of [1.12,1.52])box(0,.235,z,.44,.02,.025,0x193745)
   box(0,.238,0,.19,.045,.045,0x173241)
-  crew()
   return complete()
 }

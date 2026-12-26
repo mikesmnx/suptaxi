@@ -23,3 +23,7 @@ At the west pier, approach the yellow marker from open water. Slow to 0.5 m/s or
 The prototype keeps a two-metre turning clearance for the board. The collision check covers land, both platforms and the mapped walkways.
 
 The blade enters the water on the side you press. The board accelerates at the catch, and the splash follows the blade through the pull. Hold W or both touch buttons to paddle straight in sets of three left strokes and three right strokes. A backstroke brakes forward motion or moves you backward from rest. Keep S down and release and press the paddle key again for another backstroke. Pause freezes the current stroke. Resume finishes it, then you can hold again to keep paddling.
+
+
+
+In **Shore**, select **Harbour**, **Molos**, **Beach**, **Skyline** or **Cathedral** to inspect the waterfront. Drag to orbit and use the mouse wheel to zoom. Return to **Board** to paddle. The beach is east of the pickup pier, beyond the curved decks. Paddle through the gaps between rock barriers to reach the sheltered water.

@@ -1,19 +1,31 @@
-import { landings, scenePoint, segments, shore } from './route'
+import { beach, reefs, lookouts, landings, scenePoint, segments, shore } from './route'
 
 export type Side='left'|'right'
 type Press={side:Side|'both',released:boolean,reverse?:boolean}
 export const startHeading=.27
 const coast=shore.map(scenePoint)
 const step=1/120
-export const catchTime=.2,exitTime=.54,cycle=.65
+export const switchTime=.1,catchTime=.2,exitTime=.54,cycle=.65
+const shoreEdges=[beach,...lookouts]
 const obstacles=[
+  ...shoreEdges.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b,width:0}))),
+  ...reefs.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b,width:2.1}))),
   ...segments.map(({a,b})=>({a,b,width:1.55})),
   ...coast.slice(1).map((b,i)=>({a:coast[i],b,width:2.2}))
 ]
 
 // The 2 m turning radius encloses the 4 m board even while pivoting at a pier.
 export function blocked(x:number,z:number){
-  if(x < -232 || x > 54 || z > 96)return true
+  if(x < -232 || x > 421 || z > 96)return true
+  for(const edge of shoreEdges){
+    if(x<edge[0].x || x>edge.at(-1)!.x)continue
+    for(let i=1;i<edge.length;i++){
+      const a=edge[i-1],b=edge[i]
+      if(x<a.x || x>b.x)continue
+      const t=(x-a.x)/(b.x-a.x)
+      if(z<a.z+t*(b.z-a.z))return true
+    }
+  }
   for(const p of landings){
     const dx=Math.max(0,Math.abs(p.x-x)-4),dz=Math.max(0,Math.abs(p.z-z)-2.2)
     if(dx*dx+dz*dz<4)return true
@@ -120,13 +132,14 @@ export class Paddleboard {
         this.straightIndex=0
         this.side=tap && tap!=='both'?tap:(strokes.has('left')?'left':'right')
       }
-      this.strokeAge=0
+      // Allow time to swap hands before the reach. The pull retains its cadence.
+      this.strokeAge=this.side===this.previousSide?0:-switchTime
     }
     const before=this.strokeAge
     this.strokeAge=Math.min(cycle,before+step)
-    // Decide once at blade entry. Releasing during the pull must not
-    // amplify the last stroke of a hold. Repeats have no new press.
-    if(before<catchTime && this.strokeAge>=catchTime){
+    // Keep the tap threshold independent of the side-change animation.
+    const threshold=catchTime-(this.side===this.previousSide?0:switchTime)
+    if(before<threshold && this.strokeAge>=threshold){
       this.steering=this.reverse?1:this.firstPress?.released?1.2:1/3
     }
     if(before<exitTime && this.strokeAge>catchTime){

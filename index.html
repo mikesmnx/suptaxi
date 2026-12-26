@@ -22,7 +22,8 @@ body:has(#route:not([hidden])) aside{display:none}
 body{overflow:hidden;user-select:none;-webkit-user-select:none}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 nav{left:50%;right:auto;transform:translateX(-50%)}
-aside{top:80px;bottom:auto;font-size:12px}
+aside{top:auto;bottom:22px;right:50%;transform:translateX(50%);white-space:nowrap;font-size:12px;background:#08263dc9;padding:7px 12px;border-radius:20px}
+@media(max-width:899px){aside{display:none}}
 .credit{top:76px;bottom:auto}
 #telemetry,.pad{position:fixed;display:flex;align-items:center;background:#08263de8;border:1px solid #ffffff59;box-shadow:0 3px 14px #002b4733;border-radius:32px}
 #telemetry{top:22px;right:22px;gap:8px;padding:3px 4px 3px 15px}
@@ -89,6 +90,12 @@ body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 #receipt{position:fixed;left:50%;transform:translateX(-50%);top:18%;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:nowrap;pointer-events:none}
 body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
 @media(max-height:500px){#receipt{top:60px}}
+#coastViews{display:none}
+body.shore #coastViews{display:flex;position:fixed;bottom:15px;left:50%;transform:translateX(-50%);padding:4px;background:#08263de8;border-radius:32px}
+body.shore aside{display:none}
+#coastViews button{min-height:40px;padding-inline:clamp(5px,2.1vw,16px)}
+@media(max-width:899px){body.shore #coastViews{bottom:68px}}
+@media(max-height:500px) and (min-width:630px){body.shore #coastViews{bottom:10px}}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <section id="route" hidden><svg role="img" aria-label="Molos shoreline with two landings and straight-line distance"></svg><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></section><a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -96,6 +103,7 @@ body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
+<div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>
 <aside>W forward · A / D to steer · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
 <div id="receipt" role="status" hidden></div>
 <div id="telemetry"><div class="readings"><strong id="balance" aria-label="Earnings">€0.00</strong><output aria-label="Speed" aria-live="off">0.0 m/s</output></div><button id="reset">Reset</button></div>

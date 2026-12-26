@@ -60,6 +60,9 @@ void main(){
   // Analytic derivatives of the two swells in stroke.ts.
   slope-=.045*vec2(.54,1.06)*cos(dot(p,vec2(.54,1.06))-1.7*time)
         +.024*vec2(1.48,-.71)*cos(dot(p,vec2(1.48,-.71))+2.1*time);
+  // Soften the repeating swell pattern in the drone view.
+  float aerial=smoothstep(12.,58.,eye.y);
+  slope*=1.-.58*aerial;
   vec3 n=normalize(vec3(slope.x,1.,slope.y));
   vec3 r=reflect(d,n);
   float near=1.-smoothstep(6.,35.,dist);
@@ -82,7 +85,9 @@ void main(){
   float mask=(1.-smoothstep(radius-.04,radius+.01,stone))*step(.6,hash(floor(cell)));
   floorCol=mix(floorCol,vec3(.02,.29,.29)+vec3(.64,.54,.145)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
   vec3 water=mix(deep,floorCol,shallow);
-  water+=vec3(.055,.108,.138)*(w-.73);
+  float cove=smoothstep(261.,282.,p.x)*(1.-smoothstep(402.,426.,p.x))*(1.-smoothstep(-60.,-15.,p.y));
+  water=mix(water,vec3(.04,.71,.67),.74*cove);
+  water+=vec3(.055,.108,.138)*mix(w-.73,noise(p*.058)-.56,.68*aerial);
   vec2 b=mat2(cos(heading),-sin(heading),sin(heading),cos(heading))*(p-boardPosition);
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));

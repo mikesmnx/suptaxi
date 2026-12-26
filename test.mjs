@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 // 10 m run of unobstructed water beyond the front edge of each landing.
 const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false},appType:'custom'})
 try{
-  const {Paddleboard,blocked,cycle}=await vite.ssrLoadModule('/src/paddling.ts')
+  const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
   const {Trip}=await vite.ssrLoadModule('/src/trip.ts')
   const trip=new Trip(),taxi=new Paddleboard()
   assert(!trip.board(taxi))
@@ -47,6 +47,40 @@ try{
   console.log('Two fares, wrong pier, arrival speed and lingering checks passed')
   const {rig,floatBoard}=await vite.ssrLoadModule('/src/stroke.ts')
   const group=new Group(),blade=new Vector3(),pose=rig(group)
+  const {paddleLength}=await vite.ssrLoadModule('/src/sculpt.ts')
+  const stance=group.getObjectByName('Stance').children[0].geometry.getAttribute('position')
+  const soles=[]
+  for(let i=0;i<stance.count;i++)if(stance.getY(i)<.25)soles.push([i,stance.getX(i),stance.getY(i),stance.getZ(i)])
+  assert(soles.length>0)
+  const paddle=group.getObjectByName('Paddle'),shaft=new Vector3()
+  const torso=group.getObjectByName('Torso')
+  for(const side of ['left','right'])for(const reverse of [true,false]){
+    let maxLean=0,minLean=1
+    for(let i=-Math.round(switchTime*120);i<=Math.round(cycle*120);i++){
+      pose({side,previousSide:side==='left'?'right':'left',strokeAge:i/120,reverse},.3,blade)
+      minLean=Math.min(minLean,-torso.rotation.x)
+      maxLean=Math.max(maxLean,-torso.rotation.x)
+      for(const [j,x,y,z] of soles){
+        assert(stance.getX(j)===x && stance.getY(j)===y && stance.getZ(j)===z,'sliding foot')
+      }
+      for(const arm of ['Left','Right']){
+        const upper=group.getObjectByName(arm+' upper arm')
+        const elbow=group.getObjectByName(arm+' forearm')
+        const hand=group.getObjectByName(arm+' hand')
+        assert(Math.abs(upper.position.distanceTo(elbow.position)-.33)<.001,'upper arm stretched')
+        assert(Math.abs(elbow.position.distanceTo(hand.position)-.364)<.001,'forearm stretched')
+      }
+      shaft.set(0,-1,0).applyQuaternion(paddle.quaternion)
+      for(let d=0;d<=paddleLength;d+=.025){
+        const p=paddle.position
+        const radius=d>paddleLength*.7?.11:.02
+        const gap=Math.hypot(p.x+shaft.x*d,p.z+shaft.z*d+.946)
+        assert(gap>.30+radius || p.y+shaft.y*d>1.25+radius,'paddle crossed the passenger')
+      }
+    }
+    assert(maxLean-minLean>.2)
+  }
+  console.log('Planted feet, torso movement, arm lengths and paddle clearance passed')
   function contacts(board,count=3){
     const hits=[]
     let touching=false
@@ -82,6 +116,7 @@ try{
   assert.deepEqual(contacts(input,7),['left','left','left','right','right','right','left'])
   assert.equal(input.turn,0)
   input.release('KeyW')
+  input.advance(cycle-input.strokeAge) // finish the current pull before checking for repeats
   assert.deepEqual(contacts(input,1),[])
   input.reset()
   input.press('1','left')
@@ -150,9 +185,24 @@ try{
     assert(board.contact && board.z>limit && board.z<z && !blocked(board.x,board.z),JSON.stringify(board))
   }
   console.log('Stroke, coasting, 30/120 Hz and collision checks passed')
-  const {walkways}=await vite.ssrLoadModule('/src/models.ts')
-  const {landings}=await vite.ssrLoadModule('/src/route.ts')
+  const {walkways,cathedral,trilogy}=await vite.ssrLoadModule('/src/models.ts')
+  const {landings,reefs,lookouts,beach,seawall}=await vite.ssrLoadModule('/src/route.ts')
+  for(const mesh of [cathedral(),trilogy()]){
+    assert(mesh.hard.length>0)
+    for(const vertices of [mesh.hard,mesh.smooth.vertices]){
+      for(let i=0;i<vertices.length;i+=6){
+        assert(vertices[i+2]<seawall(vertices[i])-34,'landmark intersects the boulevard')
+      }
+    }
+  }
   assert.equal(landings.length,2)
+  for(const path of [...reefs,...lookouts,beach]){
+    for(const {x,z} of path)assert(blocked(x,z),'board passed through a waterfront landmark')
+  }
+  for(const x of [279,329,375]){
+    for(let z=8;z>-55;z--)assert(!blocked(x,z),'blocked gap between breakwaters')
+  }
+  console.log('Timber decks, beach and breakwater passages checked')
   const {hard,smooth}=walkways()
   for(const {x,z} of landings){
     const approach=new Box3(new Vector3(x-1.25,0,z+2.25),new Vector3(x+1.25,3,z+12.25))
@@ -231,6 +281,10 @@ try{
   assert(!start.equals(await shot('pier')))
   await page.getByText('Shore',{exact:true}).click()
   assert(!start.equals(await shot('shore')))
+  for(const name of ['Harbour','Beach','Skyline','Cathedral']){
+    await page.getByRole('button',{name,exact:true}).click()
+    await shot(name.toLowerCase())
+  }
   await page.getByText('Overhead').click()
   await page.mouse.move(0,0)
   const overhead=await shot('overhead')
@@ -239,7 +293,7 @@ try{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob())
     const ctx=new OffscreenCanvas(960,540).getContext('2d')
     ctx.drawImage(bitmap,0,0)
-    return [[280,335],[324,335],[390,194],[450,194],[367,324],[502,176]].map(([x,y])=>{
+    return [[279,392],[307,392],[330,301],[390,301],[336,385],[423,289]].map(([x,y])=>{
       const [r,,b]=ctx.getImageData(x,y,1,1).data
       return r>b
     })
@@ -271,6 +325,15 @@ try{
   const session=await phone.context().newCDPSession(phone)
   for(const [width,height] of [[390,844],[844,390]]){
     await phone.setViewportSize({width,height})
+    await phone.getByRole('button',{name:'Shore',exact:true}).tap()
+    const bar=await phone.locator('#coastViews').boundingBox()
+    assert(bar.x>=0 && bar.x+bar.width<=width,'Shore controls must fit on screen')
+    await phone.getByRole('button',{name:'Beach',exact:true}).tap()
+    await phone.screenshot({path:'beach-'+width+'.png'})
+    await phone.getByRole('button',{name:'Skyline',exact:true}).tap()
+    await phone.screenshot({path:'skyline-'+width+'.png'})
+    await phone.getByRole('button',{name:'Board',exact:true}).tap()
+    assert(await phone.locator('#coastViews').isHidden())
     const left=phone.locator('[data-stroke=left]'),right=phone.locator('[data-stroke=right]')
     await phone.evaluate(()=>{
       window.monitor?.disconnect()

@@ -23,4 +23,20 @@ The desktop and portrait Route captures follow the [harbour bend](https://www.op
 
 The markers are proposed gameplay locations. The dotted line measures their straight-line separation (about 198 m). Pier widths are schematic. The inland polygon closes outside the view. The extract excludes the marina interior, buildings, and small shoreline details. The three-metre deck width, 1.1 m seawall elevation, rails, vegetation and building positions are illustrative. The promenade follows the main seawall. See the [waterfront comparison](docs/waterfront.md) for the suggested platform dimensions and the skyline treatment.
 
-In the 960 × 540 comparison the bend falls at about (303, 333), the west tip at (413, 368) and the east tip at (529, 200) in both views. The solid decks follow the centre lines, including the eastern loop. The plan’s white shoreline stroke is a graphic outline. The browser test samples each side of the seawall and points inside both decks to catch alignment regressions.
+## Schematic waterfront extension · #10
+
+The original 198 m taxi trip and map projection are unchanged. The new eastward play area ends at scene X = 421 m. The Shore camera has Harbour, Molos, Beach, Skyline and Cathedral presets. The wider Route and Overhead maps include the curved decks, sand and rock arms. The route scale measures game distances.
+
+The [drone flight at 0:17](https://www.youtube.com/watch?v=x7IkJNArkqs&t=17s) shows separate rock barriers offshore from the beach, beyond the park. The [overhead pass at 0:25](https://www.youtube.com/watch?v=x7IkJNArkqs&t=25s) shows the pavement, green strip, cycle path, parked cars and boulevard. The [deck at 0:36](https://www.youtube.com/watch?v=x7IkJNArkqs&t=36s) has an asymmetric timber edge with rows of globe lamps.
+
+The eastward sequence follows [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. Reference ways include the timber edges [601746197](https://www.openstreetmap.org/way/601746197), [601747044](https://www.openstreetmap.org/way/601747044) and [510980593](https://www.openstreetmap.org/way/510980593), café locations 601746504, 601746822 and 601747184, and offshore barriers 305218667, 305218668 and 305218670.
+
+Beyond the pickup pier the model compresses the eastward spacing to roughly a third. The lookouts, terraces, marina basin, beach, rock lines and buildings are hand-modelled approximations. Extra kiosks along the taxi route make the cafés visible during play. The promenade uses local offsets from the original mapped wall. The eastern beach overlays that wall. Its waterline, the timber fronts and the rock lines share geometry with the movement checks and route diagram.
+
+
+
+### Architectural landmarks
+
+The cathedral sits on a stepped courtyard inland of the boulevard. Its position is illustrative. The game checks every vertex of the cathedral and Trilogy against the inland road edge, 34 metres behind the seawall.
+
+The [HK Architecture reference](https://www.hka.studio/selected-projects/trilogy-limassol) informs the curved glass returns, sloped crowns and west sky terrace. The [J+A Philippou site layout](https://www.japhilippou.com/project/trilogy/) places a lower building behind the two main towers. The game scales this group to the compressed east coast and shows the planned ensemble.

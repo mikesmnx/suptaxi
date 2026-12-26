@@ -5,7 +5,7 @@ import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
 import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings } from './route'
 import * as T from 'three'
-import { board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
+import { trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
 import { surface } from './surface'
 
@@ -63,8 +63,9 @@ const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
   mesh.scale.setScalar(.78+i*.06)
   return {mesh,x,z}
 })
-backdrop.add(distant,...boats.map(b=>b.mesh),...scenery().map(mesh=>surface(mesh,'land')))
-scene.add(surface(promenade(),'land'))
+const towers=surface(trilogy(),'tower')
+backdrop.add(towers,distant,surface(harbour(),'land'),...boats.map(b=>b.mesh),...scenery().map(mesh=>surface(mesh,'land')))
+scene.add(surface(promenade(),'land'),surface(timberDecks(),'deck'),surface(breakwaters(),'land'))
 scene.add(surface(walkways(),'deck'),backdrop,land,sup,bounce,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
 const camera=new T.PerspectiveCamera(53.13,1,.04,740)
 const reflected=camera.clone()
@@ -121,14 +122,35 @@ window.addEventListener('resize',resize)
 const buttons=document.querySelectorAll<HTMLButtonElement>('nav button')
 const views=[[.52,.177,5.82],[1.37,.19,11]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
+const coastViews=document.querySelectorAll<HTMLButtonElement>('#coastViews button')
+const coastline=[
+  {x:-170,z:-46,orbit:[.83,.38,115]},
+  {x:82,z:-75,orbit:[.94,.43,94]},
+  {x:310,z:-61,y:34,orbit:[-.54,.30,180]},
+  {x:355,z:-107,y:40,orbit:[-.32,.096,167]},
+  {x:-32,z:-117,y:9,orbit:[.31,.45,62]}
+]
+let coastView=1
+coastViews.forEach((button,i)=>button.onclick=()=>{
+  coastView=i
+  coastViews.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
+  preset(4)
+})
 function preset(i:number){
   view=i
+  // Use a wider shadow frustum for the aerial camera only.
+  const aerial=i===4
+  fog.far=aerial?450:312
+  const w=aerial?142:13,h=aerial?88:7
+  Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias=aerial?.09:.009
   enableStrokes(i<2&&!paused)
   document.body.classList.toggle("shore",i===4)
   route.hidden=i<2||i===4
   route.classList.toggle('overlay',i===2)
   if(i<2){ [yaw,pitch,radius]=views[i] }
-  else if(i===4){ [yaw,pitch,radius]=[1.13,.205,18] }
+  else if(i===4){ [yaw,pitch,radius]=coastline[coastView].orbit }
   else drawRoute(routeMap,i===2,player)
   buttons.forEach((b,k)=>{if(k<5)b.setAttribute('aria-pressed',String(i===k))})
 }
@@ -156,7 +178,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onwheel=e=>{
   e.preventDefault()
-  radius=Math.max(3,Math.min(view===4?40:14,radius*Math.exp(e.deltaY*.001)))
+  radius=Math.max(3,Math.min(view===4?186:14,radius*Math.exp(e.deltaY*.001)))
 }
 const goal=document.querySelector('#goal')!
 const marker=document.querySelector<SVGSVGElement>('#waypoint')!
@@ -247,17 +269,18 @@ function frame(now:number){
   if(canvas.dataset.blade!==wet)canvas.dataset.blade=wet
   uniforms.boardPosition.value.set(x,z)
   uniforms.heading.value=heading
-  sun.target.position.set(x,0,z-6)
-  sun.position.copy(sun.target.position).addScaledVector(sunlight,26)
+  if(view===4)sun.target.position.set(coastline[coastView].x,13,-95)
+  else sun.target.position.set(x,0,z-6)
+  sun.position.copy(sun.target.position).addScaledVector(sunlight,view===4?280:26)
   previous=now
   // Ease from the concept framing to a chase view with the bow centred.
   const blend=view===0?player.travelView**2*(3-2*player.travelView):0
-  const distance=(radius+blend*2.35)*Math.max(1,Math.min(2.4,.82/camera.aspect))
+  const distance=(radius+blend*2.35)*Math.max(1,Math.min(view===4?1.19:2.4,.82/camera.aspect))
   const tilt=Math.min(1.52,pitch+blend*.135)
   const horizontal=distance*Math.cos(tilt)
   target.set(-.16*Math.min(1,camera.aspect),1.28,-.93)
   let angle=yaw
-  if(view===4)target.set(-31,2.4,-78)
+  if(view===4)target.set(coastline[coastView].x,coastline[coastView].y??1,coastline[coastView].z)
   else{
     target.applyAxisAngle(camera.up,rotation)
     if(blend)target.lerp(lookAhead.set(1.55*Math.sin(followHeading),1.05,-1.55*Math.cos(followHeading)),blend)
