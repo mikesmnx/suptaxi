@@ -52,7 +52,7 @@ try{
     }
     assert(stationDistance(board)<=.4 && board.speed===0,'missed station from '+x+' at '+JSON.stringify(board))
   }
-  console.log('Free station Auto from spawn, both piers, open water and breakwaters passed')
+  console.log('Free station Auto from spawn, all piers, open water and breakwaters passed')
   for(const [x,z,heading,dt] of [[1,-6.74,0,1/30],[1,-6.74,0,.1],[-72,-21,2.4,.05],
     [-218,-6,4,.1],[311,-46,-2,.1],[-183,47,-.6,.1]]){
     const order=new Trip(),board=new Paddleboard()
@@ -89,26 +89,45 @@ try{
     if(i%riders.length===riders.length-1)assert.equal(new Set(active.slice(-riders.length)).size,riders.length)
   }
   const {Docking,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
-  const roundTrip=new Trip(),supTaxi=new Paddleboard()
-  for(const origin of [1,0,1]){
-    const {x,z}=berths[origin].pickup
-    Object.assign(supTaxi,{x,z:z+2.06,heading:0,speed:0})
-    assert(roundTrip.board(supTaxi))
-    assert.equal(roundTrip.origin,origin)
-    roundTrip.toggleAuto()
-    const pilot=autoPilot(roundTrip.target),clock=new AutoClock()
-    for(let i=0;i<1500 && roundTrip.status(supTaxi)!=='ready';i++){
-      supTaxi.advance(clock.advance(.1,pilot),pilot)
-      assert(!supTaxi.contact,'Auto hit a pier from '+origin+' at '+JSON.stringify(supTaxi))
+  const prices=new Map()
+  for(const [origin,{pickup}] of berths.entries()){
+    const order=new Trip(),seen=new Set()
+    for(let n=1;n<berths.length;n++){
+      const board=new Paddleboard()
+      Object.assign(board,{x:pickup.x,z:pickup.z+2.06,heading:0})
+      order.nearest(board)
+      assert.equal(order.origin,origin)
+      const {destination,fare,metres,earnings}=order
+      assert.notEqual(origin,destination)
+      assert(!seen.has(destination))
+      seen.add(destination)
+      assert.equal(fare,Math.round(4+metres/10))
+      prices.set(metres,fare)
+      assert(order.board(board))
+      assert.equal(order.payout,fare)
+      assert(!order.dropOff(board))
+      order.toggleAuto()
+      order.toggleAuto()
+      order.toggleAuto()
+      assert.equal(order.payout,fare*70/100)
+      const pilot=autoPilot(order.target),clock=new AutoClock()
+      for(let i=0;i<1500 && order.status(board)!=='ready';i++){
+        board.advance(clock.advance(.1,pilot),pilot)
+        assert(!board.contact,'Auto collision '+origin+' to '+destination)
+      }
+      assert.equal(order.status(board),'ready')
+      new Docking(board,true).advance(4.25,board,order.target)
+      assert(order.dropOff(board))
+      assert.equal(order.origin,destination)
+      assert.equal(order.status(board),'ready')
+      assert.equal(order.earnings,Math.round(earnings*100+fare*70)/100)
+      assert(!order.dropOff(board))
     }
-    assert.equal(roundTrip.status(supTaxi),'ready')
-    new Docking(supTaxi,true).advance(4.25,supTaxi,roundTrip.target)
-    assert(roundTrip.dropOff(supTaxi),'Auto stalled from '+origin+' at '+JSON.stringify(supTaxi))
-    assert.equal(roundTrip.origin,1-origin)
-    assert.equal(roundTrip.status(supTaxi),'ready')
   }
-  assert.equal(roundTrip.earnings,50.4)
-  console.log('Three successive Auto fares in both directions passed')
+  const sorted=[...prices.entries()].sort(([a],[b])=>a-b)
+  assert.equal(sorted.length,6)
+  sorted.slice(1).forEach(([,fare],i)=>assert(fare>sorted[i][1]))
+  console.log('All 12 Auto routes passed',sorted)
   const trip=new Trip(),taxi=new Paddleboard()
   assert(!trip.board(taxi))
   taxi.press('KeyW','both')
@@ -360,7 +379,7 @@ try{
       }
     }
   }
-  assert.equal(landings.length,2)
+  assert.equal(landings.length,4)
   for(const path of [...reefs,...lookouts,beach]){
     for(const {x,z} of path)assert(blocked(x,z),'board passed through a waterfront landmark')
   }
@@ -380,7 +399,7 @@ try{
     if(box.min.y>1.23 && box.max.y<1.27)planks.push(tri)
     if(box.min.y>1.3 && box.max.y<2.4)rails.push(tri)
   }
-  for(const [index,rider] of [passenger,passengerRig(riders[1])].entries()){
+  for(const [index,rider] of landings.map((_,i)=>passengerRig(riders[i])).entries()){
     const foot=rider.root.getObjectByName('Right foot')
     const last=new Vector3(),contact=new Vector3(),nearest=new Vector3()
     for(let i=0;i<1300;i++){
@@ -407,7 +426,7 @@ try{
     rider.depart(2.9,0,index)
     assert(foot.getWorldPosition(nearest).distanceTo(contact)<1e-5,'stance foot slid')
   }
-  console.log('Stand, foot planting and both walkway clearances passed')
+  console.log('Stand, foot planting and all walkway clearances passed')
   for(const {x,z} of landings){
     const approach=new Box3(new Vector3(x-1.25,0,z+2.25),new Vector3(x+1.25,3,z+12.25))
     const gap=new Box3(new Vector3(x-1.25,1.28,z+1.8),new Vector3(x+1.25,3,z+2.25))
@@ -422,7 +441,7 @@ try{
     const indices=smooth.indices
     for(let i=0;i<indices.length;i+=3)check(smooth.vertices,indices[i],indices[i+1],indices[i+2])
   }
-  console.log('Both platform approaches clear')
+  console.log('All platform approaches clear')
 }finally{await vite.close()}
 const server=await preview({preview:{host:'127.0.0.1',port:4188}})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
@@ -455,7 +474,7 @@ try{
           player.travelView=1
           updateAuto()
         }
-        window.nearEast=()=>{
+        window.nearDestination=()=>{
           player.x=trip.target.x
           player.z=trip.target.z+2.55
           player.heading=followHeading=0
@@ -495,7 +514,7 @@ try{
           renderer.render(studio,lens)
           return canvas.toDataURL()
         }
-        window.walkTime=()=>walkers[1]?walkingTime[1]:-1
+        window.walkTime=()=>walkers[0]?walkingTime[0]:-1
         window.transferTime=()=>docking?.elapsed??0
       `
     }
@@ -582,7 +601,7 @@ try{
     const pickup=touch.locator('#pickup')
     assert.match(await pickup.textContent(),/East pier/)
     const beforeReturn=await touch.evaluate(()=>window.faces())
-    assert.equal(new Set(beforeReturn.visible).size,3)
+    assert.equal(new Set(beforeReturn.visible).size,5)
     await pickup.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
     assert(await stationButton.isHidden())
@@ -590,15 +609,22 @@ try{
     assert.equal(await auto.getAttribute('aria-pressed'),'false')
     assert.deepEqual(await touch.evaluate(()=>window.faces()),beforeReturn)
     await touch.screenshot({path:'return-order.png'})
-    await touch.evaluate(()=>window.nearEast())
+    await touch.evaluate(()=>window.nearDestination())
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
     await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€64.80')
-    assert.match(await pickup.textContent(),/West pier/)
+    assert.match(await pickup.textContent(),/Palm pier.*111 m.*€15/)
     const afterReturn=await touch.evaluate(()=>window.faces())
-    assert.equal(afterReturn.walking[0],beforeReturn.waiting[0])
+    assert.equal(afterReturn.walking[1],beforeReturn.waiting[0])
     assert.equal(afterReturn.waiting[1],beforeReturn.waiting[1])
     assert(!beforeReturn.visible.includes(afterReturn.waiting[0]))
     await touch.screenshot({path:'east-return.png'})
+    await pickup.tap()
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Palm pier'))
+    assert.match(await auto.textContent(),/30%.*4\.50/)
+    await touch.evaluate(()=>window.nearDestination())
+    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€79.80')
+    assert.match(await pickup.textContent(),/Bay pier.*268 m.*€31/)
+    await touch.screenshot({path:'palm-arrival.png'})
     const lineup=await touch.evaluate(()=>window.lineup())
     await writeFile('passengers.png',Buffer.from(lineup.split(',')[1],'base64'))
     await touch.close()
@@ -663,7 +689,8 @@ try{
   assert(boardView.equals(await scene()),'Board preset should restore the paused view')
   await page.getByText('Route',{exact:true}).click()
   assert(await page.locator('#route').isVisible())
-  assert.equal(await page.locator('#route polyline').count(),8)
+  assert.equal(await page.locator('#route polyline').count(),10)
+  for(const name of ['Palm pier','Bay pier','West pier','East pier'])assert(await page.locator('#route').getByText(name,{exact:true}).isVisible())
   assert(await page.getByText('Taxi station',{exact:true}).isVisible())
   await shot('molos-route')
   await page.getByText('Board',{exact:true}).click()
@@ -706,7 +733,7 @@ try{
   await page.getByText('Pause').click()
   await shot('Molos-Stage-2')
   await page.getByText('Overhead').click()
-  assert(await page.getByText('198 m').isVisible())
+  assert(await page.locator('#route').getByText('198 m',{exact:true}).isVisible())
   assert(await page.getByText('Resume').isVisible())
   assert.deepEqual(errors,[])
   console.log('Scene and camera checks passed')

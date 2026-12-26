@@ -116,7 +116,7 @@ function mappedPiers(){
     const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
     // Build each segment down local +Z, then rotate its vertices onto the way.
     const start=data.length
-    const trim=(p:typeof a)=>p.x===landings[0].x?4:p.x===landings[1].x?2.18:1.45
+    const trim=(p:typeof a)=>p.x===landings[0].x?4:landings.some(l=>l.x===p.x && l.z===p.z)?2.18:1.45
     const from=trim(a),to=length-trim(b)
     const steps=Math.ceil(length/2.5)
     box(0,1.13,length/2,3,.22,length+.06,0xd18c52)

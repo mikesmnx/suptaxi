@@ -10,7 +10,6 @@ export const shore=[...way('777175036'),...way('241899540').slice(1),...way('100
 export const piers=[way('166682381'),way('510980600'),way('510980601'),way('510980602'),
   way('510980603'),way('510980604'),way('510980605')]
 export const west=piers[0].at(-1)!,east=piers[2].at(-1)!
-export const span=Math.hypot(east.x-west.x,east.z-west.z)
 
 export const inland=[...shore,{x:2000,z:-2500},{x:-2500,z:-2500},{x:-2500,z:1600}]
 export const mapCenter={x:243,z:-144}
@@ -24,16 +23,25 @@ export function scenePoint(p:typeof east){
   return {x:1+c*x-s*z,z:-11+s*x+c*z}
 }
 export const decks=piers.map(path=>path.map(scenePoint))
-export const landings=[west,east].map(scenePoint)
+// Fictional extensions connect to the mapped seawall between the lookouts.
+const coastline=shore.map(scenePoint)
+export const extensions=[-110,158].map(x=>[{x,z:seawall(x)-1},{x,z:-13}])
+export const landings=[
+  {...scenePoint(west),name:'West pier'}, {...scenePoint(east),name:'East pier'},
+  {...extensions[0][1],name:'Palm pier'}, {...extensions[1][1],name:'Bay pier'}
+]
+export function routeDistance(from:number,to:number){
+  const a=landings[from],b=landings[to]
+  return Math.hypot(a.x-b.x,a.z-b.z)
+}
 // A floating rank offshore of the passenger corridor, with an open central berth.
 export const station={x:(landings[0].x+landings[1].x)/2,z:37}
 export const stationBerth={x:station.x,z:station.z+5.4}
 export const waitingBoards=[-1,1].map(side=>({x:station.x+side*4.45,z:station.z+2.6,side}))
 export const stationDistance=(p:Point)=>Math.hypot(p.x-stationBerth.x,p.z-stationBerth.z)
-export const segments=decks.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b})))
+export const segments=[...decks,...extensions].flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b})))
 
 type Point=typeof east
-const coastline=shore.map(scenePoint)
 export function seawall(x:number){
   const k=coastline.findIndex(p=>p.x>x)
   const a=coastline[k-1],b=coastline[k]
@@ -57,7 +65,7 @@ export const beach=Array.from({length:33},(_,i)=>{
   return {x,z:seawall(x)+12*Math.sin(Math.PI*i/32)**.65}
 })
 export const cafes=[-213,-104,-46,50,106,171,287]
-export function drawRoute(svg:SVGSVGElement,overlay=false,board={x:0,z:0,heading:.27}){
+export function drawRoute(svg:SVGSVGElement,overlay:boolean,board:{x:number,z:number,heading:number},origin:number,destination:number){
   const c=Math.cos(bearing),s=Math.sin(bearing)
   const toMap=({x,z}:Point)=>({x:east.x+c*(x-1)+s*(z+11),z:east.z-s*(x-1)+c*(z+11)})
   const player=toMap(board)
@@ -66,14 +74,14 @@ export function drawRoute(svg:SVGSVGElement,overlay=false,board={x:0,z:0,heading
   const scale=mapScale(w,h)
   const point=({x,z}:typeof west)=>[w/2+(x-mapCenter.x)*scale,h/2+(z-mapCenter.z)*scale]
   const line=(points:typeof shore)=>points.map(p=>point(p).join(',')).join(' ')
-  const marker=(p:typeof west,name:string)=>{
+  const marker=(p:typeof west,name:string,left=false)=>{
     const [x,y]=point(p)
     return `<g transform="translate(${x} ${y})">
       <circle r="10" fill="#ffca53" stroke="#103951" stroke-width="3"/>
       <circle r="3" fill="#103951"/>
-      <text x="16" y="5" fill="white">${name}</text></g>`
+      <text x="${left?-16:16}" text-anchor="${left?'end':'start'}" y="5" fill="white" stroke="#08263d" stroke-width="3" paint-order="stroke">${name}</text></g>`
   }
-  const [a,b]=point(west),[eastX,eastY]=point(east)
+  const [a,b]=point(toMap(landings[origin])),[endX,endY]=point(toMap(landings[destination]))
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`)
   svg.innerHTML=`
     <g visibility="${overlay?'hidden':'visible'}">
@@ -88,15 +96,16 @@ export function drawRoute(svg:SVGSVGElement,overlay=false,board={x:0,z:0,heading
     ${reefs.map(path=>`<path d="M${line(path.map(toMap))}" fill="none" stroke="#635f60" stroke-linecap="round" stroke-width="4"/>`).join('')}
     ${cafes.map(x=>`<circle cx="${point(toMap({x,z:seawall(x)-10}))[0]}" cy="${point(toMap({x,z:seawall(x)-10}))[1]}" r="3" fill="#b95429"/>`).join('')}
     <g fill="none" stroke="#95593a" stroke-linecap="round" stroke-linejoin="round" stroke-width="${Math.max(3,scale*3)}">
-      ${piers.map(p=>`<polyline points="${line(p)}"/>`).join('')}
+      ${[...piers,...extensions.map(path=>path.map(toMap))].map(p=>`<polyline points="${line(p)}"/>`).join('')}
     </g>
     </g>
-    <path d="M${a} ${b} L${eastX} ${eastY}" stroke="#fff" stroke-dasharray="4 6" stroke-width="2"/>
-    <g transform="translate(${(a+eastX)/2-36} ${(b+eastY)/2-9})">
-      <rect x="-26" y="-12" width="52" height="23" rx="8" fill="#08263de6"/>
-      <text y="4" text-anchor="middle" fill="white">${Math.round(span)} m</text>
+    <path d="M${a} ${b} L${endX} ${endY}" stroke="#fff" stroke-dasharray="4 6" stroke-width="2"/>
+    <g transform="translate(${w-96} ${h-110})">
+      <rect x="-79" y="-13" width="158" height="26" rx="8" fill="#08263de6"/>
+      <text x="-68" y="4" fill="white">To ${landings[destination].name}</text>
+      <text x="68" y="4" text-anchor="end" fill="#ffca53">${Math.round(routeDistance(origin,destination))} m</text>
     </g>
-    ${marker(west,'West pier')}${marker(east,'East landing')}
+    ${landings.map((p,i)=>marker(toMap(p),p.name,i===2)).join('')}
     ${marker(toMap(station),'Taxi station')}
     <g transform="translate(${point(player).join(' ')}) rotate(${(board.heading-bearing)*180/Math.PI})">
       <path d="M0 -10 L7 7 L0 4 L-7 7 Z" fill="#fff" stroke="#103951" stroke-width="2"/>

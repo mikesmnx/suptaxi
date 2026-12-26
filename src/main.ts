@@ -1,6 +1,6 @@
 import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
-import { Trip, berths, autoPercent, autoFee, fareEuros } from './trip'
+import { Trip, berths, autoPercent } from './trip'
 import { riders, riderQueue } from './riders'
 import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
@@ -40,7 +40,7 @@ function nextPassenger(){
 }
 const passengers=berths.map(()=>nextPassenger())
 const walkers=berths.map(():ReturnType<typeof passengerRig>|null=>null)
-const walkingTime=[0,0]
+const walkingTime=berths.map(()=>0)
 let docking:Docking|null=null
 const pose=rig(sup)
 const animateStation=createStation(scene)
@@ -91,7 +91,7 @@ const uniforms={
   reflection:{value:mirror.texture},size:{value:new T.Vector2()}
 }
 const sea=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
-  uniforms,defines:{DECK_COUNT:shadows.length},glslVersion:T.GLSL3,depthWrite:false,depthTest:false,
+  uniforms,defines:{DECK_COUNT:shadows.length,LANDING_COUNT:landings.length},glslVersion:T.GLSL3,depthWrite:false,depthTest:false,
   vertexShader:'in vec3 position; void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:ocean
 }))
@@ -115,7 +115,7 @@ function resize(){
   survey.top=innerHeight/(2*scaleMap)
   survey.bottom=-survey.top
   survey.updateProjectionMatrix()
-  if(view===2||view===3)drawRoute(routeMap,view===2,player)
+  if(view===2||view===3)drawRoute(routeMap,view===2,player,trip.origin,trip.destination)
   const scale=Math.min(devicePixelRatio,1600/innerWidth,1080/innerHeight)
   renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
   renderer.getDrawingBufferSize(uniforms.size.value)
@@ -158,7 +158,7 @@ function preset(i:number){
   route.classList.toggle('overlay',i===2)
   if(i<2){ [yaw,pitch,radius]=views[i] }
   else if(i===4){ [yaw,pitch,radius]=coastline[coastView].orbit }
-  else drawRoute(routeMap,i===2,player)
+  else drawRoute(routeMap,i===2,player,trip.origin,trip.destination)
   buttons.forEach((b,k)=>{if(k<5)b.setAttribute('aria-pressed',String(i===k))})
 }
 buttons.forEach((b,i)=>b.onclick=()=>{
@@ -218,8 +218,8 @@ const autoButton=document.querySelector<HTMLButtonElement>('#auto')!
 const autoDetail=autoButton.querySelector('small')!
 function updateAuto(){
   autoButton.setAttribute('aria-pressed',String(trip.auto))
-  autoDetail.textContent=trip.auto?'On · Take over':trip.payout<fareEuros?'Resume · fee included':
-    '−'+autoPercent+'% (€'+autoFee.toFixed(2)+')'
+  autoDetail.textContent=trip.auto?'On · Take over':trip.payout<trip.fare?'Resume · fee included':
+    '−'+autoPercent+'% (€'+trip.autoFee.toFixed(2)+')'
 }
 autoButton.onclick=()=>{
   if(!trip.onboard || docking || paused || view>=2)return
@@ -232,16 +232,16 @@ const balance=document.querySelector('#balance')!
 const receipt=document.querySelector<HTMLElement>('#receipt')!
 let dockedAt=-10,paidUntil=0
 function finishArrival(){
-  const origin=trip.origin,payout=trip.payout
+  const {origin,destination,payout,fare}=trip
   if(!trip.dropOff(player))return
   pilot=undefined
-  walkingTime[origin]=0
-  const previous=walkers[origin]
+  walkingTime[destination]=0
+  const previous=walkers[destination]
   if(previous)previous.root.visible=false
-  walkers[origin]=passengers[origin]
+  walkers[destination]=passengers[origin]
   passengers[origin]=nextPassenger()
   balance.textContent='€'+trip.earnings.toFixed(2)
-  receipt.textContent=(payout<fareEuros?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
+  receipt.textContent=(payout<fare?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
   paidUntil=time+3.5
 }
 function startDocking(){
@@ -282,7 +282,7 @@ function guide(){
   }
   pickup.hidden=returning || trip.onboard || !!docking || paused || view>=2 || status==='away'
   pickup.disabled=status!=='ready'
-  const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+(matchMedia('(pointer:coarse)').matches?'':' · E')
+  const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(matchMedia('(pointer:coarse)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
   const {x,z}=returning?station:trip.target
   waypoint.set(x,returning?4.2:trip.onboard?1.95:2.65,z).applyMatrix4(camera.matrixWorldInverse)
@@ -354,7 +354,7 @@ function frame(now:number){
     if(i===trip.origin)passenger.update(trip.target,sup,time,trip.onboard,docking)
     else passenger.update(berths[i].pickup,sup,time,false,null)
     const walker=walkers[i]
-    if(walker && !walker.depart(walkingTime[i],time,1-i)){
+    if(walker && !walker.depart(walkingTime[i],time,i)){
       walker.root.visible=false
       walkers[i]=null
     }

@@ -1,6 +1,6 @@
 # Molos route survey · #2
 
-**Route** draws the source polylines. **Overhead** uses a north-up orthographic camera on the actual 3D ground and decks, with a solid water colour and the decorative skyline hidden. Both use the same scale, centre and landing markers. Board and Pier retain orbit and zoom.
+**Route** draws the source polylines and two fictional game piers. Palm pier sits between the original landings. Bay pier is farther east. Their walkways connect to the mapped seawall and are separate from the OpenStreetMap extract. **Overhead** uses a north-up orthographic camera on the actual 3D ground and decks, with a solid water colour and the decorative skyline hidden. Both use the same scale, centre and landing markers. Board and Pier retain orbit and zoom.
 
 ![Overhead 3D geometry](docs/overhead.png)
 ![Source route](docs/molos-route.png)

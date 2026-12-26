@@ -6,7 +6,7 @@ uniform sampler2D reflection;
 uniform float time,heading,speed;
 uniform vec3 blade;
 uniform vec2 boardPosition;
-uniform vec2 landings[2];
+uniform vec2 landings[LANDING_COUNT];
 uniform vec4 decks[DECK_COUNT];
 out vec4 color;
 
@@ -101,7 +101,7 @@ void main(){
     vec2 gap=offset-delta*clamp(dot(offset,delta)/dot(delta,delta),0.,1.);
     closest=min(closest,dot(gap,gap));
   }
-  for(int i=0;i<2;i++){
+  for(int i=0;i<LANDING_COUNT;i++){
     vec2 gap=max(abs(p-landings[i]-shadow)-vec2(3.1,1.),0.);
     closest=min(closest,dot(gap,gap));
   }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { riders, type Rider } from './riders'
 import { passengerParts } from './sculpt'
-import { decks } from './route'
+import { decks, extensions, landings } from './route'
 import { surface } from './surface'
 import { cycle, type Paddleboard } from './paddling'
 
@@ -40,9 +40,16 @@ const eastPath=new T.CatmullRomCurve3([
   point({x:decks[1][0].x+1,z:decks[1][0].z+2.35}),
   point(decks[1][0]),point(decks[5].at(-1)!)
 ])
-const walks=[westPath,eastPath].map((path,i)=>{
+const straightPaths=extensions.map(([start,pier])=>new T.CatmullRomCurve3([
+  point({x:pier.x-.3,z:pier.z+1.79}),
+  point({x:pier.x-.7,z:pier.z+1.57}),
+  point({x:pier.x-.7,z:pier.z+.6}),
+  point({x:pier.x,z:pier.z-1.6}),
+  point(start)
+]))
+const walks=[westPath,eastPath,...straightPaths].map((path,i)=>{
   path.arcLengthDivisions=1200
-  return {path,length:path.getLength(),pier:i===0?landing:east}
+  return {path,length:path.getLength(),pier:landings[i]}
 })
 
 const seated=3.55
