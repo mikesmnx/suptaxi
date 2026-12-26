@@ -76,22 +76,24 @@ function legs(s:number,skin:number,navy:number){
   limb([.30*s,.826,front],[.237*s,1.04,.55],.005,.004,0x446089)
 }
 
+function vest(x:number,y:number,z:number,col:number,k:number){
+  const navy=0x20345a
+  const body=(t:number)=>[x,y+t*k,z-t*.26*k] as V
+  sweep(body(0),body(.52),[[0,0],[.025,.19*k,.15*k],[.08,.22*k,.167*k],[.66,.25*k,.175*k],[.85,.238*k,.16*k],[.97,.18*k,.14*k],[1,.10*k,.09*k]],col,24)
+  for(const t of [.135])sweep(body(t),body(t+.043),[[0,.245*k,.18*k],[1,.249*k,.18*k]],0x192f44,24)
+  for(const s of [-1,1]){
+    oval(x+s*.138*k,y+.151*k,z+.115*k,.035*k,.033*k,.021*k,0x112036)
+    const strap=[x+s*.15*k,y+.395*k,z+.022*k] as V
+    limb([x+s*.15*k,y+.18*k,z+.088*k],strap,.021*k,.024*k,navy)
+    limb(strap,[x+s*.15*k,y+.512*k,z-.03*k],.024*k,.021*k,navy)
+    oval(x+s*.15*k,y+.31*k,z+.054*k,.028*k,.018*k,.019*k,0xffcb72)
+  }
+}
+
 export function crew(){
   const skin=0xffa66a,navy=0x20345a,teal=0x0396a8,hair=0x46241d,orange=0xff7010
   for(const s of [-1,1])legs(s,skin,navy)
   contour([[0,.947,.51,.117,.122],[0,1.001,.53,.213,.171],[0,1.052,.542,.238,.177],[0,1.071,.541,.212,.142],[0,1.087,.53,.198,.136]],navy)
-  function vest(x:number,y:number,z:number,col:number,k:number){
-    const body=(t:number)=>[x,y+t*k,z-t*.26*k] as V
-    sweep(body(0),body(.52),[[0,0],[.025,.19*k,.15*k],[.08,.22*k,.167*k],[.66,.25*k,.175*k],[.85,.238*k,.16*k],[.97,.18*k,.14*k],[1,.10*k,.09*k]],col,24)
-    for(const t of [.135])sweep(body(t),body(t+.043),[[0,.245*k,.18*k],[1,.249*k,.18*k]],0x192f44,24)
-    for(const s of [-1,1]){
-      oval(x+s*.138*k,y+.151*k,z+.115*k,.035*k,.033*k,.021*k,0x112036)
-      const strap=[x+s*.15*k,y+.395*k,z+.022*k] as V
-      limb([x+s*.15*k,y+.18*k,z+.088*k],strap,.021*k,.024*k,navy)
-      limb(strap,[x+s*.15*k,y+.512*k,z-.03*k],.024*k,.021*k,navy)
-      oval(x+s*.15*k,y+.31*k,z+.054*k,.028*k,.018*k,.019*k,0xffcb72)
-    }
-  }
   contour([[0,1.048,.544,.247,.185],[0,1.08,.54,.244,.191],
     [0,1.096,.54,.239,.186],[0,1.122,.536,.223,.171],
     [.006,1.17,.52,.227,.168],[.014,1.24,.49,.204,.153],
@@ -124,8 +126,10 @@ export function crew(){
     buffer[i]=.092+x*cos(.24)-z*sin(.24)
     buffer[i+2]=.266+z*cos(.24)+x*sin(.24)
   }
-  // Passenger
-  const gold=0xffc42b
+}
+
+export function passenger(){
+  const gold=0xffc42b,skin=0xffa66a,hair=0x46241d
   oval(0,.325,-.875,.219,.126,.191,0x4675a1,28)
   for(const s of [-1,1]){
     limb([s*.114,.33,-.88],[s*.22,.54,-1.23],.104,.081,skin)
@@ -146,6 +150,12 @@ export function crew(){
     [0,.724,-.912,.173,.124],[0,.796,-.914,.162,.109],[0,.843,-.93,.077,.081]],gold)
   vest(0,.473,-.86,0x287ce0,.762)
   oval(0,.965,-.95,.118,.15,.128,skin)
+  for(const s of [-1,1]){
+    oval(s*.046,.974,-1.067,.041,.028,.012,0x20345a)
+    oval(s*.084,.264,-1.48,.052,.04,.083,skin)
+  }
+  limb([-.024,.975,-1.069],[.024,.975,-1.069],.006,.006,0x20345a)
+  oval(0,.919,-1.073,.024,.006,.005,0xa64535)
   oval(0,.943,-.901,.134,.159,.144,hair,24)
   for(let j=-5;j<=5;j++){
     const x=.026*j,z=-.74-.004*j*j
@@ -164,6 +174,7 @@ export function crew(){
     [0,1.084,-.946,.154,.149],[0,1.204,-.946,.126,.123],
     [0,1.225,-.946,.105,.101],[0,1.23,-.946,.001,.001]],0xffd480,.51)
   contour([[0,1.085,-.946,.158,.155],[0,1.12,-.946,.152,.148]],0x362639,.51)
+  return {hard:new Float32Array(),smooth:collect()}
 }
 
 

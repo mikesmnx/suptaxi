@@ -1,3 +1,5 @@
+import { Trip } from './trip'
+import { passenger } from './sculpt'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
@@ -16,6 +18,20 @@ renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
 scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
+const trip=new Trip()
+const rider=surface(passenger(),'crew')
+function placePassenger(){
+  if(trip.onboard){
+    sup.add(rider)
+    rider.rotation.y=0
+    rider.position.set(0,0,0)
+  }else{
+    scene.add(rider)
+    rider.rotation.y=Math.PI
+    rider.position.set(trip.target.x,1.055,trip.target.z-1.08)
+  }
+}
+placePassenger()
 const pose=rig(sup)
 const blade=new T.Vector3()
 let followHeading=startHeading
@@ -119,6 +135,8 @@ buttons.forEach((b,i)=>b.onclick=()=>{
 })
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
+  trip.onboard=false
+  placePassenger()
   followHeading=startHeading
   speed.textContent='0.0 m/s'
   preset(0)
@@ -132,6 +150,40 @@ canvas.onpointermove=e=>{
 canvas.onwheel=e=>{
   e.preventDefault()
   radius=Math.max(3,Math.min(view===4?40:14,radius*Math.exp(e.deltaY*.001)))
+}
+const goal=document.querySelector('#goal')!
+const marker=document.querySelector<SVGSVGElement>('#waypoint')!
+const pickup=document.querySelector<HTMLButtonElement>('#pickup')!
+let boardedAt=0
+function boardPassenger(){
+  if(paused || view>=2 || !trip.board(player))return
+  boardedAt=time
+  placePassenger()
+  pickup.hidden=true
+}
+pickup.onclick=boardPassenger
+window.addEventListener('keydown',e=>{
+  if(e.code==='KeyE'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)boardPassenger()
+})
+const waypoint=new T.Vector3()
+function guide(){
+  const distance=trip.distance(player)
+  const label=(trip.onboard?'West pier':'Pick up')+' · '+Math.round(distance)+' m'
+  if(goal.textContent!==label)goal.textContent=label
+  const status=trip.status(player)
+  pickup.hidden=paused || view>=2 || status==='away'
+  pickup.disabled=status!=='ready'
+  const prompt=status==='slow'?'Slow down':matchMedia('(pointer:coarse)').matches?'Pick up':'Pick up · E'
+  if(pickup.textContent!==prompt)pickup.textContent=prompt
+  const {x,z}=trip.target
+  waypoint.set(x,trip.onboard?1.95:2.65,z).applyMatrix4(camera.matrixWorldInverse)
+  const behind=waypoint.z>=0,side=waypoint.x<0?-1:1
+  waypoint.applyMatrix4(camera.projectionMatrix)
+  const offscreen=behind || Math.abs(waypoint.x)>1-80/innerWidth
+  const left=offscreen?(side<0?34:innerWidth-34):(waypoint.x+1)*innerWidth/2
+  const top=offscreen?innerHeight*.42:T.MathUtils.clamp((1-waypoint.y)*innerHeight/2,80,innerHeight-88)
+  marker.toggleAttribute('hidden',view>=2)
+  marker.style.transform='translate('+(left-18)+'px,'+(top-18)+'px) rotate('+(offscreen?-90*side:0)+'deg)'
 }
 const target=new T.Vector3(),mirrorTarget=new T.Vector3(),lookAhead=new T.Vector3()
 // A paused scene only needs redrawing after camera or viewport changes.
@@ -157,7 +209,7 @@ function frame(now:number){
   const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   time+=dt
   if(view<2)player.advance(dt)
-  const reading=player.contact?'Turn':player.speed.toFixed(1)+' m/s'
+  const reading=player.contact && trip.status(player)!=='ready'?'Turn':player.speed.toFixed(1)+' m/s'
   if(speed.textContent!==reading)speed.textContent=reading
   const {x,z,heading}=player
   if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
@@ -189,9 +241,15 @@ function frame(now:number){
     target.z+=z
     angle+=rotation-blend*(startHeading+views[0][0])
   }
+  // Briefly reveal the front seat without changing the player's orbit.
+  if(view===0 && trip.onboard){
+    const elapsed=time-boardedAt
+    angle+=.64*T.MathUtils.smoothstep(elapsed,0,.65)*(1-T.MathUtils.smoothstep(elapsed,1.8,3.1))
+  }
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
   camera.lookAt(target)
   camera.updateMatrixWorld()
+  guide()
   uniforms.basis.value.setFromMatrix4(camera.matrixWorld)
   // Ocean rays use positive forward, while Three cameras look down -Z.
   const basis=uniforms.basis.value.elements

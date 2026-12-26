@@ -12,7 +12,9 @@ Use **Board** for a following camera or **Pier** for a side view. Each button na
 
 Tap and release before the blade enters the water for a full turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Forward power stays the same per stroke. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Tap Board to recenter.
 
-You start near the east landing. For the west pier, hold **Right** until the bow points along the coast with land on your right, then hold W or both touch buttons. Open **Route** or **Overhead** to check your white position arrow. These views and **Shore** suspend travel. After returning, press again to paddle.
+You start about 9 metres from the passenger at the east landing. Follow the yellow marker and slow to 0.5 m/s or less within 3.25 metres of the opening. Tap **Pick up** or press **E** to seat the passenger and switch the marker to the west pier. Reset returns the passenger to the east landing.
+
+For the west pier, hold **Right** until the bow points along the coast with land on your right, then hold W or both touch buttons. Open **Route** or **Overhead** to check your white position arrow. These views and **Shore** suspend travel. After returning, press again to paddle.
 
 **Turn** means the board reached an obstacle or the practice area boundary. Hold one side until you face clear water. **Reset** returns you to the start. **Pause** freezes movement and clears held inputs.
 
