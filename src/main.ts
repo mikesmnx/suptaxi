@@ -1,6 +1,6 @@
-import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments } from './route'
+import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings } from './route'
 import * as T from 'three'
-import { board, coast, scenery, walkways } from './models'
+import { board, coast, scenery, walkways, promenade, horizon, sails } from './models'
 import ocean from './ocean.frag?raw'
 import { surface } from './surface'
 
@@ -11,10 +11,10 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
-scene.fog=new T.Fog(0xb6a2cc,24,167)
+scene.fog=new T.Fog(0xb6a2cc,52,290)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
-const sun=new T.DirectionalLight(0xffdd9d,3.55)
-sun.position.set(-14,11,-2)
+const sun=new T.DirectionalLight(0xffdeac,3.7)
+sun.position.set(-14,11,3)
 sun.target.position.set(1,0,-4)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.1,far:45})
@@ -22,14 +22,22 @@ sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.mapSize.set(1536,1536)
 sun.shadow.normalBias=.009
 sun.shadow.bias=-.0002
-const backdrop=surface(scenery(),'land')
+const backdrop=new T.Group()
+const distant=surface(horizon(),'land')
+distant.traverse(obj=>{
+  if(obj instanceof T.Mesh)obj.material.fog=false
+})
+backdrop.add(distant,surface(sails(),'land'),...scenery().map(mesh=>surface(mesh,'land')))
+scene.add(surface(promenade(),'land'))
 scene.add(surface(walkways(),'deck'),backdrop,land,sup,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
-const camera=new T.PerspectiveCamera(53.13,1,.04,300)
+const camera=new T.PerspectiveCamera(53.13,1,.04,740)
 const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
 mirror.texture.colorSpace=T.SRGBColorSpace
 const shadows=segments.map(({a,b})=>new T.Vector4(a.x,a.z,b.x,b.z))
+const heading=.27
 const uniforms={
+  heading:{value:heading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
   eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
   reflection:{value:mirror.texture},size:{value:new T.Vector2()}
@@ -59,7 +67,7 @@ function resize(){
   survey.top=innerHeight/(2*scaleMap)
   survey.bottom=-survey.top
   survey.updateProjectionMatrix()
-  if(view>=2)drawRoute(routeMap,view===2)
+  if(view===2||view===3)drawRoute(routeMap,view===2)
   const scale=Math.min(devicePixelRatio,1600/innerWidth,1080/innerHeight)
   renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
   renderer.getDrawingBufferSize(uniforms.size.value)
@@ -71,18 +79,19 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 const buttons=document.querySelectorAll('button')
-const views=[[.147,.177,5.82],[-.95,.19,8.4]]
+const views=[[.52,.177,5.82],[1.37,.19,11]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
 function preset(i:number){
   view=i
-  route.hidden=i<2
+  route.hidden=i<2||i===4
   route.classList.toggle('overlay',i===2)
   if(i<2){ [yaw,pitch,radius]=views[i] }
+  else if(i===4){ [yaw,pitch,radius]=[1.13,.205,18] }
   else drawRoute(routeMap,i===2)
-  buttons.forEach((b,k)=>{if(k<4)b.setAttribute('aria-pressed',String(i===k))})
+  buttons.forEach((b,k)=>{if(k<5)b.setAttribute('aria-pressed',String(i===k))})
 }
 buttons.forEach((b,i)=>b.onclick=()=>{
-  if(i<4)return preset(i)
+  if(i<5)return preset(i)
   paused=!paused
   b.textContent=paused?'Resume':'Pause'
 })
@@ -94,7 +103,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onwheel=e=>{
   e.preventDefault()
-  radius=Math.max(3,Math.min(14,radius*Math.exp(e.deltaY*.001)))
+  radius=Math.max(3,Math.min(view===4?40:14,radius*Math.exp(e.deltaY*.001)))
 }
 const target=new T.Vector3(),mirrorTarget=new T.Vector3()
 // A paused scene only needs redrawing after camera or viewport changes.
@@ -121,7 +130,8 @@ function frame(now:number){
   previous=now
   const distance=radius*Math.max(1,Math.min(2.4,.82/camera.aspect))
   const horizontal=distance*Math.cos(pitch)
-  target.set(.19*Math.min(1,camera.aspect),1.28,-.93)
+  target.set(-.16*Math.min(1,camera.aspect),1.28,-.93)
+  if(view===4)target.set(-31,2.4,-78)
   camera.position.set(Math.sin(yaw)*horizontal,Math.sin(pitch)*distance,Math.cos(yaw)*horizontal).add(target)
   camera.lookAt(target)
   camera.updateMatrixWorld()
@@ -131,7 +141,7 @@ function frame(now:number){
   for(let i=6;i<9;i++)basis[i]*=-1
   uniforms.time.value=time
   sup.position.y=.038*Math.sin(time*1.8)
-  sup.rotation.set(-.022*Math.sin(time*1.31),-.648,.046*Math.cos(time*2.2),'YXZ')
+  sup.rotation.set(-.022*Math.sin(time*1.31),-heading,.046*Math.cos(time*2.2),'YXZ')
 
   // Mirror the eye and target around sea level. Share one shadow pass.
   reflected.position.copy(camera.position)

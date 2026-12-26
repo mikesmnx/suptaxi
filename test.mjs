@@ -1,6 +1,31 @@
 import {chromium} from 'playwright-core'
-import {preview} from 'vite'
+import {preview,createServer} from 'vite'
+import {Box3,Triangle,Vector3} from 'three'
 import assert from 'node:assert/strict'
+// Intersect the actual deck triangles with a 2.5 m boarding gap and a
+// 10 m run of unobstructed water beyond the front edge of each landing.
+const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false},appType:'custom'})
+try{
+  const {walkways}=await vite.ssrLoadModule('/src/models.ts')
+  const {landings}=await vite.ssrLoadModule('/src/route.ts')
+  assert.equal(landings.length,2)
+  const {hard,smooth}=walkways()
+  for(const {x,z} of landings){
+    const approach=new Box3(new Vector3(x-1.25,0,z+2.25),new Vector3(x+1.25,3,z+12.25))
+    const gap=new Box3(new Vector3(x-1.25,1.28,z+1.8),new Vector3(x+1.25,3,z+2.25))
+    const tri=new Triangle()
+    function check(v,a,b,c){
+      tri.a.fromArray(v,a*6)
+      tri.b.fromArray(v,b*6)
+      tri.c.fromArray(v,c*6)
+      assert(!approach.intersectsTriangle(tri) && !gap.intersectsTriangle(tri),'blocked landing at '+x)
+    }
+    for(let i=0;i<hard.length/6;i+=3)check(hard,i,i+1,i+2)
+    const indices=smooth.indices
+    for(let i=0;i<indices.length;i+=3)check(smooth.vertices,indices[i],indices[i+1],indices[i+2])
+  }
+  console.log('Both platform approaches clear')
+}finally{await vite.close()}
 const server=await preview({preview:{host:'127.0.0.1',port:4188}})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
@@ -34,6 +59,8 @@ try{
   await page.getByText('Resume').click()
   await page.getByText('Pier',{exact:true}).click()
   assert(!start.equals(await shot('pier')))
+  await page.getByText('Shore',{exact:true}).click()
+  assert(!start.equals(await shot('shore')))
   await page.getByText('Overhead').click()
   await page.mouse.move(0,0)
   const overhead=await shot('overhead')

@@ -18,10 +18,11 @@ body:has(#route:not([hidden])) aside{display:none}
 .credit{position:fixed;bottom:10px;left:12px;color:white;background:#08263dc9;padding:3px 7px;font-size:11px;border-radius:4px}
 #route:not([hidden])+.credit{display:none}
 @media(max-width:850px){.credit{bottom:auto;top:76px}}
+@media(max-width:450px){button{padding:9px 6px;font-size:11px}}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <section id="route" hidden><svg role="img" aria-label="Molos shoreline with two landings and straight-line distance"></svg><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></section><a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg>Molos Pier · Limassol</header>
-<nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button id="pause">Pause</button></nav>
+<nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
 <aside>Drag to orbit · Scroll to zoom</aside>
 <script type="module" src="/src/main.ts"></script></body></html>

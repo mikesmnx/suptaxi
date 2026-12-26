@@ -3,7 +3,8 @@ uniform mat3 basis;
 uniform vec3 eye;
 uniform vec2 size;
 uniform sampler2D reflection;
-uniform float time;
+uniform float time,heading;
+uniform vec2 landings[2];
 uniform vec4 decks[DECK_COUNT];
 out vec4 color;
 
@@ -17,7 +18,7 @@ float noise(vec2 p){
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
              mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
-const vec3 sun=vec3(-.77,.115,-.628);
+const vec3 sun=vec3(-.945,.115,-.305);
 vec3 sky(vec3 d){
   float glow=max(0.,dot(d,sun));
   vec3 s=mix(vec3(1.,.71,.55),vec3(.21,.5,.94),smoothstep(-.045,.35,d.y));
@@ -74,7 +75,7 @@ void main(){
   floorCol=mix(floorCol,vec3(.02,.29,.29)+vec3(.64,.54,.145)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
   vec3 water=mix(deep,floorCol,shallow);
   water+=vec3(.055,.108,.138)*(w-.73);
-  vec2 b=mat2(.797,-.604,.604,.797)*p;
+  vec2 b=mat2(cos(heading),-sin(heading),sin(heading),cos(heading))*p;
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));
   water+=.18*exp(-abs(hull-1.06)*20.)*w;
@@ -83,6 +84,10 @@ void main(){
     vec2 start=decks[i].xy,delta=decks[i].zw-start;
     vec2 offset=p-start-vec2(.9,.1);
     vec2 gap=offset-delta*clamp(dot(offset,delta)/dot(delta,delta),0.,1.);
+    closest=min(closest,dot(gap,gap));
+  }
+  for(int i=0;i<2;i++){
+    vec2 gap=max(abs(p-landings[i]-vec2(.8,.1))-vec2(3.1,1.),0.);
     closest=min(closest,dot(gap,gap));
   }
   water*=.47+.53*smoothstep(1.7,4.,closest);

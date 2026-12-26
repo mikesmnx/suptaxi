@@ -17,13 +17,14 @@ export const mapCenter={x:136,z:-23}
 export const mapScale=(w:number,h:number)=>Math.min(w/425,Math.max(h*.55,h-145)/385)
 
 // Rigid translation and rotation keep the water shader centred on the SUP.
-// The eastern tip lies 5 metres to starboard and 8 metres ahead.
+// The eastern tip lies 1 metre along X and 11 metres along negative Z.
 export const bearing=Math.atan2(.724,.69)
 export function scenePoint(p:typeof east){
   const x=p.x-east.x,z=p.z-east.z,c=Math.cos(bearing),s=Math.sin(bearing)
-  return {x:5+c*x-s*z,z:-8+s*x+c*z}
+  return {x:1+c*x-s*z,z:-11+s*x+c*z}
 }
 export const decks=piers.map(path=>path.map(scenePoint))
+export const landings=[west,east].map(scenePoint)
 export const segments=decks.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b})))
 
 export function drawRoute(svg:SVGSVGElement,overlay=false){
