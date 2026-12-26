@@ -1,4 +1,3 @@
-#version 300 es
 precision highp float;
 uniform mat3 basis;
 uniform vec3 eye;
@@ -17,14 +16,14 @@ float noise(vec2 p){
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
              mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
-const vec3 sun=vec3(-.599,.125,-.79);
+const vec3 sun=vec3(-.77,.115,-.628);
 vec3 sky(vec3 d){
   float glow=max(0.,dot(d,sun));
   vec3 s=mix(vec3(1.,.71,.55),vec3(.21,.5,.94),smoothstep(-.045,.35,d.y));
   vec2 p=vec2(atan(d.x,-d.z)*4.,d.y*9.)+vec2(time*.013,0.);
   float cloud=noise(p)*.49+noise(p*2.7)*.29+noise(7.*p)*.15+noise(p*15.)*.07;
   vec3 cotton=mix(vec3(.82,.66,.82),vec3(1.,.85,.73),smoothstep(.51,.68,cloud));
-  s=mix(s,cotton,smoothstep(.54,.65,cloud)*smoothstep(.025,.16,d.y));
+  s=mix(s,cotton,smoothstep(.49,.74,cloud)*.68*smoothstep(.025,.16,d.y));
   return s+vec3(1.,.53,.21)*(.43*pow(glow,10.)+.65*pow(glow,340.));
 }
 float waves(vec2 p){
@@ -55,31 +54,47 @@ void main(){
   vec3 r=reflect(d,n);
   float near=1.-smoothstep(6.,35.,dist);
   vec2 bed=p+d.xz*1.6+slope*1.3;
-  float rocks=noise(bed*1.25)+.27*noise(bed*3.5);
+  float rocks=noise(bed*1.35)+.14*noise(bed*4.5)+.055*noise(bed*11.);
+  float edge=noise((bed+vec2(.085,.04))*1.35)-noise(bed*1.35);
   float shallow=smoothstep(-4.,5.,p.x+noise(bed*.45)*3.-2.)*near;
-  vec3 deep=mix(vec3(.012,.37,.45),vec3(.03,.31,.59),smoothstep(0.,28.,dist));
-  vec3 floorCol=mix(vec3(.012,.68,.59),vec3(.005,.31,.32),smoothstep(.51,.81,rocks));
-  if(shallow>.01)floorCol+=vec3(.74,1.,.36)*caustic(bed*1.34+noise(bed*2.15)*.47)*.48;
+  vec3 deep=mix(vec3(.03,.44,.55),vec3(.09,.49,.73),smoothstep(0.,28.,dist));
+  vec3 floorCol=mix(vec3(.012,.68,.59),vec3(.005,.38,.35),smoothstep(.62,.76,rocks));
+  floorCol+=vec3(.84,.59,.22)*max(edge,0.)*smoothstep(.58,.73,rocks);
+  if(shallow>.01){
+    vec2 warp=bed*(1.22+.16*noise(bed*.85))+noise(bed*1.7)*.28+slope*.68;
+    floorCol+=vec3(1.,.92,.31)*caustic(warp)*(.06+.86*noise(bed*2.))*smoothstep(.15,.55,noise(bed*.75));
+  }
+  // Refracted boulders: dark contact beneath a warm, sun-facing lip.
+  vec2 cell=bed*.71;
+  vec2 delta=fract(cell)-.5+.13*sin(hash(floor(cell))*45.+vec2(0.,2.));
+  float stone=length(delta*vec2(.87,1.22))+.083*noise(bed*7.);
+  float radius=.17+.17*hash(floor(cell));
+  float mask=(1.-smoothstep(radius-.04,radius+.01,stone))*step(.6,hash(floor(cell)));
+  floorCol=mix(floorCol,vec3(.02,.29,.29)+vec3(.64,.54,.145)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
   vec3 water=mix(deep,floorCol,shallow);
-  water+=vec3(.04,.093,.125)*(w-.73);
+  water+=vec3(.055,.108,.138)*(w-.73);
   vec2 b=mat2(.797,-.604,.604,.797)*p;
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));
   water+=.18*exp(-abs(hull-1.06)*20.)*w;
-  water*=1.-.48*(1.-smoothstep(-8.,-7.,p.y))*(1.-smoothstep(1.4,2.,abs(p.x-6.)));
-  vec4 mirror=texture(reflection,clamp(uv+slope*vec2(.058,.205),.001,.999));
+  float jetty=(1.-smoothstep(-8.,-7.,p.y))*(1.-smoothstep(1.4,2.,abs(p.x-6.)));
+  float landing=(1.-smoothstep(-10.,-9.,p.y))*(1.-smoothstep(.95,1.65,abs(p.x)));
+  water*=1.-.53*max(jetty,landing);
+  vec2 reflectedUV=clamp(uv+slope*vec2(.07,.24),.001,.999);
+  vec4 mirror=texture(reflection,vec2(reflectedUV.x,1.-reflectedUV.y));
+  mirror.rgb=pow(max(mirror.rgb,vec3(0.)),vec3(.4545));
   float fresnel=pow(1.-clamp(-dot(n,d),0.,1.),3.);
   vec3 c=mix(water,sky(r),.038+.38*fresnel);
   c=mix(c,mirror.rgb,mirror.a*mix(.21+.37*fresnel,.12,1.-smoothstep(1.,2.8,hull)));
   float crest=smoothstep(.04,.082,slope.y)*smoothstep(.75,1.65,w);
   c+=vec3(.17,.21,.23)*crest;
   float glint=max(0.,dot(r,sun));
-  c+=vec3(1.,.57,.235)*(pow(glint,45.)*.31+pow(glint,530.)*2.8)*(1.-mirror.a);
-  float paddle=length(b-vec2(1.025,.73));
+  c+=vec3(1.,.57,.235)*(pow(glint,45.)*.31+pow(glint,530.)*1.9)*(1.-mirror.a);
+  float paddle=length(b-vec2(1.028,.69));
   float foam=noise(b*32.-time*1.4);
   float rail=length(b/vec2(.5*(1.+.06*b.y),2.));
   float ring=abs(rail-1.009-.052*sin(b.y*13.+time*2.)-.035*w);
-  float spray=exp(-ring*17.)+exp(-paddle*6.)*2.4;
+  float spray=exp(-ring*23.)*.58+exp(-paddle*7.)*1.94;
   c+=vec3(.81,.94,1.)*smoothstep(.16,.66,spray*foam);
   c+=vec3(.16,.29,.34)*max(0.,cos(paddle*34.-time*3.))*exp(-paddle*5.);
   color=vec4(mix(c,sky(d),smoothstep(90.,650.,dist)),1);

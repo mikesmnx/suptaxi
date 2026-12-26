@@ -6,16 +6,14 @@
 canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 header,nav{position:fixed;display:flex;align-items:center;background:#08263dd9;border:1px solid #ffffff44;box-shadow:0 3px 14px #002b4733;border-radius:32px;backdrop-filter:blur(10px)}
 header{left:22px;top:22px;padding:11px 19px;gap:12px}
-b{font-style:italic;letter-spacing:-.7px;font-size:19px;color:#ffca53}span{border-left:1px solid #ffffff60;padding-left:12px}
-nav{bottom:22px;left:50%;transform:translateX(-50%);padding:5px;white-space:nowrap}
+nav{bottom:18px;right:18px;padding:5px;white-space:nowrap}
 button{color:white;background:none;border:0;border-radius:28px;padding:10px 15px;font:inherit;cursor:pointer}
 button:hover{background:#ffffff24}button[aria-pressed=true]{color:#102f45;background:#ffca53}
-aside{position:fixed;right:24px;bottom:40px;text-shadow:0 1px 5px #002637;pointer-events:none}
-@media(max-width:850px){aside{display:none}button{padding:9px 10px;font-size:12px}}
+aside{position:fixed;right:28px;bottom:80px;text-shadow:0 1px 5px #002637;pointer-events:none}
+@media(max-width:850px){nav{left:50%;right:auto;transform:translateX(-50%);bottom:8px}aside{display:none}button{padding:9px 10px;font-size:12px}}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
-<header><b>SUP TAXI</b><span>Molos, Limassol</span></header>
+<header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg>Molos Pier · Limassol</header>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button id="pause">Pause</button></nav>
 <aside>Drag to orbit · Scroll to zoom</aside>
 <script type="module" src="/src/main.ts"></script></body></html>
-

@@ -1,70 +1,59 @@
+import * as T from 'three'
 import { board, coast } from './models'
 import ocean from './ocean.frag?raw'
-import mesh from './mesh.vert?raw'
+import { surface } from './surface'
 
 const canvas=document.querySelector('canvas')!
-const gl=canvas.getContext('webgl2',{antialias:true,alpha:false})!
-if(!gl) {
-  document.body.innerText='SUP Taxi needs WebGL 2. Enable hardware acceleration and reload.'
-  throw Error('WebGL 2 unavailable')
+const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),0)]
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+renderer.shadowMap.autoUpdate=false
+const scene=new T.Scene()
+scene.fog=new T.Fog(0xb6a2cc,24,167)
+const land=surface(coast(),false),sup=surface(board(),true)
+const sun=new T.DirectionalLight(0xffdd9d,3.55)
+sun.position.set(-14,11,-2)
+sun.target.position.set(1,0,-4)
+sun.castShadow=true
+Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.1,far:45})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.mapSize.set(1536,1536)
+sun.shadow.normalBias=.009
+sun.shadow.bias=-.0002
+scene.add(land,sup,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
+const camera=new T.PerspectiveCamera(53.13,1,.04,300)
+const reflected=camera.clone()
+const mirror=new T.WebGLRenderTarget(1,1)
+mirror.texture.colorSpace=T.SRGBColorSpace
+const uniforms={
+  eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
+  reflection:{value:mirror.texture},size:{value:new T.Vector2()}
 }
-function program(v:string,f:string){
-  const prog=gl.createProgram()!
-  for(const [type,src] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]] as const){
-    const sh=gl.createShader(type)!
-    gl.shaderSource(sh,src);gl.compileShader(sh)
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh)!)
-    gl.attachShader(prog,sh)
-  }
-  gl.linkProgram(prog)
-  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog)!)
-  const uniforms:Record<string,WebGLUniformLocation>={}
-  for(let i=0;i<gl.getProgramParameter(prog,gl.ACTIVE_UNIFORMS);i++){
-    const name=gl.getActiveUniform(prog,i)!.name
-    uniforms[name]=gl.getUniformLocation(prog,name)!
-  }
-  return {prog,uniforms}
-}
-const world=program(mesh,`#version 300 es
-precision highp float;
-in vec3 rgb;
-in float height;
-out vec4 color;
-void main(){if(height<0.)discard;color=vec4(rgb,1.);}`)
-const sea=program(`#version 300 es
-void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`,ocean)
-function model(vertices:Float32Array){
-  const vao=gl.createVertexArray()
-  gl.bindVertexArray(vao)
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
-  gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
-  for(const i of [0,1]){
-    gl.enableVertexAttribArray(i)
-    gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)
-  }
-  return ()=>{gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,0,vertices.length/6)}
-}
-const land=model(coast()),sup=model(board())
-const mirror=gl.createFramebuffer(), texture=gl.createTexture(),depth=gl.createRenderbuffer()
-gl.bindTexture(gl.TEXTURE_2D,texture)
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
-gl.bindRenderbuffer(gl.RENDERBUFFER,depth)
-gl.bindFramebuffer(gl.FRAMEBUFFER,mirror)
-gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0)
-gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth)
+const sea=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
+  uniforms,glslVersion:T.GLSL3,depthWrite:false,depthTest:false,
+  vertexShader:'in vec3 position; void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:ocean
+}))
+sea.frustumCulled=false
+sea.renderOrder=-1
+scene.add(sea)
 function resize(){
   const scale=Math.min(devicePixelRatio,1600/innerWidth,1080/innerHeight)
-  canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale)
-  gl.viewport(0,0,canvas.width,canvas.height)
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,canvas.width,canvas.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
-  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,canvas.width,canvas.height)
+  renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
+  renderer.getDrawingBufferSize(uniforms.size.value)
+  mirror.setSize(Math.round(canvas.width*.75),Math.round(canvas.height*.75))
+  camera.aspect=canvas.width/canvas.height
+  camera.updateProjectionMatrix()
+  reflected.copy(camera)
 }
 resize()
 window.addEventListener('resize',resize)
 const buttons=document.querySelectorAll('button')
-let yaw=0,pitch=.178,radius=6.05,time=0,paused=false
+const views=[[.147,.177,5.82],[-.95,.19,8.4],[.45,1.12,12]]
+let [yaw,pitch,radius]=views[0],time=0,paused=false
 function preset(i:number){
-  ;[yaw,pitch,radius]=[[0,.178,6.05],[-.95,.19,8.4],[.45,1.12,12]][i]
+  ;[yaw,pitch,radius]=views[i]
   buttons.forEach((b,k)=>{if(k<3)b.setAttribute('aria-pressed',String(i===k))})
 }
 buttons.forEach((b,i)=>b.onclick=()=>{
@@ -82,38 +71,44 @@ canvas.onwheel=e=>{
   e.preventDefault()
   radius=Math.max(3,Math.min(14,radius*Math.exp(e.deltaY*.001)))
 }
-let previous=performance.now()
+const target=new T.Vector3(),mirrorTarget=new T.Vector3()
+// A paused scene only needs redrawing after camera or viewport changes.
+let previous=performance.now(),dirty=true
+for(const type of ['pointermove','wheel','click','resize']){
+  window.addEventListener(type,()=>{dirty=true})
+}
 function frame(now:number){
+  requestAnimationFrame(frame)
+  if(paused&&!dirty){previous=now;return}
+  dirty=false
   if(!paused)time+=Math.min(.1,(now-previous)/1000)
   previous=now
-  const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(pitch),b=Math.cos(pitch)
-  const basis=[c,0,-s,-s*a,b,-c*a,-s*b,-a,-c*b]
-  const distance=radius*Math.max(1,Math.min(1.6,canvas.height/canvas.width))
-  function use({prog,uniforms:u}:typeof world){
-    gl.useProgram(prog)
-    gl.uniformMatrix3fv(u.basis,false,basis)
-    gl.uniform3f(u.eye,s*b*distance+.46*Math.min(1,canvas.width/canvas.height),.78+a*distance,c*b*distance-.93)
-    gl.uniform2f(u.size,canvas.width,canvas.height)
-    gl.uniform1f(u.time,time)
-  }
-  function geometry(flip:number){
-    use(world)
-    gl.enable(gl.DEPTH_TEST)
-    gl.uniform1f(world.uniforms.flip,flip)
-    gl.uniform1i(world.uniforms.floating,0);land()
-    gl.uniform1i(world.uniforms.floating,1);sup()
-  }
-  // Reflect geometry across the waterline into a transparent texture.
-  gl.bindFramebuffer(gl.FRAMEBUFFER,mirror)
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  geometry(-1)
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-  gl.clear(gl.DEPTH_BUFFER_BIT)
-  gl.disable(gl.DEPTH_TEST)
-  gl.bindVertexArray(null)
-  use(sea)
-  gl.drawArrays(gl.TRIANGLES,0,3)
-  geometry(1)
-  requestAnimationFrame(frame)
+  const distance=radius*Math.max(1,Math.min(2.4,.82/camera.aspect))
+  const horizontal=distance*Math.cos(pitch)
+  target.set(.19*Math.min(1,camera.aspect),1.28,-.93)
+  camera.position.set(Math.sin(yaw)*horizontal,Math.sin(pitch)*distance,Math.cos(yaw)*horizontal).add(target)
+  camera.lookAt(target)
+  camera.updateMatrixWorld()
+  uniforms.basis.value.setFromMatrix4(camera.matrixWorld)
+  // Ocean rays use positive forward, while Three cameras look down -Z.
+  const basis=uniforms.basis.value.elements
+  for(let i=6;i<9;i++)basis[i]*=-1
+  uniforms.time.value=time
+  sup.position.y=.038*Math.sin(time*1.8)
+  sup.rotation.set(-.022*Math.sin(time*1.31),-.648,.046*Math.cos(time*2.2),'YXZ')
+
+  // Mirror the eye and target around sea level. Share one shadow pass.
+  reflected.position.copy(camera.position)
+  reflected.position.y*=-1
+  mirrorTarget.copy(target)
+  mirrorTarget.y*=-1
+  reflected.lookAt(mirrorTarget)
+  sea.visible=false
+  renderer.shadowMap.needsUpdate=true
+  renderer.setRenderTarget(mirror)
+  renderer.render(scene,reflected)
+  renderer.setRenderTarget(null)
+  sea.visible=true
+  renderer.render(scene,camera)
 }
 requestAnimationFrame(frame)
