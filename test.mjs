@@ -46,6 +46,30 @@ try{
   }
   console.log('Two fares, wrong pier, arrival speed and lingering checks passed')
   const {rig,floatBoard}=await vite.ssrLoadModule('/src/stroke.ts')
+  const {Boarding,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
+  const passenger=passengerRig(),sup=new Group()
+  const dock=new Trip().target
+  for(const heading of [0,Math.PI,12.4,-7]){
+    const board=new Paddleboard()
+    Object.assign(board,{x:dock.x+1,z:dock.z+2.7,heading,speed:.4})
+    const boarding=new Boarding(board)
+    const previous=new Vector3(dock.x,1.38,dock.z-.135)
+    for(let i=1;i<=220;i++){
+      const done=boarding.advance(1/60,board,dock)
+      assert(!blocked(board.x,board.z))
+      assert(Math.abs(board.heading-heading)<=Math.PI+1e-6)
+      floatBoard(sup,board,i/60)
+      passenger.update(dock,sup,i/60,boarding.elapsed)
+      assert(passenger.root.position.distanceTo(previous)<.05,'passenger jumped between frames')
+      previous.copy(passenger.root.position)
+      if(done){
+        assert(sup.worldToLocal(previous).distanceTo(new Vector3(0,.325,-.875))<1e-6)
+        break
+      }
+      assert(i<220)
+    }
+  }
+  console.log('Docking, transfer continuity and seat alignment passed')
   const group=new Group(),blade=new Vector3(),pose=rig(group)
   const {paddleLength}=await vite.ssrLoadModule('/src/sculpt.ts')
   const stance=group.getObjectByName('Stance').children[0].geometry.getAttribute('position')
@@ -251,7 +275,17 @@ try{
   await page.keyboard.up('w')
   await shot('boarding')
   await page.keyboard.press('e')
-  await page.waitForFunction(()=>document.querySelector('#goal').textContent.includes('West pier'))
+  await page.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Boarding'))
+  await page.keyboard.press('e')
+  await page.keyboard.press('a')
+  await page.waitForTimeout(2200)
+  await page.locator('#pause').click()
+  assert(await page.locator('#pickup').isHidden())
+  assert.match(await page.locator('#goal').textContent(),/Boarding/)
+  const transfer=await shot('transfer')
+  assert(transfer.equals(await page.screenshot()))
+  await page.locator('#pause').click()
+  await page.waitForFunction(()=>document.querySelector('#goal').textContent.includes('West pier'),null,{timeout:30000})
   await page.waitForTimeout(900)
   await shot('onboard')
   await page.locator('#reset').click()
@@ -366,7 +400,9 @@ try{
     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     await phone.waitForFunction(()=>!document.querySelector('.held'))
     await phone.locator('#pickup').tap()
-    await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('West pier'))
+    await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Boarding'))
+    assert(await left.isDisabled())
+    await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('West pier'),null,{timeout:30000})
     await phone.locator('#pause').tap()
     assert(await left.isDisabled())
     const pausedFrame=await phone.screenshot()
