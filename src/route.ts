@@ -27,7 +27,10 @@ export const decks=piers.map(path=>path.map(scenePoint))
 export const landings=[west,east].map(scenePoint)
 export const segments=decks.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b})))
 
-export function drawRoute(svg:SVGSVGElement,overlay=false){
+export function drawRoute(svg:SVGSVGElement,overlay=false,board={x:0,z:0,heading:.27}){
+  const c=Math.cos(bearing),s=Math.sin(bearing)
+  const dx=board.x-1,dz=board.z+11
+  const player={x:east.x+c*dx+s*dz,z:east.z-s*dx+c*dz}
   // Keep the map north up and the text at screen size across aspect ratios.
   const w=innerWidth,h=innerHeight
   const scale=mapScale(w,h)
@@ -40,7 +43,7 @@ export function drawRoute(svg:SVGSVGElement,overlay=false){
       <circle r="3" fill="#103951"/>
       <text x="16" y="5" fill="white">${name}</text></g>`
   }
-  const [a,b]=point(west),[c,d]=point(east)
+  const [a,b]=point(west),[eastX,eastY]=point(east)
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`)
   svg.innerHTML=`
     <g visibility="${overlay?'hidden':'visible'}">
@@ -54,9 +57,12 @@ export function drawRoute(svg:SVGSVGElement,overlay=false){
       ${piers.map(p=>`<polyline points="${line(p)}"/>`).join('')}
     </g>
     </g>
-    <path d="M${a} ${b} L${c} ${d}" stroke="#fff" stroke-dasharray="4 6" stroke-width="2"/>
-    <text x="${(a+c)/2+12}" y="${(b+d)/2+10}" fill="white">${Math.round(span)} m</text>
+    <path d="M${a} ${b} L${eastX} ${eastY}" stroke="#fff" stroke-dasharray="4 6" stroke-width="2"/>
+    <text x="${(a+eastX)/2+12}" y="${(b+eastY)/2+10}" fill="white">${Math.round(span)} m</text>
     ${marker(west,'West pier')}${marker(east,'East landing')}
+    <g transform="translate(${point(player).join(' ')}) rotate(${(board.heading-bearing)*180/Math.PI})">
+      <path d="M0 -10 L7 7 L0 4 L-7 7 Z" fill="#fff" stroke="#103951" stroke-width="2"/>
+    </g>
     <g transform="translate(${w-35} 42)" fill="#112f46" text-anchor="middle">
       <circle r="23" fill="white" opacity=".85"/><path d="M0 -17L6 -3L0 -6L-6 -3Z"/><text y="13">N</text>
     </g>

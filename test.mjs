@@ -6,6 +6,37 @@ import assert from 'node:assert/strict'
 // 10 m run of unobstructed water beyond the front edge of each landing.
 const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false},appType:'custom'})
 try{
+  const {Paddleboard,blocked}=await vite.ssrLoadModule('/src/paddling.ts')
+  const run=(fps,sides)=>{
+    const board=new Paddleboard()
+    board.heading=Math.PI
+    for(const side of sides){
+      board.press(side,side)
+      board.release(side)
+      for(let i=0;i<fps/2;i++)board.advance(1/fps)
+    }
+    return board
+  }
+  const alternating=Array(6).fill(['left','right']).flat()
+  const slow=run(30,alternating),fast=run(120,alternating)
+  assert(Math.hypot(slow.x-fast.x,slow.z-fast.z)<.001)
+  assert(slow.z>12 && Math.abs(slow.x)<slow.z*.18)
+  assert(run(60,Array(4).fill('left')).heading>Math.PI+.9)
+  assert(run(60,Array(4).fill('right')).heading<Math.PI-.9)
+  const speed=slow.speed
+  slow.advance(1)
+  assert(slow.speed>0 && slow.speed<speed)
+  slow.advance(10)
+  assert.equal(slow.speed,0)
+  for(const [x,z,limit] of [[1,0,-7],[-50,0,-79],[6,-18,-28]]){
+    const board=new Paddleboard()
+    Object.assign(board,{x,z,heading:0})
+    board.press('a','left')
+    board.press('d','right')
+    board.advance(32)
+    assert(board.contact && board.z>limit && board.z<z && !blocked(board.x,board.z),JSON.stringify(board))
+  }
+  console.log('Stroke, coasting, 30/120 Hz and collision checks passed')
   const {walkways}=await vite.ssrLoadModule('/src/models.ts')
   const {landings}=await vite.ssrLoadModule('/src/route.ts')
   assert.equal(landings.length,2)
@@ -38,6 +69,9 @@ try{
   assert.deepEqual(errors,[])
   const shot=async name=>page.screenshot({path:name+'.png'})
   const start=await shot('board')
+  await page.keyboard.press('a')
+  await page.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>0)
+  await page.locator('#reset').click()
   await page.getByText('Pause').click()
   await page.mouse.move(0,0)
   const frozen=await shot('frozen')
@@ -94,4 +128,36 @@ try{
   assert(await page.getByText('Resume').isVisible())
   assert.deepEqual(errors,[])
   console.log('Scene and camera checks passed')
+  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  phone.setDefaultTimeout(9000)
+  phone.on('pageerror',e=>errors.push(e.message))
+  await phone.goto(server.resolvedUrls.local[0])
+  const session=await phone.context().newCDPSession(phone)
+  for(const [width,height] of [[390,844],[844,390]]){
+    await phone.setViewportSize({width,height})
+    const left=phone.locator('[data-stroke=left]'),right=phone.locator('[data-stroke=right]')
+    await left.tap()
+    await phone.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>0)
+    await phone.locator('#reset').tap()
+    await right.tap()
+    await phone.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>0)
+    await phone.locator('#reset').tap()
+    const touchPoints=await phone.locator('.pad').evaluateAll(pads=>pads.map((p,id)=>{
+      const r=p.getBoundingClientRect()
+      return {id,x:r.x+r.width/2,y:r.y+r.height/2}
+    }))
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints})
+    await phone.waitForFunction(()=>document.querySelectorAll('.held').length===2 &&
+      parseFloat(document.querySelector('output').textContent)>1.7)
+    await phone.screenshot({path:'paddling-'+width+'.png'})
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await phone.waitForFunction(()=>!document.querySelector('.held'))
+    await phone.locator('#pause').tap()
+    assert(await left.isDisabled())
+    await phone.locator('#pause').tap()
+    await phone.locator('#reset').tap()
+    assert.equal(await phone.locator('output').textContent(),'0.0 m/s')
+  }
+  assert.deepEqual(errors,[])
+  console.log('Portrait and landscape touch checks passed')
 }finally{await browser.close();server.httpServer.close()}

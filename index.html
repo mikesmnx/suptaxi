@@ -19,10 +19,66 @@ body:has(#route:not([hidden])) aside{display:none}
 #route:not([hidden])+.credit{display:none}
 @media(max-width:850px){.credit{bottom:auto;top:76px}}
 @media(max-width:450px){button{padding:9px 6px;font-size:11px}}
+body{overflow:hidden;user-select:none;-webkit-user-select:none}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+nav{left:50%;right:auto;transform:translateX(-50%)}
+aside{top:80px;bottom:auto;font-size:12px}
+.credit{top:76px;bottom:auto}
+#telemetry,.pad{position:fixed;display:flex;align-items:center;background:#08263de8;border:1px solid #ffffff59;box-shadow:0 3px 14px #002b4733;border-radius:32px}
+#telemetry{top:22px;right:22px;gap:8px;padding:3px 4px 3px 15px}
+output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
+#reset{background:#ffffff1a;color:#ffda80}
+.pad{bottom:22px;gap:9px;padding:12px 18px;min-height:60px;touch-action:none;-webkit-touch-callout:none}
+.pad svg{width:26px;height:34px;fill:#ffca53}
+.pad span{display:grid;text-align:left}
+.pad small{font-size:11px;opacity:.82}
+.pad.held{background:#ffca53;color:#102f45;transform:translateY(2px)}
+.pad.held svg{fill:#102f45}
+.pad:disabled{opacity:.55}
+[data-stroke=left]{left:18px}
+[data-stroke=right]{right:18px;flex-direction:row-reverse}
+[data-stroke=right] svg{transform:scaleX(-1)}
+[data-stroke=right] span{text-align:right}
+body:has(#route:not([hidden])) :is(.pad,#telemetry),body.shore :is(.pad,#telemetry){display:none}
+@media(max-width:850px),(pointer:coarse){
+  header{top:10px;left:10px;padding:10px 12px;font-size:12px;gap:6px}
+  #telemetry{top:10px;right:10px;padding-left:9px;font-size:12px;gap:3px}
+  .credit{top:58px;left:10px;font-size:10px}
+  .pad{bottom:70px;padding:10px 13px;font-size:14px}
+  [data-stroke=left]{left:10px}[data-stroke=right]{right:10px}
+  .pad small{display:none}
+  aside{display:none}
+  nav{bottom:8px}
+  nav button{min-height:40px}
+}
+@media(max-height:500px) and (min-width:570px){
+  .pad{bottom:18px;padding:10px;gap:4px;flex-direction:column}
+  nav button{padding:9px 7px;font-size:12px}
+}
+@media(max-width:350px){header{font-size:10px}nav button{padding:8px 4px}}
+@media(min-width:900px){nav{bottom:auto;top:17px}}
+@media(max-height:500px) and (min-width:630px){
+  header,#telemetry{top:8px}
+  nav{bottom:auto;top:6px;padding:3px}
+  body:has(#route:not([hidden])) nav{top:auto;bottom:6px}
+  body:has(#route:not([hidden])) #route a{bottom:10px}
+  .pad{min-width:68px}
+}
+@media(max-height:500px) and (max-width:700px){
+  header{font-size:10px;padding:8px}
+  nav button{padding:9px 5px}
+}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <section id="route" hidden><svg role="img" aria-label="Molos shoreline with two landings and straight-line distance"></svg><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></section><a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg>Molos Pier · Limassol</header>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
-<aside>Drag to orbit · Scroll to zoom</aside>
+<aside>A / D to paddle · Drag to orbit · Scroll to zoom</aside>
+<div id="telemetry"><output aria-label="Speed" aria-live="off">0.0 m/s</output><button id="reset">Reset</button></div>
+<button class="pad" data-stroke="left" aria-label="Left stroke" aria-keyshortcuts="A ArrowLeft">
+<svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
+<span>Left<small>A  /  ←</small></span></button>
+<button class="pad" data-stroke="right" aria-label="Right stroke" aria-keyshortcuts="D ArrowRight">
+<svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
+<span>Right<small>D  /  →</small></span></button>
 <script type="module" src="/src/main.ts"></script></body></html>

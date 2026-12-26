@@ -1,3 +1,5 @@
+import { Paddleboard, startHeading } from './paddling'
+import { bindStrokes } from './controls'
 import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings } from './route'
 import * as T from 'three'
 import { board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
@@ -44,10 +46,13 @@ const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
 mirror.texture.colorSpace=T.SRGBColorSpace
 const shadows=segments.map(({a,b})=>new T.Vector4(a.x,a.z,b.x,b.z))
-const heading=.27
+const player=new Paddleboard()
+const enableStrokes=bindStrokes(player)
+const speed=document.querySelector('output')!
 const uniforms={
   sun:{value:sunlight},
-  heading:{value:heading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
+  boardPosition:{value:new T.Vector2()},
+  heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
   eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
   reflection:{value:mirror.texture},size:{value:new T.Vector2()}
@@ -77,7 +82,7 @@ function resize(){
   survey.top=innerHeight/(2*scaleMap)
   survey.bottom=-survey.top
   survey.updateProjectionMatrix()
-  if(view===2||view===3)drawRoute(routeMap,view===2)
+  if(view===2||view===3)drawRoute(routeMap,view===2,player)
   const scale=Math.min(devicePixelRatio,1600/innerWidth,1080/innerHeight)
   renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
   renderer.getDrawingBufferSize(uniforms.size.value)
@@ -88,23 +93,31 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-const buttons=document.querySelectorAll('button')
+const buttons=document.querySelectorAll<HTMLButtonElement>('nav button')
 const views=[[.52,.177,5.82],[1.37,.19,11]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
 function preset(i:number){
   view=i
+  enableStrokes(i<2&&!paused)
+  document.body.classList.toggle("shore",i===4)
   route.hidden=i<2||i===4
   route.classList.toggle('overlay',i===2)
   if(i<2){ [yaw,pitch,radius]=views[i] }
   else if(i===4){ [yaw,pitch,radius]=[1.13,.205,18] }
-  else drawRoute(routeMap,i===2)
+  else drawRoute(routeMap,i===2,player)
   buttons.forEach((b,k)=>{if(k<5)b.setAttribute('aria-pressed',String(i===k))})
 }
 buttons.forEach((b,i)=>b.onclick=()=>{
   if(i<5)return preset(i)
   paused=!paused
+  enableStrokes(view<2&&!paused)
   b.textContent=paused?'Resume':'Pause'
 })
+document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
+  player.reset()
+  speed.textContent='0.0 m/s'
+  preset(0)
+}
 canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
 canvas.onpointermove=e=>{
   if(!canvas.hasPointerCapture(e.pointerId))return
@@ -115,7 +128,7 @@ canvas.onwheel=e=>{
   e.preventDefault()
   radius=Math.max(3,Math.min(view===4?40:14,radius*Math.exp(e.deltaY*.001)))
 }
-const target=new T.Vector3(),mirrorTarget=new T.Vector3()
+const target=new T.Vector3(),mirrorTarget=new T.Vector3(),lookAhead=new T.Vector3()
 // A paused scene only needs redrawing after camera or viewport changes.
 let previous=performance.now(),dirty=true
 for(const type of ['pointermove','wheel','click','resize']){
@@ -136,13 +149,35 @@ function frame(now:number){
     previous=now
     return
   }
-  if(!paused)time+=Math.min(.1,(now-previous)/1000)
+  const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  time+=dt
+  if(view<2)player.advance(dt)
+  const reading=player.contact?'Turn':player.speed.toFixed(1)+' m/s'
+  if(speed.textContent!==reading)speed.textContent=reading
+  const {x,z,heading}=player
+  const rotation=startHeading-heading
+  sup.position.set(x,.038*Math.sin(time*1.8),z)
+  uniforms.boardPosition.value.set(x,z)
+  uniforms.heading.value=heading
+  sun.target.position.set(x,0,z-6)
+  sun.position.copy(sun.target.position).addScaledVector(sunlight,26)
   previous=now
-  const distance=radius*Math.max(1,Math.min(2.4,.82/camera.aspect))
-  const horizontal=distance*Math.cos(pitch)
+  // Ease from the concept framing to a chase view with the bow centred.
+  const blend=view===0?player.travelView**2*(3-2*player.travelView):0
+  const distance=(radius+blend*2.35)*Math.max(1,Math.min(2.4,.82/camera.aspect))
+  const tilt=Math.min(1.52,pitch+blend*.135)
+  const horizontal=distance*Math.cos(tilt)
   target.set(-.16*Math.min(1,camera.aspect),1.28,-.93)
+  let angle=yaw
   if(view===4)target.set(-31,2.4,-78)
-  camera.position.set(Math.sin(yaw)*horizontal,Math.sin(pitch)*distance,Math.cos(yaw)*horizontal).add(target)
+  else{
+    target.applyAxisAngle(camera.up,rotation)
+    if(blend)target.lerp(lookAhead.set(1.55*Math.sin(heading),1.05,-1.55*Math.cos(heading)),blend)
+    target.x+=x
+    target.z+=z
+    angle+=rotation-blend*(startHeading+views[0][0])
+  }
+  camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
   camera.lookAt(target)
   camera.updateMatrixWorld()
   uniforms.basis.value.setFromMatrix4(camera.matrixWorld)
@@ -156,7 +191,6 @@ function frame(now:number){
     mesh.position.set(x+2.7*Math.sin(time*.057+i),.085*Math.sin(phase),z+.86*Math.sin(time*.09+2*i))
     mesh.rotation.set(.065*Math.cos(phase),.92+.19*i+.12*Math.sin(time*.16+i),.043*Math.sin(phase*.83),'YXZ')
   })
-  sup.position.y=.038*Math.sin(time*1.8)
   sup.rotation.set(-.022*Math.sin(time*1.31),-heading,.046*Math.cos(time*2.2),'YXZ')
 
   // Mirror the eye and target around sea level. Share one shadow pass.

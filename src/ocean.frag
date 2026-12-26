@@ -4,6 +4,7 @@ uniform vec3 eye;
 uniform vec2 size;
 uniform sampler2D reflection;
 uniform float time,heading;
+uniform vec2 boardPosition;
 uniform vec2 landings[2];
 uniform vec4 decks[DECK_COUNT];
 out vec4 color;
@@ -78,7 +79,7 @@ void main(){
   floorCol=mix(floorCol,vec3(.02,.29,.29)+vec3(.64,.54,.145)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
   vec3 water=mix(deep,floorCol,shallow);
   water+=vec3(.055,.108,.138)*(w-.73);
-  vec2 b=mat2(cos(heading),-sin(heading),sin(heading),cos(heading))*p;
+  vec2 b=mat2(cos(heading),-sin(heading),sin(heading),cos(heading))*(p-boardPosition);
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));
   water+=.18*exp(-abs(hull-1.06)*20.)*w;
