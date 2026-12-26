@@ -217,6 +217,8 @@ const cancelOrder=document.querySelector<HTMLButtonElement>('#cancelOrder')!
 const atStation=()=>stationDistance(player)<=3.25 && Math.abs(player.speed)<=.5
 function cancelReservation(){
   trip.cancel()
+  pilot=undefined
+  if(!orders.open)enableStrokes(true)
   trip.nearest(player)
   paidUntil=0
 }
@@ -240,6 +242,7 @@ function showOrders(){
       <b>€${fare}</b>`
     row.onclick=()=>{
       trip.reserve(origin)
+      updateAuto()
       orders.close()
     }
     orderList.append(row)
@@ -256,14 +259,20 @@ returnButton.onclick=()=>{
   paidUntil=0
 }
 const autoButton=document.querySelector<HTMLButtonElement>('#auto')!
+const autoTitle=autoButton.querySelector('strong')!
 const autoDetail=autoButton.querySelector('small')!
 function updateAuto(){
   autoButton.setAttribute('aria-pressed',String(trip.auto))
+  autoTitle.textContent=trip.reserved?'Auto to pickup':'Auto'
+  if(trip.reserved){
+    autoDetail.textContent=trip.auto?'Free · Take over':'Free'
+    return
+  }
   autoDetail.textContent=trip.auto?'On · Take over':trip.payout<trip.fare?'Resume · fee included':
     '−'+autoPercent+'% (€'+trip.autoFee.toFixed(2)+')'
 }
 autoButton.onclick=()=>{
-  if(!trip.onboard || docking || paused || view>=2)return
+  if((!trip.onboard && !trip.reserved) || docking || paused || view>=2)return
   trip.toggleAuto()
   pilot=trip.auto?autoPilot(trip.target):undefined
   enableStrokes(!trip.auto)
@@ -302,7 +311,7 @@ window.addEventListener('keydown',e=>{
 const waypoint=new T.Vector3()
 function guide(){
   if(view<2)updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1)
-  const returning=!!pilot && !trip.onboard
+  const returning=!!pilot && !trip.auto
   fastForward.hidden=!pilot || paused || view>=2
   if(!fastForward.hidden){
     const rate=Number(playback.rate.toFixed(1))
@@ -316,9 +325,10 @@ function guide(){
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
   receipt.hidden=time>=paidUntil || view>=2
-  autoButton.hidden=!trip.onboard || !!docking || paused || view>=2
+  const offerPickup=trip.reserved && (trip.auto || status==='away')
+  autoButton.hidden=(!trip.onboard && !offerPickup) || !!docking || paused || view>=2
   returnButton.hidden=trip.onboard || !!docking || paused || view>=2
-  const browse=!returning && atStation()
+  const browse=!pilot && atStation()
   const action=returning?'Take over':browse?(trip.reserved?'Change order':'View orders'):
     trip.reserved?'Cancel order':'Auto to station'
   if(returnButton.textContent!==action){
@@ -327,7 +337,7 @@ function guide(){
     returnButton.classList.toggle('orders',browse)
     returnButton.setAttribute('aria-pressed',String(returning))
   }
-  pickup.hidden=returning || trip.onboard || !!docking || paused || view>=2 || status==='away'
+  pickup.hidden=!!pilot || trip.onboard || !!docking || paused || view>=2 || status==='away'
   pickup.disabled=status!=='ready'
   const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(matchMedia('(pointer:coarse)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
@@ -384,7 +394,11 @@ function frame(now:number){
     }else{
       player.advance(dt,pilot)
       trip.nearest(player)
-      if(pilot && !trip.onboard && stopAtStation(player)){
+      if(trip.stopAtPickup(player)){
+        pilot=undefined
+        enableStrokes(true)
+        updateAuto()
+      }else if(pilot && !trip.auto && stopAtStation(player)){
         pilot=undefined
         enableStrokes(true)
         receipt.textContent='Taxi station · Ready for orders'

@@ -10,7 +10,7 @@ try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
   const {Trip,berths}=await vite.ssrLoadModule('/src/trip.ts')
   const {AutoClock,autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
-  const {station,stationDistance,waitingBoards}=await vite.ssrLoadModule('/src/route.ts')
+  const {station,stationBerth,stationDistance,waitingBoards}=await vite.ssrLoadModule('/src/route.ts')
   // Compare movement and stroke timing at equal game time. Fast-forwarding
   // must never change physical speed, even at the top of the ramp.
   for(const fps of [10,30,120])for(const empty of [true,false]){
@@ -89,6 +89,38 @@ try{
     if(i%riders.length===riders.length-1)assert.equal(new Set(active.slice(-riders.length)).size,riders.length)
   }
   const {Docking,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
+  for(const origin of berths.keys())for(const paidAuto of [false,true]){
+    const trip=new Trip(),board=new Paddleboard(),clock=new AutoClock()
+    Object.assign(board,stationBerth,{heading:0})
+    trip.reserve(origin)
+    const fare=trip.fare
+    trip.toggleAuto()
+    let pilot=autoPilot(trip.target)
+    assert.equal(trip.earnings,0)
+    for(let i=0;i<1800 && !trip.stopAtPickup(board);i++){
+      if(i===90 && paidAuto){
+        trip.toggleAuto()
+        assert(!trip.auto && trip.reserved)
+        board.advance(clock.advance(.2))
+        trip.toggleAuto()
+        pilot=autoPilot(trip.target)
+      }
+      board.advance(clock.advance(.1,pilot),pilot)
+      assert(!board.contact,'pickup collision at '+origin+' '+JSON.stringify(board))
+    }
+    assert(!trip.auto && trip.reserved,'pickup stalled at '+origin+' '+JSON.stringify(board))
+    assert.equal(trip.origin,origin)
+    assert.equal(board.speed,0)
+    board.advance(1)
+    assert.equal(trip.earnings,0)
+    assert(trip.board(board))
+    assert.equal(trip.payout,fare)
+    if(paidAuto)trip.toggleAuto()
+    Object.assign(board,{x:trip.target.x,z:trip.target.z+2.06})
+    assert(trip.dropOff(board))
+    assert.equal(trip.earnings,paidAuto?fare*70/100:fare)
+  }
+  console.log('Free Auto to all pickups, takeover, full manual and 70% assisted payouts passed')
   const reserved=new Trip(),candidate=new Paddleboard()
   const offers=reserved.orders(candidate)
   assert.equal(offers.length,4)
@@ -691,6 +723,54 @@ try{
     assert.equal(await touch.locator('#minimap .destination').count(),0)
     assert.equal(await touch.locator('#minimap .pier').count(),4)
     await touch.screenshot({path:'palm-arrival.png'})
+    await touch.locator('#reset').tap()
+    await touch.evaluate(()=>window.nearStation())
+    await stationButton.tap()
+    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='View orders')
+    await stationButton.tap()
+    await list.first().tap()
+    await auto.waitFor({state:'visible'})
+    assert.match(await auto.textContent(),/Auto to pickup.*Free/)
+    assert(await touch.locator('.pad').first().isEnabled())
+    await auto.tap()
+    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Cancel order')
+    await stationButton.tap()
+    await auto.waitFor({state:'hidden'})
+    assert(await touch.locator('#fastForward').isHidden())
+    assert(await touch.locator('.pad').first().isEnabled())
+    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='View orders')
+    await stationButton.tap()
+    await list.filter({hasText:'Palm pier → Bay pier'}).tap()
+    await auto.tap()
+    await touch.waitForFunction(()=>document.querySelector('#fastForward span').textContent==='4×')
+    for(const [width,height] of [[568,320],[390,844]]){
+      await touch.setViewportSize({width,height})
+      assert.match(await auto.textContent(),/Free.*Take over/)
+      assert(await auto.evaluate(el=>{
+        const a=el.getBoundingClientRect()
+        return a.width>0 && a.height>=44 && a.left>=0 && a.right<=innerWidth &&
+          [...document.querySelectorAll('.pad,[data-back],nav,#station,#minimap,#fastForward div')].every(other=>{
+            const b=other.getBoundingClientRect()
+            return !b.width || b.left>=a.right || b.right<=a.left || b.top>=a.bottom || b.bottom<=a.top
+          })
+      }))
+      await touch.screenshot({path:'free-pickup-'+width+'.png'})
+      await auto.tap()
+      await touch.locator('#fastForward').waitFor({state:'hidden'})
+      assert(await touch.locator('.pad').first().isEnabled())
+      await auto.tap()
+    }
+    await pickup.waitFor({state:'visible',timeout:90000})
+    assert(await auto.isHidden())
+    assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
+    assert.equal(await touch.locator('#balance').textContent(),'€79.80')
+    assert.match(await pickup.textContent(),/Bay pier.*€31/)
+    await pickup.tap()
+    await auto.waitFor({state:'visible'})
+    assert.match(await auto.textContent(),/30%.*9\.30/)
+    await touch.evaluate(()=>window.nearDestination())
+    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€110.80')
+    console.log('Free pickup, cancellation, portrait and landscape takeover and full manual fare passed')
     const lineup=await touch.evaluate(()=>window.lineup())
     await writeFile('passengers.png',Buffer.from(lineup.split(',')[1],'base64'))
     await touch.close()

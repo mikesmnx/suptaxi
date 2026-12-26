@@ -1,5 +1,5 @@
 import { landings, routeDistance } from './route'
-import type { Paddleboard } from './paddling'
+import { exitTime, type Paddleboard } from './paddling'
 
 export const autoPercent=30
 // Leave the centre of each gap free for the passenger getting off.
@@ -32,6 +32,7 @@ export class Trip {
     this.reserved=true
   }
   cancel(){
+    if(this.reserved)this.auto=false
     this.reserved=false
   }
   get destination(){return this.offers[this.origin]}
@@ -50,9 +51,18 @@ export class Trip {
   auto=false
   get payout(){return this.assisted?this.fare*(100-autoPercent)/100:this.fare}
   toggleAuto(){
-    if(!this.onboard)return
+    if(!this.onboard && !this.reserved)return
     this.auto=!this.auto
-    this.assisted=true
+    if(this.onboard)this.assisted=true
+  }
+  stopAtPickup(player:Paddleboard){
+    // Let the blade finish its pull so no residual thrust moves the board away.
+    if(!this.reserved || !this.auto || player.strokeAge<exitTime ||
+      Math.abs(player.speed)>.3 || this.status(player)!=='ready')return false
+    player.speed=player.turn=0
+    player.contact=false
+    this.auto=false
+    return true
   }
   reset(){
     this.cancel()
@@ -69,7 +79,7 @@ export class Trip {
   }
   board(player:Paddleboard){
     this.nearest(player)
-    if(this.onboard || this.status(player)!=='ready')return false
+    if(this.onboard || this.auto || this.status(player)!=='ready')return false
     this.reserved=false
     this.onboard=true
     return true

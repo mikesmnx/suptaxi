@@ -72,8 +72,9 @@ export function autoPilot(destination:Point){
   return navigate(berth,approach,false)
 }
 
+const stationExit={x:stationBerth.x,z:stationBerth.z+6}
 export function stationPilot(){
-  return navigate(stationBerth,{x:stationBerth.x,z:stationBerth.z+6},true)
+  return navigate(stationBerth,stationExit,true)
 }
 
 export function stopAtStation(board:Paddleboard){
@@ -97,7 +98,12 @@ function navigate(berth:Point,approach:Point,align:boolean){
       if(Math.abs(board.speed)>.015 || Math.abs(board.turn)>.002)return
       board.contact=false
       const finalLeg=!align || (Math.abs(board.x-berth.x)<1.2 && board.z<=approach.z)
-      path=finalLeg && clear(board,berth)?[]:route(board,approach)
+      // Exit between the waiting boards before turning across the station.
+      if(!align && stationDistance(board)<4 && clear(board,stationExit)){
+        path=[stationExit,...(clear(stationExit,berth)?[]:route(stationExit,approach))]
+      }else{
+        path=finalLeg && clear(board,berth)?[]:route(board,approach)
+      }
       path.push(berth)
     }
     if(!path.length)return
