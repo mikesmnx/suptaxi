@@ -1,4 +1,4 @@
-import { Trip } from './trip'
+import { Trip, fareEuros } from './trip'
 import { passenger } from './sculpt'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
@@ -20,7 +20,12 @@ scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 const rider=surface(passenger(),'crew')
+// The last passenger stays at the west pier until the next pickup.
+const arrived=rider.clone()
+arrived.visible=false
+scene.add(arrived)
 function placePassenger(){
+  arrived.visible=false
   if(trip.onboard){
     sup.add(rider)
     rider.rotation.y=0
@@ -136,6 +141,8 @@ buttons.forEach((b,i)=>b.onclick=()=>{
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
   trip.onboard=false
+  paidUntil=0
+  receipt.hidden=true
   placePassenger()
   followHeading=startHeading
   speed.textContent='0.0 m/s'
@@ -154,7 +161,20 @@ canvas.onwheel=e=>{
 const goal=document.querySelector('#goal')!
 const marker=document.querySelector<SVGSVGElement>('#waypoint')!
 const pickup=document.querySelector<HTMLButtonElement>('#pickup')!
-let boardedAt=0
+const balance=document.querySelector('#balance')!
+const receipt=document.querySelector<HTMLElement>('#receipt')!
+let boardedAt=0,paidUntil=0
+function checkArrival(){
+  const pier=trip.target
+  if(!trip.dropOff(player))return
+  placePassenger()
+  arrived.rotation.y=Math.PI
+  arrived.position.set(pier.x,1.055,pier.z-1.08)
+  arrived.visible=true
+  balance.textContent='€'+trip.earnings.toFixed(2)
+  receipt.textContent='Trip complete · +€'+fareEuros.toFixed(2)
+  paidUntil=time+3.5
+}
 function boardPassenger(){
   if(paused || view>=2 || !trip.board(player))return
   boardedAt=time
@@ -171,7 +191,8 @@ function guide(){
   const label=(trip.onboard?'West pier':'Pick up')+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
-  pickup.hidden=paused || view>=2 || status==='away'
+  receipt.hidden=time>=paidUntil || view>=2
+  pickup.hidden=paused || view>=2 || status==='away' || (trip.onboard && status==='ready')
   pickup.disabled=status!=='ready'
   const prompt=status==='slow'?'Slow down':matchMedia('(pointer:coarse)').matches?'Pick up':'Pick up · E'
   if(pickup.textContent!==prompt)pickup.textContent=prompt
@@ -208,7 +229,10 @@ function frame(now:number){
   }
   const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   time+=dt
-  if(view<2)player.advance(dt)
+  if(view<2 && !paused){
+    player.advance(dt)
+    checkArrival()
+  }
   const reading=player.contact && trip.status(player)!=='ready'?'Turn':player.speed.toFixed(1)+' m/s'
   if(speed.textContent!==reading)speed.textContent=reading
   const {x,z,heading}=player

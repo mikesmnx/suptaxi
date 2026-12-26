@@ -22,6 +22,29 @@ try{
   assert(trip.board(taxi))
   assert(!trip.board(taxi))
   assert(trip.distance(taxi)>180)
+  const westBerth={x:trip.target.x,z:trip.target.z+2.4}
+  assert(!blocked(westBerth.x,westBerth.z))
+  for(let n=1;n<=2;n++){
+    assert(!trip.dropOff(taxi),'east pier must not pay')
+    Object.assign(taxi,westBerth)
+    for(const speed of [-.51,.51]){
+      taxi.speed=speed
+      assert.equal(trip.status(taxi),'slow')
+      assert(!trip.dropOff(taxi))
+    }
+    taxi.speed=0
+    assert(!trip.board(taxi),'pickup action cannot complete a fare')
+    assert(trip.dropOff(taxi))
+    assert(!trip.onboard)
+    for(let i=0;i<240;i++)assert(!trip.dropOff(taxi))
+    assert(!trip.board(taxi),'no pickup at west pier')
+    assert.equal(trip.earnings,24*n)
+    if(n===1){
+      Object.assign(taxi,{x:trip.target.x,z:trip.target.z+2.4})
+      assert(trip.board(taxi))
+    }
+  }
+  console.log('Two fares, wrong pier, arrival speed and lingering checks passed')
   const {rig,floatBoard}=await vite.ssrLoadModule('/src/stroke.ts')
   const group=new Group(),blade=new Vector3(),pose=rig(group)
   function contacts(board,count=3){
@@ -158,6 +181,7 @@ try{
   await page.waitForTimeout(1000)
   assert.deepEqual(errors,[])
   const shot=async name=>page.screenshot({path:name+'.png'})
+  assert.equal(await page.locator('#balance').textContent(),'€0.00')
   const start=await shot('board')
   await page.keyboard.down('w')
   await page.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>1.7)

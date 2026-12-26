@@ -83,6 +83,12 @@ body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 #pickup:disabled{background:#08263de8;color:#ffda80}
 @media(max-width:570px){#pickup{bottom:146px;font-size:13px}}
 @media(max-height:500px) and (min-width:630px){#pickup{bottom:18px}}
+.readings{display:grid;text-align:center;line-height:1.2;font-variant-numeric:tabular-nums}
+#balance{color:#ffda80;font-size:1.1em}
+.readings output{font-size:.84em}
+#receipt{position:fixed;left:50%;transform:translateX(-50%);top:18%;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:nowrap;pointer-events:none}
+body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
+@media(max-height:500px){#receipt{top:60px}}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <section id="route" hidden><svg role="img" aria-label="Molos shoreline with two landings and straight-line distance"></svg><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></section><a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -91,7 +97,8 @@ body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
 <aside>W forward · A / D to steer · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
-<div id="telemetry"><output aria-label="Speed" aria-live="off">0.0 m/s</output><button id="reset">Reset</button></div>
+<div id="receipt" role="status" hidden></div>
+<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Earnings">€0.00</strong><output aria-label="Speed" aria-live="off">0.0 m/s</output></div><button id="reset">Reset</button></div>
 <button class="pad" data-stroke="left" aria-label="Left stroke" aria-keyshortcuts="A ArrowLeft">
 <svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
 <span>Left<small>A  /  ←</small></span></button>
