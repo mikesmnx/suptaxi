@@ -700,10 +700,10 @@ export function taxiPontoon(){
   box(0,.25,0,6.37,.085,4.02,yellow)
   for(let i=0;i<20;i++)box(0,.397,i*.2-1.9,6.4,.1,.195,i%3?0xe49654:0xf5b66d)
   // Slatted kiosk, counter, roof supports and mooring posts.
-  box(0,.87,-.27,3.68,.83,1.66,teal)
+  box(0,.87,.34,3.68,.83,.44,teal)
   for(let i=-9;i<=9;i++)box(i*.19,.87,.57,.17,.81,.04,i%2?0x129da5:0x088891)
-  box(0,1.31,-.27,3.98,.12,1.89,wood)
-  box(0,1.37,-.27,4,.055,1.9,cream)
+  box(0,1.31,.34,3.98,.12,.66,wood)
+  box(0,1.37,.34,4,.055,.68,cream)
   for(const s of [-1,1]){
     for(const z of [-1.03,.48]){
       box(s*1.72,1.94,z,.118,1.89,.118,cream)

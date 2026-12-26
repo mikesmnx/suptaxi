@@ -24,7 +24,9 @@ The **minimap** keeps the coast at the top, with west on the left. The white arr
 
 All Auto modes **fast-forward game time** from 1× to 6× over five real seconds. Playback eases back toward 1× within eight metres of the stop. Short trips may never reach 6×. Restarting Auto begins a fresh ramp. The speedometer still reports metres per in-game second. Pause freezes the ramp. Taking over, docking or reaching the station restores normal playback.
 
-**Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards and hands control back to you. The other paddlers stay at the station. They do not claim orders. Tap **Take over** to interrupt the return and regain pickup controls.
+**Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards. Tap **Take over** to interrupt the return and regain pickup controls.
+
+On arrival, choose **Orders** or **Shop**. The popup also opens when you paddle in with an empty board and slow to 0.5 m/s or less within 3.25 metres of the berth. Tap **×** or press **Escape** to keep paddling. The station shortcuts stay available while you're stopped. The popup appears once per visit.
 
 You start with €100 and two bottles of water for testing. **Shop** opens at the station when the empty board is within 3.25 metres of the berth and moving at 0.5 m/s or less. Shopping pauses travel. Tap a price to buy, then close with × or Escape. The shop disappears when you leave. Purchased gear appears behind your feet. The deck holds up to four visible bottles alongside the speaker, and the motor mounts on the tail. The shop tracks the full bottle count. Purchases, remaining water and your balance save automatically in this browser after each sale, completed fare or item use. Reloading at the same address restores your gear and money at the starting pier. Active trips, reservations and position reset. **Reset** keeps your progress.
 

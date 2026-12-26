@@ -243,5 +243,25 @@ export function passengerRig(rider:Rider=riders[0]){
     }
     return distance<length
   }
-  return {rider,root,update,depart}
+  // The station anchors each figure to its own moving support. Only the
+  // upper body idles, with fixed contacts for soles, seat and hands.
+  function stationIdle(pose:'board'|'box'|'counter',time:number){
+    const standing=pose==='counter',onBoard=pose==='board'
+    body.rotation.set((standing?-.09:-.04)+.018*sin(time*2.2),.04*sin(time),.016*sin(time*1.6))
+    head.rotation.set(.03*cos(time*1.4),.25*sin(time*.78),.04*sin(time*1.7))
+    for(const {s,thigh,shin,foot,upper,lower,hand} of sides){
+      base.set(s*.102,0,0)
+      if(standing)foot.position.set(s*.145,-.701,s*.045)
+      else if(onBoard)foot.position.set(s*.137,-.061,-.53+s*.064)
+      else foot.position.set(s*.164,-.654,-.26)
+      pole.set(.25*s,1,-1)
+      bend(thigh,shin,foot.position,.36,.35)
+      base.set(s*.179*width,.438*height,-.009).applyQuaternion(body.quaternion)
+      if(standing)hand.position.set(s*.246,.23,-.387)
+      else hand.position.set(s*.269,-.084,.055)
+      pole.set(.5*s,-.2,1)
+      bend(upper,lower,hand.position,.292,.27)
+    }
+  }
+  return {rider,root,update,depart,stationIdle}
 }

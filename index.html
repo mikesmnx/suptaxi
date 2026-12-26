@@ -226,6 +226,23 @@ body:has(#route:not([hidden])) #drink,body.shore #drink{display:none}
 @media(max-height:365px) and (min-width:500px){
   #drink,#openShop:not([hidden])~#drink{right:86px}
 }
+#arrival{position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto;width:min(370px,94vw);max-width:94vw;padding:14px;border:1px solid #ffffff59;background:#08263df5;box-shadow:0 6px 24px #00213f55;color:white;border-radius:22px}
+#arrival::backdrop{background:linear-gradient(transparent 45%,#0218315c)}
+#arrival h2{margin:0 0 12px;font-size:19px;text-align:center}
+#arrival form{position:absolute;right:4px;top:3px}
+#arrival form button{width:44px;height:44px;padding:0;font-size:22px}
+#arrival div{display:flex;gap:10px}
+#arrival div button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;color:#092b40;font-size:16px;background:#ffca53}
+#arrival div button+button{background:#83f0dc}
+#arrival svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#arrival div button:active{transform:translateY(2px)}
+body:has(#arrival[open]) :is(.pad,[data-back],nav,aside,#minimap,#drink,#waypoint,#station,#openShop,#auto,#telemetry,header){display:none}
+@media(max-height:460px){
+  #arrival{padding:9px 63px 9px 12px;bottom:7px}
+  #arrival h2{display:none}
+  #arrival form{top:9px;right:9px}
+  #arrival div button{min-height:44px}
+}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <div id="fastForward" hidden>
@@ -241,6 +258,14 @@ body:has(#route:not([hidden])) #drink,body.shore #drink{display:none}
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
 <button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
 <button id="openShop" hidden aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7H17L18 18H2Z M7 9V5a3 3 0 0 1 6 0v4"/></svg>Shop</button>
+<dialog id="arrival" aria-labelledby="arrivalTitle">
+  <h2 id="arrivalTitle">Taxi station</h2>
+  <form method="dialog"><button aria-label="Close station">×</button></form>
+  <div>
+    <button id="arrivalOrders"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="17" rx="3"/><rect x="8" y="2" width="8" height="5" rx="2" fill="#ffca53"/><path d="M8 12h8M8 16h6"/></svg>Orders</button>
+    <button id="arrivalShop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8H20L21 21H3Z M8 10V6a4 4 0 0 1 8 0v4"/></svg>Shop</button>
+  </div>
+</dialog>
 <dialog id="shop" aria-labelledby="shopTitle">
   <h2 id="shopTitle"><small>Taxi station</small><span id="shopCash"></span>Shop</h2>
   <form method="dialog"><button id="closeShop" aria-label="Close shop">×</button></form>

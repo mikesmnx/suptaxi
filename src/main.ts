@@ -176,6 +176,7 @@ buttons.forEach((b,i)=>b.onclick=()=>{
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
   trip.reset()
+  greeted=false
   pilot=undefined
   dockedAt=-10
   paidUntil=0
@@ -219,7 +220,27 @@ const orderList=document.querySelector<HTMLElement>('#orderList')!
 const cancelOrder=document.querySelector<HTMLButtonElement>('#cancelOrder')!
 const shop=document.querySelector<HTMLDialogElement>('#shop')!
 const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
-const stationMenuOpen=()=>orders.open || shop.open
+const arrival=document.querySelector<HTMLDialogElement>('#arrival')!
+let greeted=false
+const stationMenuOpen=()=>arrival.open || orders.open || shop.open
+function checkArrival(){
+  // Require a real departure before showing the choice again. A small
+  // speed change or switching between station menus isn't a new visit.
+  if(stationDistance(player)>3.75)greeted=false
+  if(greeted || pilot || trip.onboard || !atStation(player))return
+  greeted=true
+  paidUntil=0
+  enableStrokes(false)
+  arrival.showModal()
+}
+document.querySelector<HTMLButtonElement>('#arrivalOrders')!.onclick=()=>{
+  arrival.close()
+  showOrders()
+}
+document.querySelector<HTMLButtonElement>('#arrivalShop')!.onclick=()=>{
+  arrival.close()
+  showShop()
+}
 const syncEquipment=boardEquipment(sup)
 const saveWarning=document.querySelector<HTMLElement>('#saveWarning')!
 const stock=new Shop(trip,player,commitProgress)
@@ -275,7 +296,7 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
 function showOrders(){
   enableStrokes(false)
   paidUntil=0
@@ -420,7 +441,7 @@ for(const type of ['pointermove','wheel','click','resize']){
 }
 function frame(now:number){
   requestAnimationFrame(frame)
-  if(view===3 || ((paused||stationMenuOpen()||view===2)&&!dirty)){previous=now;return}
+  if(view===3 || ((paused||orders.open||shop.open||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){
     scene.fog=null
@@ -433,7 +454,7 @@ function frame(now:number){
     previous=now
     return
   }
-  const realDt=paused||stationMenuOpen()?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  const realDt=paused||orders.open||shop.open?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   const dt=view<2?playback.advance(realDt,player,pilot):realDt
   time+=dt
   if(view<2 && !paused && !stationMenuOpen()){
@@ -456,10 +477,9 @@ function frame(now:number){
         updateAuto()
       }else if(pilot && !trip.auto && stopAtStation(player)){
         pilot=undefined
-        enableStrokes(true)
-        receipt.textContent='Taxi station · Ready for orders'
-        paidUntil=time+3
+        greeted=false
       }
+      checkArrival()
       if(trip.onboard && trip.status(player)==='ready')startDocking()
     }
   }
@@ -511,6 +531,12 @@ function frame(now:number){
   // Briefly reveal the front seat without changing the player's orbit.
   angle+=.81*reveal
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
+  if(arrival.open){
+    // Frame the two moorings from offshore even after a sideways approach.
+    const range=Math.max(10,2.6+10.6/camera.aspect)
+    target.set(station.x,.6,station.z)
+    camera.position.set(station.x,.6+range*.28,station.z+range)
+  }
   camera.lookAt(target)
   camera.updateMatrixWorld()
   guide()

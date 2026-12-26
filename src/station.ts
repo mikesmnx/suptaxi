@@ -2,7 +2,10 @@ import * as T from 'three'
 import { board, taxiPontoon } from './models'
 import { Paddleboard } from './paddling'
 import { station, waitingBoards } from './route'
-import { floatBoard, rig, swell } from './stroke'
+import { floatBoard, swell } from './stroke'
+import { passengerRig } from './passenger'
+import { riders } from './riders'
+import { limbParts } from './sculpt'
 import { surface } from './surface'
 
 function stationSign(){
@@ -32,7 +35,7 @@ export function createStation(scene:T.Scene){
   dock.position.set(station.x,0,station.z)
   const sign=stationSign()
   const back=sign.clone()
-  sign.position.set(0,2.52,1.26)
+  sign.position.set(0,2.78,1.26)
   back.position.set(0,2.52,-1.78)
   back.rotation.y=Math.PI
   dock.add(sign,back)
@@ -48,23 +51,41 @@ export function createStation(scene:T.Scene){
   ring.position.set(-1.26,.88,.69)
   dock.add(ring)
   scene.add(dock)
-  const blade=new T.Vector3()
+  const attendant=passengerRig({...riders[6],shirt:0xfff1cf,vest:0x007882})
+  const onBox=passengerRig({...riders[5],vest:0xffbd19,shirt:0x284691})
+  const onSup=passengerRig({...riders[1],vest:0xf34c53,shirt:0x178476})
+  attendant.root.name='Station attendant'
+  attendant.root.rotation.y=Math.PI
+  attendant.root.position.set(0,1.207,-.21)
+  onBox.root.name='Cooler paddler'
+  onBox.root.position.set(2.4,1.16,.684)
+  onBox.root.rotation.y=Math.PI-.18
+  dock.add(attendant.root,onBox.root)
+  onSup.root.name='Waiting SUP paddler'
+  onSup.root.position.set(0,.324,-.38)
+  onSup.root.rotation.y=Math.PI+.23
+  const paddle=surface({hard:new Float32Array(),smooth:limbParts().paddle},'joint')
+  paddle.rotation.x=-Math.PI/2
   const drivers=waitingBoards.map(({x,z,side})=>{
     const mesh=surface(board(),'crew')
     const paddler=new Paddleboard()
     paddler.x=x
     paddler.z=z
-    paddler.side=paddler.previousSide=side>0?'right':'left'
-    const pose=rig(mesh,side>0?0xffba12:0xf34c53,side>0?0x284691:0x178476)
+    if(side<0)mesh.add(onSup.root)
+    const stowed=paddle.clone()
+    stowed.position.set(side*.31,.263,-1.05)
+    mesh.add(stowed)
     scene.add(mesh)
-    return {paddler,mesh,pose,side}
+    return {paddler,mesh,side}
   })
   return (time:number)=>{
     dock.position.y=.6*swell(station.x,station.z,time)
-    for(const {paddler,mesh,pose,side} of drivers){
+    attendant.stationIdle('counter',time)
+    onBox.stationIdle('box',time+2)
+    onSup.stationIdle('board',time+4)
+    for(const {paddler,mesh,side} of drivers){
       paddler.heading=-side*.15+.034*Math.sin(time*.66+side)
       floatBoard(mesh,paddler,time)
-      pose(paddler,time+side,blade)
     }
   }
 }

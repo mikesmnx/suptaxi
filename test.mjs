@@ -634,6 +634,14 @@ try{
           player.heading=followHeading=0
           player.travelView=1
         }
+        window.driftIn=()=>{
+          player.z=station.z+8.8
+          player.speed=.45
+        }
+        window.stationContacts=()=>['Waiting SUP paddler','Cooler paddler','Station attendant'].map(name=>{
+          const actor=scene.getObjectByName(name)
+          return {anchor:actor.position.toArray(),y:actor.getWorldPosition(new T.Vector3()).y}
+        })
         window.approachWest=()=>{
           trip.onboard=true
           player.x=trip.target.x+.72
@@ -720,16 +728,41 @@ try{
     await stationButton.waitFor({state:'hidden'})
     await touch.locator('#pause').tap()
     assert(await touch.locator('.pad').first().isDisabled())
-    await touch.waitForFunction(()=>document.querySelector('#receipt').textContent.includes('Taxi station'))
-    assert(await touch.locator('.pad').first().isEnabled())
+    const arrival=touch.locator('#arrival')
+    const enterShop=touch.locator('#arrivalShop'),enterOrders=touch.locator('#arrivalOrders')
+    await arrival.waitFor()
+    assert(await touch.locator('.pad').first().isDisabled())
+    const contacts=await touch.evaluate(()=>window.stationContacts())
+    for(const [width,height] of [[320,568],[390,844],[568,320],[844,390]]){
+      await touch.setViewportSize({width,height})
+      assert(await arrival.evaluate(el=>{
+        const bounds=[...el.querySelectorAll('button')].map(b=>b.getBoundingClientRect())
+        return bounds.every(r=>r.height>=44 && r.width>=44 && r.top>=0 && r.bottom<=innerHeight &&
+          r.left>=0 && r.right<=innerWidth && bounds.every(b=>b===r || b.right<=r.left ||
+            b.left>=r.right || b.bottom<=r.top || b.top>=r.bottom))
+      }),'station actions must fit '+width)
+      await touch.screenshot({path:'arrival-'+width+'.png'})
+    }
+    const moved=await touch.evaluate(()=>window.stationContacts())
+    contacts.forEach(({anchor,y},i)=>{
+      assert.deepEqual(moved[i].anchor,anchor)
+      assert.notEqual(moved[i].y,y)
+    })
     assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
     assert.equal(await touch.locator('#balance').textContent(),balanceAfter(0))
     await touch.screenshot({path:'station.png'})
     assert.equal(await stationButton.textContent(),'View orders')
-    await openShop.tap()
+    await enterShop.tap()
     assert.equal(await shop.locator('#shopCash').textContent(),balanceAfter(0))
     assert.equal(await shop.locator('[data-buy]:enabled').count(),[2,20,50].filter(cost=>cost<=startingBalance).length)
     await touch.locator('#closeShop').tap()
+    await touch.evaluate(()=>window.nearStation())
+    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Auto to station')
+    await touch.evaluate(()=>window.driftIn())
+    await arrival.waitFor()
+    await touch.getByRole('button',{name:'Close station'}).tap()
+    await touch.waitForFunction(()=>!document.querySelector('.pad').disabled)
+    assert(await arrival.isHidden())
     const list=touch.locator('#orderList button')
     for(const [width,height] of [[390,844],[320,568],[568,320],[844,390]]){
       await touch.setViewportSize({width,height})
@@ -851,7 +884,7 @@ try{
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
     await touch.waitForFunction(()=>document.querySelector('#station').textContent==='View orders')
-    await stationButton.tap()
+    await enterOrders.tap()
     await list.first().tap()
     await auto.waitFor({state:'visible'})
     assert.match(await auto.textContent(),/Auto to pickup.*Free/)
@@ -909,7 +942,7 @@ try{
     await touch.locator('#reset').tap()
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
-    await openShop.tap()
+    await enterShop.tap()
     assert(await touch.locator('.pad').first().isDisabled())
     for(const [width,height] of [[320,568],[568,320],[390,844],[844,390]]){
       await touch.setViewportSize({width,height})
@@ -978,7 +1011,7 @@ try{
     assert.deepEqual(await touch.evaluate(()=>window.equipment()),[...Array(3).fill('Water bottle'),'Wireless speaker','SUP motor'])
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
-    await openShop.tap()
+    await enterShop.tap()
     assert.equal(await shop.locator('#waterCount').textContent(),'3/4 aboard')
     assert(await buy('water').isEnabled())
     assert(await buy('speaker').isDisabled())

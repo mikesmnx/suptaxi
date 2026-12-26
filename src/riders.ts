@@ -11,7 +11,11 @@ export const riders=[
   {style:'curls',skin:0x683725,hair:0x241b1e,shirt:0x153768,vest:0x94cc32,shorts:0x306493,width:1.08,height:1.03}
 ] as const
 
-export type Rider=typeof riders[number]
+export type Rider={
+  style:typeof riders[number]['style']
+  skin:number, hair:number, shirt:number, vest:number, shorts:number
+  width:number, height:number
+}
 
 // Draw without replacement and remember the previous round
 // to vary the order without immediately repeating the last few faces.
