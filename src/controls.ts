@@ -4,14 +4,16 @@ export function bindStrokes(board:Paddleboard){
   const pads=document.querySelectorAll<HTMLButtonElement>('[data-stroke]')
   const keys:Record<string,Side>={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'}
   const active=new Map<string,Side>()
-  let enabled=true
+  const backPads=document.querySelectorAll<HTMLButtonElement>('[data-back]')
+  let enabled=true,reverse=false
   function highlight(){
     for(const pad of pads)pad.classList.toggle('held',[...active.values()].includes(pad.dataset.stroke as Side))
   }
   function press(id:string,side:Side){
     if(!enabled)return
     active.set(id,side)
-    board.press(id,side)
+    if(reverse)board.backstroke(side)
+    else board.press(id,side)
     highlight()
   }
   function release(id:string){
@@ -20,6 +22,7 @@ export function bindStrokes(board:Paddleboard){
     highlight()
   }
   function clear(){
+    reverse=false
     active.clear()
     board.clear()
     highlight()
@@ -37,17 +40,44 @@ export function bindStrokes(board:Paddleboard){
       if(e.detail===0){press('assist',side);release('assist')}
     }
   }
+  for(const pad of backPads){
+    pad.onclick=()=>board.backstroke(pad.dataset.back as Side)
+    pad.oncontextmenu=e=>e.preventDefault()
+  }
   window.addEventListener('keydown',e=>{
-    if(!keys[e.code]||e.ctrlKey||e.altKey||e.metaKey)return
+    if(enabled && e.code==='KeyS' && !e.ctrlKey && !e.altKey && !e.metaKey){
+      e.preventDefault()
+      if(!e.repeat){
+        reverse=true
+        for(const id of active.keys())board.reverseHeld(id)
+      }
+      return
+    }
+    if(!enabled||e.ctrlKey||e.altKey||e.metaKey)return
+    if(e.code==='KeyW'){
+      e.preventDefault()
+      if(!e.repeat)board.press(e.code,'both')
+      return
+    }
+    if(!keys[e.code])return
     e.preventDefault()
-    if(!e.repeat)press(e.code,keys[e.code])
+    if(e.repeat)return
+    // Only touch combines opposite pads. The latest keyboard side steers.
+    for(const id of active.keys()){
+      if(keys[id] && keys[id]!==keys[e.code])release(id)
+    }
+    press(e.code,keys[e.code])
   })
-  window.addEventListener('keyup',e=>release(e.code))
+  window.addEventListener('keyup',e=>{
+    if(e.code==='KeyS')reverse=false
+    release(e.code)
+  })
   window.addEventListener('blur',clear)
   document.addEventListener('visibilitychange',clear)
   return (allow:boolean)=>{
     enabled=allow
     clear()
     for(const pad of pads)pad.disabled=!allow
+    for(const pad of backPads)pad.disabled=!allow
   }
 }

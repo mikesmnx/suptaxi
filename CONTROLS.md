@@ -6,13 +6,16 @@ Use **Board** for a following camera or **Pier** for a side view. Each button na
 | --- | --- | --- |
 | Turn right | Paddle on the left | A or Left Arrow |
 | Turn left | Paddle on the right | D or Right Arrow |
-| Go straight | Hold both buttons | Hold A + D |
+| Go straight | Hold both buttons | Hold W |
+| One backstroke | Tap **↓ Back** above either paddle | Hold S and press A or D once |
 | Coast | Lift both thumbs | Release the keys |
 
-Tap for a single stroke or hold to repeat. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Tap Board to recenter.
+Tap and release before the blade enters the water for a full turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Forward power stays the same per stroke. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Tap Board to recenter.
 
-You start near the east landing. For the west pier, hold **Right** until the bow points along the coast with land on your right, then hold both buttons. Open **Route** or **Overhead** to check your white position arrow. These views and **Shore** suspend travel. After returning, press again to paddle.
+You start near the east landing. For the west pier, hold **Right** until the bow points along the coast with land on your right, then hold W or both touch buttons. Open **Route** or **Overhead** to check your white position arrow. These views and **Shore** suspend travel. After returning, press again to paddle.
 
 **Turn** means the board reached an obstacle or the practice area boundary. Hold one side until you face clear water. **Reset** returns you to the start. **Pause** freezes movement and clears held inputs.
 
-The prototype keeps a two-metre turning clearance for the board. The collision check covers land, both platforms and the mapped walkways. The paddler pose is still static. Stroke animation is planned for #7.
+The prototype keeps a two-metre turning clearance for the board. The collision check covers land, both platforms and the mapped walkways.
+
+The blade enters the water on the side you press. The board accelerates at the catch, and the splash follows the blade through the pull. Hold W or both touch buttons to paddle straight in sets of three left strokes and three right strokes. A backstroke brakes forward motion or moves you backward from rest. Keep S down and release and press the paddle key again for another backstroke. Pause freezes the current stroke. Resume finishes it, then you can hold again to keep paddling.

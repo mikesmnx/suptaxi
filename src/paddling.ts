@@ -1,9 +1,11 @@
 import { landings, scenePoint, segments, shore } from './route'
 
 export type Side='left'|'right'
+type Press={side:Side|'both',released:boolean,reverse?:boolean}
 export const startHeading=.27
 const coast=shore.map(scenePoint)
 const step=1/120
+export const catchTime=.2,exitTime=.54,cycle=.65
 const obstacles=[
   ...segments.map(({a,b})=>({a,b,width:1.55})),
   ...coast.slice(1).map((b,i)=>({a:coast[i],b,width:2.2}))
@@ -33,26 +35,67 @@ export class Paddleboard {
   contact=false
   travelView=0
   private remainder=0
-  private repeat=0
-  private pending=new Set<Side>()
-  private held=new Map<string,Side>()
+  strokeAge=cycle
+  side:Side='right'
+  previousSide:Side='right'
+  reverse=false
+  private straight=false
+  private straightIndex=0
+  private pending:Press[]=[]
+  private held=new Map<string,Press>()
+  private firstPress?:Press
+  private steering=1
 
   reset(){
     this.clear()
     this.x=this.z=this.speed=this.turn=this.remainder=this.travelView=0
     this.heading=startHeading
+    this.strokeAge=cycle
+    this.side=this.previousSide='right'
+    this.reverse=this.straight=false
     this.contact=false
   }
-  press(id:string,side:Side){
-    if(this.held.has(id))return
-    this.held.set(id,side)
-    this.pending.add(side)
+  // Backstrokes are discrete commands and never enter the repeat set.
+  backstroke(side:Side){
+    if(this.pending.length<3)this.pending.push({side,released:true,reverse:true})
   }
-  release(id:string){this.held.delete(id)}
+  reverseHeld(id:string){
+    const press=this.held.get(id)
+    if(!press || press.side==='both')return
+    this.held.delete(id)
+    if(this.pending.includes(press))press.reverse=true
+    else if(this.strokeAge<catchTime && this.side===press.side && !this.straight)this.reverse=true
+    else this.backstroke(press.side)
+  }
+  press(id:string,side:Press['side']){
+    if(this.held.has(id))return
+    const press={side,released:false}
+    const both=side!=='both' && Array.from(this.held.values()).some(p=>p.side!=='both' && p.side!==side)
+    this.held.set(id,press)
+    if(side==='both' && this.held.size>1)return
+    if(both){
+      // A second thumb can land a frame after the first. A chord is one
+      // forward stroke, not two independent taps.
+      if(this.pending.length)this.pending[this.pending.length-1]={side:'both',released:false}
+      else if(this.strokeAge<catchTime && !this.reverse){
+        this.straight=true
+        this.straightIndex=this.side==='left'?1:4
+      }
+      return
+    }
+    // Buffer a short sequence of discrete taps in order, even between frames.
+    if(this.pending.length<3)this.pending.push(press)
+  }
+  release(id:string){
+    const press=this.held.get(id)
+    if(press)press.released=true
+    this.held.delete(id)
+    if(!this.held.size)this.straightIndex=0
+  }
   clear(){
     this.held.clear()
-    this.pending.clear()
-    this.repeat=0
+    this.pending.length=0
+    this.straightIndex=0
   }
   advance(seconds:number){
     this.remainder+=seconds
@@ -62,20 +105,46 @@ export class Paddleboard {
     }
   }
   private tick(){
-    this.repeat=Math.max(0,this.repeat-step)
-    if(this.repeat<=0 && (this.pending.size||this.held.size)){
-      const strokes=new Set([...this.pending,...this.held.values()])
-      this.pending.clear()
+    if(this.strokeAge>=cycle && (this.pending.length||this.held.size)){
+      this.firstPress=this.pending.shift()
+      const tap=this.firstPress?.side
+      const strokes=new Set(Array.from(this.held.values(),p=>p.side))
+      this.reverse=!!this.firstPress?.reverse
+      this.previousSide=this.side
+      const straightHold=strokes.has('left')===strokes.has('right')
+      this.straight=tap==='both'||(!tap && straightHold)
+      if(this.straight){
+        this.side=this.straightIndex<3?'left':'right'
+        this.straightIndex=(this.straightIndex+1)%6
+      }else{
+        this.straightIndex=0
+        this.side=tap && tap!=='both'?tap:(strokes.has('left')?'left':'right')
+      }
+      this.strokeAge=0
+    }
+    const before=this.strokeAge
+    this.strokeAge=Math.min(cycle,before+step)
+    // Decide once at blade entry. Releasing during the pull must not
+    // amplify the last stroke of a hold. Repeats have no new press.
+    if(before<catchTime && this.strokeAge>=catchTime){
+      this.steering=this.reverse?1:this.firstPress?.released?1.2:1/3
+    }
+    if(before<exitTime && this.strokeAge>catchTime){
       if(!this.travelView)this.travelView=.001
-      this.speed=Math.min(4.5,this.speed+1.18)
-      this.turn+=strokes.size===2?0:strokes.has('left')?1.12:-1.12
-      this.repeat=.42
+      // Integrate the pull over the submerged part of the stroke. Thrust
+      // builds after entry, peaks halfway through and fades at the exit.
+      const t=(Math.min(exitTime,this.strokeAge)+Math.max(before,catchTime))*.5
+      const phase=(t-catchTime)/(exitTime-catchTime)
+      const force=6*phase*(1-phase)*step/(exitTime-catchTime)
+      const impulse=this.reverse?-force:force
+      this.speed=Math.max(-4.5,Math.min(4.5,this.speed+1.36*impulse))
+      if(!this.straight)this.turn+=(this.side==='left'?1.12:-1.12)*impulse*this.steering
     }
     if(this.travelView)this.travelView=Math.min(1,this.travelView+step/1.1)
     this.heading+=this.turn*step
     this.turn*=Math.exp(-4.4*step)
     this.speed*=Math.exp(-.73*step)
-    if(this.speed<.015){this.speed=0;return}
+    if(Math.abs(this.speed)<.015){this.speed=0;return}
     const x=this.x+Math.sin(this.heading)*this.speed*step
     const z=this.z-Math.cos(this.heading)*this.speed*step
     this.contact=blocked(x,z)

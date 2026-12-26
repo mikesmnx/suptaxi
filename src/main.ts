@@ -1,3 +1,4 @@
+import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
 import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings } from './route'
@@ -15,6 +16,9 @@ renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
 scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
+const pose=rig(sup)
+const blade=new T.Vector3()
+let followHeading=startHeading
 const sunlight=new T.Vector3(-.945,.162,-.305).normalize()
 const sun=new T.DirectionalLight(0xffd697,3.25)
 sun.target.position.set(1,0,-6)
@@ -50,7 +54,7 @@ const player=new Paddleboard()
 const enableStrokes=bindStrokes(player)
 const speed=document.querySelector('output')!
 const uniforms={
-  sun:{value:sunlight},
+  sun:{value:sunlight},blade:{value:blade},speed:{value:0},
   boardPosition:{value:new T.Vector2()},
   heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
@@ -115,6 +119,7 @@ buttons.forEach((b,i)=>b.onclick=()=>{
 })
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
+  followHeading=startHeading
   speed.textContent='0.0 m/s'
   preset(0)
 }
@@ -155,8 +160,15 @@ function frame(now:number){
   const reading=player.contact?'Turn':player.speed.toFixed(1)+' m/s'
   if(speed.textContent!==reading)speed.textContent=reading
   const {x,z,heading}=player
-  const rotation=startHeading-heading
-  sup.position.set(x,.038*Math.sin(time*1.8),z)
+  if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
+  const rotation=startHeading-followHeading
+  floatBoard(sup,player,time)
+  pose(player,time,blade)
+  uniforms.speed.value=player.speed
+  // Expose the rendered contact side, independently of the input button.
+  const across=(blade.x-x)*Math.cos(heading)+(blade.y-z)*Math.sin(heading)
+  const wet=blade.z>0?(across<0?'left':'right'):'dry'
+  if(canvas.dataset.blade!==wet)canvas.dataset.blade=wet
   uniforms.boardPosition.value.set(x,z)
   uniforms.heading.value=heading
   sun.target.position.set(x,0,z-6)
@@ -172,7 +184,7 @@ function frame(now:number){
   if(view===4)target.set(-31,2.4,-78)
   else{
     target.applyAxisAngle(camera.up,rotation)
-    if(blend)target.lerp(lookAhead.set(1.55*Math.sin(heading),1.05,-1.55*Math.cos(heading)),blend)
+    if(blend)target.lerp(lookAhead.set(1.55*Math.sin(followHeading),1.05,-1.55*Math.cos(followHeading)),blend)
     target.x+=x
     target.z+=z
     angle+=rotation-blend*(startHeading+views[0][0])
@@ -191,7 +203,7 @@ function frame(now:number){
     mesh.position.set(x+2.7*Math.sin(time*.057+i),.085*Math.sin(phase),z+.86*Math.sin(time*.09+2*i))
     mesh.rotation.set(.065*Math.cos(phase),.92+.19*i+.12*Math.sin(time*.16+i),.043*Math.sin(phase*.83),'YXZ')
   })
-  sup.rotation.set(-.022*Math.sin(time*1.31),-heading,.046*Math.cos(time*2.2),'YXZ')
+
 
   // Mirror the eye and target around sea level. Share one shadow pass.
   reflected.position.copy(camera.position)

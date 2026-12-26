@@ -1,3 +1,4 @@
+export const paddleLength=2.04
 export type V=[number,number,number]
 const {sin,cos,PI}=Math
 const buffer:number[]=[],indices:number[]=[]
@@ -123,22 +124,6 @@ export function crew(){
     buffer[i]=.092+x*cos(.24)-z*sin(.24)
     buffer[i+2]=.266+z*cos(.24)+x*sin(.24)
   }
-  const grip:V=[.195,1.737,-.054],low:V=[.552,1.087,.223]
-  function arm(s:number,elbow:V,hand:V){
-    const shoulder:V=[.044+s*.213,1.594,.355+s*.047]
-    sweep(shoulder,elbow,[[0,.083],[.64,.081],[.84,.068],[1,.06]],skin,24)
-    const cuff=shoulder.map((v,i)=>v+.58*(elbow[i]-v)) as V
-    sweep(shoulder,cuff,[[-.48,.01],[-.37,.063],[-.19,.087],[.15,.104],
-      [.53,.102],[.84,.093],[.91,.097],[1,.098],[1.025,.08]],teal,24)
-    sweep(elbow,hand,[[0,.058],[.15,.071],[.31,.073],[.6,.059],[.85,.044],[1,.042]],skin,22)
-    oval(...elbow,.059,.061,.061,skin,20)
-    oval(...hand,.061,.061,.054,skin,18)
-    for(let j=-1;j<3;j++)oval(hand[0]+.038,hand[1]+j*.019-.01,hand[2]-.014,.028,.012,.034,skin)
-  }
-  arm(-1,[-.079,1.655,.014],grip)
-  arm(1,[.392,1.309,.433],low)
-  sweep(grip,[1.25,-.18,.764],[[0,.018],[.68,.018],[.748,.05,.016],[.812,.091,.014],[.925,.106,.012],[.94,.098,.011],[.965,.083,.01],[.99,.049,.008],[1,.003,.003]],0x182c42,24,.43)
-  limb([.11,1.737,-.054],[.28,1.737,-.054],.023,.023,navy)
   // Passenger
   const gold=0xffc42b
   oval(0,.325,-.875,.219,.126,.191,0x4675a1,28)
@@ -179,4 +164,26 @@ export function crew(){
     [0,1.084,-.946,.154,.149],[0,1.204,-.946,.126,.123],
     [0,1.225,-.946,.105,.101],[0,1.23,-.946,.001,.001]],0xffd480,.51)
   contour([[0,1.085,-.946,.158,.155],[0,1.12,-.946,.152,.148]],0x362639,.51)
+}
+
+
+
+// Reusable joint-local meshes. Each arm segment points down local Y.
+export function limbParts(){
+  const skin=0xffa66a,teal=0x0396a8
+  const root:V=[0,0,0],end:V=[0,-.34,0]
+  sweep(root,end,[[0,.083],[.64,.081],[.84,.068],[1,.06]],skin,24)
+  sweep(root,[0,-.19,0],[[-.48,.01],[-.37,.063],[-.19,.087],[.15,.104],
+    [.53,.102],[.84,.093],[.91,.097],[1,.098],[1.025,.08]],teal,24)
+  const upper=collect()
+  sweep(root,end,[[0,.058],[.15,.071],[.31,.073],[.6,.059],[.85,.044],[1,.042]],skin,22)
+  oval(0,0,0,.061,.061,.061,skin,20)
+  const lower=collect()
+  oval(0,0,0,.061,.061,.054,skin,18)
+  for(let j=-1;j<3;j++)oval(.038,j*.019-.01,-.014,.028,.012,.034,skin)
+  const hand=collect()
+  sweep(root,[0,-paddleLength,0],[[0,.018],[.68,.018],[.748,.05,.016],[.812,.091,.014],
+    [.925,.106,.012],[.94,.098,.011],[.965,.083,.01],[.99,.049,.008],[1,.003,.003]],0x182c42,24,.42)
+  limb([-.085,0,0],[.085,0,0],.023,.023,0x20345a)
+  return {upper,lower,hand,paddle:collect()}
 }

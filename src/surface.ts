@@ -3,7 +3,7 @@ import type { board } from './models'
 import detail from './detail.glsl?raw'
 
 // Keep flat faces separate from the shared rings of the sculpted surfaces.
-export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'){
+export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'){
   const group=new T.Group()
   const material=new T.MeshStandardMaterial({
     side:T.DoubleSide,vertexColors:true,roughness:.78,shadowSide:T.DoubleSide
@@ -15,14 +15,14 @@ export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck
     shader.fragmentShader='varying vec3 localPoint;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>','#include <color_fragment>\n'+
       (kind==='crew'?'#define ON_BOARD\n':kind==='deck'?'#define ON_DECK\n':'')+detail)
-    if(kind==='crew'){
+    if(kind==='crew'||kind==='joint'){
       // Warm reflected light along the sun-facing silhouette and cool fill
       // from the water underneath. Normals and view direction are in eye space.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
         float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
         float sunset=smoothstep(-.4,.7,dot(normal,directionalLights[0].direction));
-        outgoingLight+=vec3(1.,.42,.105)*sunset*(.055+.74*edge)*smoothstep(.2,.35,localPoint.y);
+        outgoingLight+=vec3(1.,.42,.105)*sunset*(.055+.74*edge)*${kind==='joint'?'1.':'smoothstep(.2,.35,localPoint.y)'};
         outgoingLight+=vec3(.014,.049,.064)*max(-nWorld.y,0.);
         #include <opaque_fragment>`)
     }

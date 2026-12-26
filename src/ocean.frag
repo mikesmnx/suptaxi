@@ -3,7 +3,8 @@ uniform mat3 basis;
 uniform vec3 eye;
 uniform vec2 size;
 uniform sampler2D reflection;
-uniform float time,heading;
+uniform float time,heading,speed;
+uniform vec3 blade;
 uniform vec2 boardPosition;
 uniform vec2 landings[2];
 uniform vec4 decks[DECK_COUNT];
@@ -56,6 +57,9 @@ void main(){
   vec2 p=eye.xz+dist*d.xz;
   float w=waves(p);
   vec2 slope=mix(1.,.32,smoothstep(8.,38.,dist))*(vec2(waves(p+vec2(.014,0)),waves(p+vec2(0,.014)))-w);
+  // Analytic derivatives of the two swells in stroke.ts.
+  slope-=.045*vec2(.54,1.06)*cos(dot(p,vec2(.54,1.06))-1.7*time)
+        +.024*vec2(1.48,-.71)*cos(dot(p,vec2(1.48,-.71))+2.1*time);
   vec3 n=normalize(vec3(slope.x,1.,slope.y));
   vec3 r=reflect(d,n);
   float near=1.-smoothstep(6.,35.,dist);
@@ -109,12 +113,18 @@ void main(){
   float spark=pow(glint,480.)*(.44+1.54*smoothstep(.35,1.3,w));
   c+=(vec3(1.,.49,.16)*pow(glint,38.)*.36+vec3(1.,.62,.29)*spark)*(1.-mirror.a);
   c+=vec3(.24,.16,.065)*pow(glint,12.)*crest;
-  float paddle=length(b-vec2(1.151,.687));
+  float paddle=length(p-blade.xy);
   float foam=noise(b*32.-time*1.4);
   float rail=length(b/vec2(.5*(1.+.06*b.y),2.));
   float ring=abs(rail-1.009-.052*sin(b.y*13.+time*2.)-.035*w);
-  float spray=exp(-ring*23.)*.58+exp(-paddle*7.)*1.94;
+  float drive=smoothstep(.02,4.5,abs(speed));
+  float behind=speed<0.?-b.y:b.y;
+  float aft=max(0.,behind-1.42);
+  float trail=abs(abs(b.x)-(.34+.245*aft+.055*w));
+  float wake=exp(-trail*10.-aft*.42)*smoothstep(1.35,2.1,behind)*drive;
+  float spray=exp(-ring*23.)*(.25+.64*drive)+exp(-paddle*7.)*2.2*blade.z+wake;
+  c+=vec3(.21,.32,.35)*wake;
   c+=vec3(.81,.94,1.)*smoothstep(.16,.66,spray*foam);
-  c+=vec3(.16,.29,.34)*max(0.,cos(paddle*34.-time*3.))*exp(-paddle*5.);
+  c+=vec3(.16,.29,.34)*max(0.,cos(paddle*34.-time*3.))*exp(-paddle*5.)*blade.z;
   color=vec4(mix(c,sky(d),smoothstep(90.,650.,dist)),1);
 }
