@@ -93,6 +93,7 @@ body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 #balance{color:#ffda80;font-size:1.1em}
 .readings output{font-size:.84em}
 #receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:nowrap;pointer-events:none}
+#pickup:not([hidden]) ~ #receipt{margin-bottom:54px}
 body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
 @media(max-width:570px){:is(#receipt,#auto){bottom:193px;font-size:13px}}
 @media(max-height:500px) and (min-width:630px){#receipt{bottom:18px}}

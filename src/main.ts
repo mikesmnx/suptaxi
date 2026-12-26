@@ -1,5 +1,5 @@
 import { autoPilot } from './auto'
-import { Trip, autoPercent, autoFee, fareEuros } from './trip'
+import { Trip, berths, autoPercent, autoFee, fareEuros } from './trip'
 import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
@@ -21,12 +21,14 @@ scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 let pilot:ReturnType<typeof autoPilot>|undefined
-const passenger=passengerRig()
-scene.add(passenger.root)
-const walker=passengerRig()
-walker.root.visible=false
-scene.add(walker.root)
-let walkingTime=0
+// Keep a separate walking figure so the next pickup can begin immediately.
+const passengers=berths.map((_,i)=>passengerRig(i===0))
+const walkers=berths.map((_,i)=>passengerRig(i===0))
+const walkingTime=[0,0]
+for(const [i,walker] of walkers.entries()){
+  walker.root.visible=false
+  scene.add(passengers[i].root,walker.root)
+}
 let docking:Docking|null=null
 const pose=rig(sup)
 const blade=new T.Vector3()
@@ -159,7 +161,7 @@ document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   paidUntil=0
   receipt.hidden=true
   docking=null
-  walker.root.visible=false
+  for(const walker of walkers)walker.root.visible=false
   followHeading=startHeading
   speed.textContent='0.0 m/s'
   preset(0)
@@ -195,11 +197,11 @@ const balance=document.querySelector('#balance')!
 const receipt=document.querySelector<HTMLElement>('#receipt')!
 let dockedAt=-10,paidUntil=0
 function finishArrival(){
-  const payout=trip.payout
+  const origin=trip.origin,payout=trip.payout
   if(!trip.dropOff(player))return
   pilot=undefined
-  walkingTime=0
-  walker.root.visible=true
+  walkingTime[origin]=0
+  walkers[origin].root.visible=true
   balance.textContent='€'+trip.earnings.toFixed(2)
   receipt.textContent=(payout<fareEuros?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
   paidUntil=time+3.5
@@ -207,7 +209,7 @@ function finishArrival(){
 function startDocking(){
   enableStrokes(false)
   docking=new Docking(player,trip.onboard)
-  walker.root.visible=false
+  paidUntil=0
   pickup.hidden=true
 }
 function boardPassenger(){
@@ -221,14 +223,14 @@ const waypoint=new T.Vector3()
 function guide(){
   const distance=trip.distance(player)
   const slow=trip.onboard && !trip.auto && trip.status(player)==='slow'
-  const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):(trip.onboard?'West pier':'Pick up')+' · '+Math.round(distance)+' m'
+  const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):(trip.onboard?berths[trip.destination].name:'Pick up')+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
   receipt.hidden=time>=paidUntil || view>=2
   autoButton.hidden=!trip.onboard || !!docking || paused || view>=2
   pickup.hidden=trip.onboard || !!docking || paused || view>=2 || status==='away'
   pickup.disabled=status!=='ready'
-  const prompt=status==='slow'?'Slow down':matchMedia('(pointer:coarse)').matches?'Pick up':'Pick up · E'
+  const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+(matchMedia('(pointer:coarse)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
   const {x,z}=trip.target
   waypoint.set(x,trip.onboard?1.95:2.65,z).applyMatrix4(camera.matrixWorldInverse)
@@ -264,7 +266,7 @@ function frame(now:number){
   const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   time+=dt
   if(view<2 && !paused){
-    if(walker.root.visible)walkingTime+=dt
+    walkers.forEach((walker,i)=>{if(walker.root.visible)walkingTime[i]+=dt})
     if(docking){
       if(docking.advance(dt,player,trip.target)){
         if(docking.unloading)finishArrival()
@@ -275,6 +277,7 @@ function frame(now:number){
       }
     }else{
       player.advance(dt,pilot)
+      trip.nearest(player)
       if(trip.onboard && trip.status(player)==='ready')startDocking()
     }
   }
@@ -284,8 +287,12 @@ function frame(now:number){
   if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
-  passenger.update(trip.target,sup,time,trip.onboard,docking)
-  if(walker.root.visible)walker.root.visible=walker.depart(walkingTime,time)
+  passengers.forEach((passenger,i)=>{
+    if(i===trip.origin)passenger.update(trip.target,sup,time,trip.onboard,docking)
+    else passenger.update(berths[i].pickup,sup,time,false,null)
+    const walker=walkers[i]
+    if(walker.root.visible)walker.root.visible=walker.depart(walkingTime[i],time)
+  })
   pose(player,time,blade)
   uniforms.speed.value=player.speed
   // Expose the rendered contact side, independently of the input button.

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false},appType:'custom'})
 try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
-  const {Trip}=await vite.ssrLoadModule('/src/trip.ts')
+  const {Trip,berths}=await vite.ssrLoadModule('/src/trip.ts')
   const {autoPilot}=await vite.ssrLoadModule('/src/auto.ts')
   for(const [x,z,heading,dt] of [[1,-6.74,0,1/30],[1,-6.74,0,.1],[-72,-21,2.4,.05],
     [-218,-6,4,.1],[311,-46,-2,.1],[-183,47,-.6,.1]]){
@@ -36,6 +36,27 @@ try{
     assert.equal(order.payout,24)
     console.log('Auto from',x,z,'in',Math.round(t),'s')
   }
+  const {Docking,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
+  const roundTrip=new Trip(),supTaxi=new Paddleboard()
+  for(const origin of [1,0,1]){
+    const {x,z}=berths[origin].pickup
+    Object.assign(supTaxi,{x,z:z+2.06,heading:0,speed:0})
+    assert(roundTrip.board(supTaxi))
+    assert.equal(roundTrip.origin,origin)
+    roundTrip.toggleAuto()
+    const pilot=autoPilot(roundTrip.target)
+    for(let i=0;i<1500 && roundTrip.status(supTaxi)!=='ready';i++){
+      supTaxi.advance(.1,pilot)
+      assert(!supTaxi.contact,'Auto hit a pier from '+origin+' at '+JSON.stringify(supTaxi))
+    }
+    assert.equal(roundTrip.status(supTaxi),'ready')
+    new Docking(supTaxi,true).advance(4.25,supTaxi,roundTrip.target)
+    assert(roundTrip.dropOff(supTaxi),'Auto stalled from '+origin+' at '+JSON.stringify(supTaxi))
+    assert.equal(roundTrip.origin,1-origin)
+    assert.equal(roundTrip.status(supTaxi),'ready')
+  }
+  assert.equal(roundTrip.earnings,50.4)
+  console.log('Three successive Auto fares in both directions passed')
   const trip=new Trip(),taxi=new Paddleboard()
   assert(!trip.board(taxi))
   taxi.press('KeyW','both')
@@ -50,11 +71,10 @@ try{
   assert(trip.board(taxi))
   assert(!trip.board(taxi))
   assert(trip.distance(taxi)>180)
-  const westBerth={x:trip.target.x,z:trip.target.z+2.4}
-  assert(!blocked(westBerth.x,westBerth.z))
+
   for(let n=1;n<=2;n++){
-    assert(!trip.dropOff(taxi),'east pier must not pay')
-    Object.assign(taxi,westBerth)
+    assert(!trip.dropOff(taxi),'origin pier must not pay')
+    Object.assign(taxi,{x:trip.target.x,z:trip.target.z+2.06})
     for(const speed of [-.51,.51]){
       taxi.speed=speed
       assert.equal(trip.status(taxi),'slow')
@@ -65,16 +85,15 @@ try{
     assert(trip.dropOff(taxi))
     assert(!trip.onboard)
     for(let i=0;i<240;i++)assert(!trip.dropOff(taxi))
-    assert(!trip.board(taxi),'no pickup at west pier')
+    assert.equal(trip.status(taxi),'ready')
     assert.equal(trip.earnings,24*n)
     if(n===1){
-      Object.assign(taxi,{x:trip.target.x,z:trip.target.z+2.4})
+      assert.equal(trip.origin,0)
       assert(trip.board(taxi))
     }
   }
   console.log('Two fares, wrong pier, arrival speed and lingering checks passed')
   const {rig,floatBoard}=await vite.ssrLoadModule('/src/stroke.ts')
-  const {Docking,passengerRig}=await vite.ssrLoadModule('/src/passenger.ts')
   const passenger=passengerRig(),sup=new Group()
   const dock=new Trip().target
   for(const heading of [0,Math.PI,12.4,-7]){
@@ -294,32 +313,34 @@ try{
     if(box.min.y>1.23 && box.max.y<1.27)planks.push(tri)
     if(box.min.y>1.3 && box.max.y<2.4)rails.push(tri)
   }
-  const foot=passenger.root.getObjectByName('Right foot')
-  const last=new Vector3(),contact=new Vector3(),nearest=new Vector3()
-  for(let i=0;i<1300;i++){
-    const t=i/10
-    const walking=passenger.depart(t,t)
-    const p=passenger.root.position
-    if(i===0)assert(p.distanceTo(new Vector3(landings[0].x,1.38,landings[0].z+2.065))<1e-5)
-    if(i>0)assert(p.distanceTo(last)<.18,'walking discontinuity')
-    last.copy(p)
-    if(t>=2.1){
-      assert(p.y>1.92)
-      assert(!rails.some(tri=>tri.closestPointToPoint(p,nearest).distanceTo(p)<.33),'walk through railing at '+t)
-      foot.getWorldPosition(contact)
-      assert(planks.some(tri=>tri.closestPointToPoint(contact,nearest).distanceTo(contact)<.16),'walk off deck at '+t)
+  for(const [index,rider] of [passenger,passengerRig(true)].entries()){
+    const foot=rider.root.getObjectByName('Right foot')
+    const last=new Vector3(),contact=new Vector3(),nearest=new Vector3()
+    for(let i=0;i<1300;i++){
+      const t=i/10
+      const walking=rider.depart(t,t)
+      const p=rider.root.position
+      if(i===0)assert(p.distanceTo(new Vector3(landings[index].x,1.38,landings[index].z+2.065))<1e-5)
+      if(i>0)assert(p.distanceTo(last)<.18,'walking discontinuity')
+      last.copy(p)
+      if(t>=2.1){
+        assert(p.y>1.92)
+        assert(!rails.some(tri=>tri.closestPointToPoint(p,nearest).distanceTo(p)<.33),'walk through railing at '+t+' '+p.toArray())
+        foot.getWorldPosition(contact)
+        assert(planks.some(tri=>tri.closestPointToPoint(contact,nearest).distanceTo(contact)<.16),'walk off deck at '+t+' '+index+' '+contact.toArray())
+      }
+      if(!walking){
+        assert(t>50 && p.z<landings[index].z-55)
+        break
+      }
+      assert(i<1299)
     }
-    if(!walking){
-      assert(t>95 && p.z<landings[0].z-110)
-      break
-    }
-    assert(i<1299)
+    rider.depart(2.56,0)
+    foot.getWorldPosition(contact)
+    rider.depart(2.9,0)
+    assert(foot.getWorldPosition(nearest).distanceTo(contact)<1e-5,'stance foot slid')
   }
-  passenger.depart(2.56,0)
-  foot.getWorldPosition(contact)
-  passenger.depart(2.9,0)
-  assert(foot.getWorldPosition(nearest).distanceTo(contact)<1e-5,'stance foot slid')
-  console.log('Stand, foot planting and west walkway clearance passed')
+  console.log('Stand, foot planting and both walkway clearances passed')
   for(const {x,z} of landings){
     const approach=new Box3(new Vector3(x-1.25,0,z+2.25),new Vector3(x+1.25,3,z+12.25))
     const gap=new Box3(new Vector3(x-1.25,1.28,z+1.8),new Vector3(x+1.25,3,z+2.25))
@@ -361,7 +382,13 @@ try{
           player.travelView=1
           updateAuto()
         }
-        window.walkTime=()=>walker.root.visible?walkingTime:-1
+        window.nearEast=()=>{
+          player.x=trip.target.x
+          player.z=trip.target.z+2.55
+          player.heading=followHeading=0
+          player.speed=0
+        }
+        window.walkTime=()=>walkers[1].root.visible?walkingTime[1]:-1
         window.transferTime=()=>docking?.elapsed??0
       `
     }
@@ -424,6 +451,18 @@ try{
     await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€40.80')
     assert.match(await touch.locator('#receipt').textContent(),/16\.80/)
     await touch.screenshot({path:'auto-paid.png'})
+    const pickup=touch.locator('#pickup')
+    assert.match(await pickup.textContent(),/East pier/)
+    await pickup.tap()
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
+    assert.match(await auto.textContent(),/30%/)
+    assert.equal(await auto.getAttribute('aria-pressed'),'false')
+    await touch.screenshot({path:'return-order.png'})
+    await touch.evaluate(()=>window.nearEast())
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
+    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€64.80')
+    assert.match(await pickup.textContent(),/West pier/)
+    await touch.screenshot({path:'east-return.png'})
     await touch.close()
     console.log('West pier touch, reset, pause and payment passed')
   }finally{await west.close()}

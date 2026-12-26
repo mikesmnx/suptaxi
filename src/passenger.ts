@@ -13,7 +13,7 @@ type Pier={x:number,z:number}
 // Round the corner inside the unrailed junction, clear of the lamp posts.
 const [shore,bendPoint,corner,landing]=decks[0]
 const point=({x,z}:Pier)=>new T.Vector3(x,0,z)
-const path=new T.CatmullRomCurve3([
+const westPath=new T.CatmullRomCurve3([
   point({x:landing.x-.3,z:landing.z+1.79}),
   point({x:landing.x-.8,z:landing.z+1.68}),
   point({x:landing.x-1.85,z:landing.z+.54}),
@@ -21,11 +21,28 @@ const path=new T.CatmullRomCurve3([
   point({x:corner.x+.16,z:corner.z-.1}),
   point({x:corner.x+.08,z:corner.z-1.1}),point(bendPoint),point(shore)
 ])
-path.arcLengthDivisions=1200
-const length=path.getLength()
-function deckHeight(p:T.Vector3){
-  return Math.abs(p.x-landing.x)<4 && Math.abs(p.z-landing.z)<2.2?1.26:1.24
-}
+// The east walkway leaves through the shore-facing opening, then
+// joins the diagonal deck back to the promenade.
+const east=decks[2].at(-1)!
+const eastPath=new T.CatmullRomCurve3([
+  point({x:east.x-.3,z:east.z+1.79}),
+  point({x:east.x-.7,z:east.z+1.57}),
+  point({x:east.x-.78,z:east.z+.76}),
+  point({x:east.x-.06,z:east.z-1.6}),
+  point(decks[2][2]),point(decks[2][1]),
+  // Pass to the west of the diagonal branch's rail end.
+  point(decks[2][0]).lerp(point(decks[2][1]),.16),
+  point(decks[2][0]).lerp(point(decks[2][1]),.07).setX(decks[2][0].x-.59),
+  point(decks[2][0]).setX(decks[2][0].x-.46),
+  point(decks[2][0]).lerp(point(decks[1][0]),.16),
+  point(decks[1][0]).lerp(point(decks[2][0]),.34),
+  point({x:decks[1][0].x+1,z:decks[1][0].z+2.35}),
+  point(decks[1][0]),point(decks[5].at(-1)!)
+])
+const walks=[westPath,eastPath].map((path,i)=>{
+  path.arcLengthDivisions=1200
+  return {path,length:path.getLength(),pier:i===0?landing:east}
+})
 
 const seated=3.55
 export class Docking {
@@ -53,8 +70,12 @@ export class Docking {
   }
 }
 
-export function passengerRig(){
-  const p=passengerParts()
+export function passengerRig(west=false){
+  const p=passengerParts(west)
+  const {path,length,pier}=walks[west?1:0]
+  function deckHeight(p:T.Vector3){
+    return Math.abs(p.x-pier.x)<4 && Math.abs(p.z-pier.z)<2.2?1.26:1.24
+  }
   const mesh=(smooth:typeof p.head)=>surface({hard:new Float32Array(),smooth},'joint')
   const root=mesh(p.hips),body=mesh(p.trunk),head=mesh(p.head)
   root.add(body)
@@ -189,8 +210,10 @@ export function passengerRig(){
       const phase=smoothstep(steps-beat,0,1)
       footprint((beat-1)*stride,s,from)
       footprint((beat+1)*stride,s,to)
+      // The planks are 2 cm higher than the connecting walkway.
+      const rise=Math.abs(from.y-to.y)
       from.lerp(to,phase)
-      from.y+=.096*sin(PI*phase)
+      from.y+=(.096-rise)*sin(PI*phase)
       root.worldToLocal(from)
       const plant=smoothstep(seconds,1.02,1.32)
       foot.position.set(.126*s,-.48+.447*tuck,-.358-.055*tuck).lerp(from,plant)

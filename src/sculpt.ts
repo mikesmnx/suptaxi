@@ -163,8 +163,8 @@ export function paddlerParts(){
 }
 
 // Local origins are the seat, neck and proximal joint of each limb.
-export function passengerParts(){
-  const skin=0xffaa72,denim=0x346995,gold=0xffbd18,navy=0x172b47
+export function passengerParts(west=false){
+  const skin=0xffaa72,denim=0x346995,gold=west?0x39ccbd:0xffbd18,navy=0x172b47
   contour([[0,-.12,0,.108,.085],[0,-.093,0,.18,.124],[0,-.032,0,.207,.158],
     [0,.054,0,.193,.149],[0,.087,0,.166,.133]],denim)
   for(const s of [-1,1]){
@@ -176,7 +176,7 @@ export function passengerParts(){
     [0,.16,0,.149,.124],[0,.431,0,.177,.122],[0,.5,0,.079,.077]],gold)
   contour([[0,.129,0,.157,.128],[0,.148,0,.178,.147],[0,.26,0,.178,.147],
     [0,.355,-.013,.191,.157],[0,.438,0,.18,.122],[0,.492,0,.125,.095],
-    [0,.497,0,.07,.07]],0x207acd)
+    [0,.497,0,.07,.07]],west?0xf25147:0x207acd)
   for(const y of [.178,.24]){
     contour([[0,y,0,.182,.151],[0,y+.031,0,.183,.152]],navy)
     oval(0,y+.015,-.151,.032,.024,.01,0x39435b)
@@ -212,9 +212,9 @@ export function passengerParts(){
   // Rolled straw brim, bound edge and indigo grosgrain band.
   contour([[0,.067,0,.124,.125],[0,.073,0,.247,.233],[0,.084,0,.282,.264],
     [0,.095,0,.28,.262],[0,.092,0,.236,.227],[0,.093,0,.157,.151],
-    [0,.198,0,.131,.126],[0,.218,0,.104,.101],[0,.215,0,.001,.001]],0xffda8b,.19)
+    [0,.198,0,.131,.126],[0,.218,0,.104,.101],[0,.215,0,.001,.001]],west?0xffefe0:0xffda8b,.19)
   contour([[0,.081,0,.283,.266],[0,.089,0,.284,.267]],0xd69241,.19)
-  contour([[0,.096,0,.159,.154],[0,.134,0,.151,.146]],0x302640,.19)
+  contour([[0,.096,0,.159,.154],[0,.134,0,.151,.146]],west?0xba274c:0x302640,.19)
   const head=collect()
   // Long bones point along -Y. Cuffs overlap the underlying skin.
   const bone=(length:number,rows:number[][],color=skin)=>sweep([0,0,0],[0,-length,0],rows,color,18)
