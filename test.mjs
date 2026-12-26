@@ -15,7 +15,8 @@ try{
   const {Shop}=await vite.ssrLoadModule('/src/shop.ts')
   {
     const trip=new Trip(),board=new Paddleboard(),shop=new Shop(trip,board)
-    trip.earnings=74.8
+    assert.equal(shop.water,2)
+    trip.earnings=84.8
     assert(!shop.buy('motor'))
     Object.assign(board,stationBerth)
     board.speed=1
@@ -24,10 +25,10 @@ try{
     assert(shop.buy('motor') && !shop.buy('motor'))
     assert(shop.buy('speaker') && !shop.buy('speaker'))
     assert(shop.buy('water') && shop.buy('water') && !shop.buy('water'))
-    assert.equal(trip.earnings,.8)
+    assert.equal(trip.earnings,10.8)
     board.reset()
     trip.reset()
-    assert(shop.motor && shop.speaker && shop.water===2)
+    assert(shop.motor && shop.speaker && shop.water===4)
     for(const mode of ['manual','reverse','auto']){
       const plain=new Paddleboard()
       board.reset()
@@ -41,6 +42,55 @@ try{
     }
     console.log('Station-only sales, funds, inventory, reset and manual motor assist passed')
   }
+  for(const fps of [10,30,120]){
+    const b=new Paddleboard(),shop=new Shop(new Trip(),b)
+    assert.equal(shop.water,2)
+    assert(!shop.useWater())
+    b.press('w','both')
+    for(let i=0;i<fps*2;i++)b.advance(1/fps)
+    assert.equal(b.stamina,98.5)
+    b.release('w')
+    b.advance(0)
+    assert.equal(b.stamina,98.5)
+    b.advance(.8)
+    assert(b.stamina>98.5 && b.stamina<100)
+    b.advance(1)
+    assert.equal(b.stamina,100)
+    b.reset()
+    b.motor=true
+    b.press('w','both')
+    b.advance(.6)
+    assert.equal(b.stamina,99.625)
+    b.stamina=0
+    assert(shop.useWater())
+    assert.equal(b.stamina,40)
+    b.stamina=80
+    assert(shop.useWater())
+    assert.equal(b.stamina,100)
+    b.stamina=0
+    assert(!shop.useWater())
+    assert.equal(b.stamina,0)
+    b.reset()
+    b.motor=false
+    const glide=new Paddleboard()
+    glide.speed=b.speed=.5
+    glide.advance(.6)
+    b.advance(.6,()=>({side:'left',yaw:0,power:1}))
+    assert.equal(b.stamina,99.5)
+    const fullPull=b.speed-glide.speed
+    b.reset()
+    b.speed=.5
+    b.stamina=0
+    b.press('w','both')
+    b.advance(.6)
+    assert(Math.abs(b.speed-glide.speed-.6*fullPull)<1e-8)
+    assert.equal(b.stamina,0)
+    b.reset()
+    b.backstroke('left')
+    b.advance(.6)
+    assert.equal(b.stamina,99.5)
+  }
+  console.log('Stamina per stroke, recovery, fatigue, Auto, motor and water passed')
   // Compare movement and stroke timing at equal game time. Fast-forwarding
   // must never change physical speed, even at the top of the ramp.
   for(const fps of [10,30,120])for(const empty of [true,false]){
@@ -606,7 +656,6 @@ try{
           player.heading=followHeading=0
           player.speed=0
         }
-        window.useWater=()=>stock.useWater()
         window.hasMotor=()=>player.motor
         window.equipment=()=>sup.children.filter(p=>p.visible && ['Water bottle','Wireless speaker','SUP motor'].includes(p.name)).map(p=>p.name)
         window.faces=()=>({
@@ -657,6 +706,7 @@ try{
     const stationButton=touch.locator('#station')
     const openShop=touch.locator('#openShop'),shop=touch.locator('#shop')
     assert(await openShop.isHidden())
+    assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle'])
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Taxi station'))
@@ -870,9 +920,12 @@ try{
       await touch.screenshot({path:'shop-'+width+'.png'})
     }
     const buy=item=>shop.locator('[data-buy='+item+']')
+    assert.equal(await shop.locator('#waterCount').textContent(),'2/4 aboard')
     await buy('water').tap()
     await buy('water').tap()
-    assert.equal(await shop.locator('#waterCount').textContent(),'2 aboard')
+    assert.equal(await shop.locator('#waterCount').textContent(),'4/4 aboard')
+    assert(await buy('water').isDisabled())
+    assert.equal(await buy('water').textContent(),'Full')
     await buy('speaker').tap()
     assert(await buy('speaker').isDisabled())
     await touch.setViewportSize({width:390,height:844})
@@ -890,29 +943,52 @@ try{
     await openShop.waitFor({state:'hidden'})
     await touch.locator('#reset').tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('9 m'))
-    assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle','Wireless speaker','SUP motor'])
+    assert.deepEqual(await touch.evaluate(()=>window.equipment()),[...Array(4).fill('Water bottle'),'Wireless speaker','SUP motor'])
     await touch.screenshot({path:'board-equipped.png'})
     console.log('Shop purchases and touch layouts passed')
     for(const [width,height] of [[390,844],[844,390]]){
       await touch.setViewportSize({width,height})
       await reloadAndCheck(36.8)
-      assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle','Wireless speaker','SUP motor'])
+      assert.deepEqual(await touch.evaluate(()=>window.equipment()),[...Array(4).fill('Water bottle'),'Wireless speaker','SUP motor'])
       assert(await touch.evaluate(()=>window.hasMotor()))
     }
-    // Item use is triggered by the fixture until stamina controls are added.
-    assert(await touch.evaluate(()=>window.useWater()))
+    const drink=touch.locator('#drink')
+    const drinkAfterStroke=async (width,height,remaining)=>{
+      await touch.setViewportSize({width,height})
+      assert(await drink.isDisabled())
+      await touch.locator('[data-stroke=left]').tap()
+      await touch.waitForFunction(()=>!document.querySelector('#drink').disabled)
+      assert(await drink.evaluate(el=>{
+        const a=el.getBoundingClientRect()
+        return a.height>=44 && a.right<=innerWidth &&
+          [...document.querySelectorAll('.pad,[data-back],nav,#station,#minimap,#fastForward div,#openShop,#telemetry')].every(other=>{
+            const b=other.getBoundingClientRect()
+            return !b.width || b.left>=a.right || b.right<=a.left || b.top>=a.bottom || b.bottom<=a.top
+          })
+      }))
+      await drink.tap()
+      assert.equal(await touch.locator('#stamina').textContent(),'100%')
+      assert.equal(await touch.locator('#bottles').textContent(),String(remaining))
+      assert(await drink.isDisabled())
+      await touch.screenshot({path:'stamina-'+width+'.png'})
+    }
+    await drinkAfterStroke(390,844,3)
     await reloadAndCheck(36.8)
     await reloadAndCheck(36.8)
-    assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Wireless speaker','SUP motor'])
+    assert.deepEqual(await touch.evaluate(()=>window.equipment()),[...Array(3).fill('Water bottle'),'Wireless speaker','SUP motor'])
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
     await openShop.tap()
-    assert.equal(await shop.locator('#waterCount').textContent(),'1 aboard')
+    assert.equal(await shop.locator('#waterCount').textContent(),'3/4 aboard')
+    assert(await buy('water').isEnabled())
     assert(await buy('speaker').isDisabled())
     assert(await buy('motor').isDisabled())
     await touch.locator('#closeShop').tap()
-    assert(await touch.evaluate(()=>window.useWater()))
-    assert(!await touch.evaluate(()=>window.useWater()))
+    await touch.locator('#reset').tap()
+    await touch.waitForFunction(()=>!document.querySelector('.pad').disabled)
+    await drinkAfterStroke(568,320,2)
+    await drinkAfterStroke(568,320,1)
+    await drinkAfterStroke(568,320,0)
     await reloadAndCheck(36.8)
     assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Wireless speaker','SUP motor'])
     console.log('Repeated reloads preserve fares, purchases, fitted motor and remaining bottles in both phone orientations')

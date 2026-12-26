@@ -184,7 +184,6 @@ body.shore aside{display:none}
 #openShop svg{vertical-align:middle;margin-right:6px}
 body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
 @media(max-width:850px),(pointer:coarse){#openShop{right:10px;top:109px}}
-@media(max-height:360px) and (min-width:500px){#openShop{top:58px;right:140px}}
 #shop h2{padding-right:48px}
 #shopCash{float:right;color:#ffce59;font-size:17px}
 #shop article{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;border:1px solid #ffffff26;border-radius:14px;padding:12px;background:#ffffff0c;margin-top:8px}
@@ -201,6 +200,31 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
   #shop article small{font-size:11px;margin-top:1px}
   #shop [data-buy]{min-width:70px;font-size:12px}
   #shopMessage{margin-top:5px;font-size:12px}
+}
+#drink{position:fixed;right:22px;top:128px;width:118px;height:46px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:7px 11px;background:#08263df2;border:1px solid #ffffff59;border-radius:17px;font-size:12px;font-variant-numeric:tabular-nums;box-shadow:0 3px 14px #002b4733;--energy:#73ebce}
+#drink:not(:disabled){border-color:#71dfff;row-gap:1px}
+#drink:not(:disabled) i{grid-column:1}
+#drink:not(:disabled)::after{content:'Drink';font-size:10px;color:#87e2ff}
+#drink:not(:disabled):active{background:#15556c}
+#drink:disabled{cursor:default}
+#drink span{display:flex;align-items:center;gap:4px}
+#drink svg{height:16px;width:13px;fill:var(--energy)}
+#drink span+span svg{fill:#63cdff}
+#drink i{grid-column:1/-1;background:#ffffff30;height:6px;border-radius:5px;overflow:hidden}
+#drink i::before{content:'';display:block;height:100%;width:var(--level);background:var(--energy);border-radius:5px}
+#drink.low{--energy:#ff9b54}
+body:has(#route:not([hidden])) #drink,body.shore #drink{display:none}
+#openShop:not([hidden])~#drink{top:180px}
+@media(max-width:850px),(pointer:coarse){
+  #drink{top:109px;right:10px;width:112px}
+  #openShop:not([hidden])~#drink{top:160px}
+}
+@media(max-height:500px) and (min-width:500px){
+  #openShop{top:58px;right:140px}
+  #drink,#openShop:not([hidden])~#drink{top:108px;right:10px}
+}
+@media(max-height:365px) and (min-width:500px){
+  #drink,#openShop:not([hidden])~#drink{right:86px}
 }
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
@@ -222,7 +246,7 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
   <form method="dialog"><button id="closeShop" aria-label="Close shop">×</button></form>
   <article>
     <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M15 4h10v5H15zM16 9v3l-4 5v16q0 3 3 3h10q3 0 3-3V17l-4-5V9M12 19h16M12 30h16"/><path fill="currentColor" d="M20 22q-5 6 0 6t0-6"/></svg>
-    <div><strong>Water <span id="waterCount"></span></strong><small>One bottle. Stamina recovery coming soon.</small></div>
+    <div><strong>Water <span id="waterCount"></span></strong><small>Drink to restore 40 stamina.</small></div>
     <button data-buy="water" aria-label="Buy water"></button>
   </article>
   <article>
@@ -232,7 +256,7 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
   </article>
   <article>
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="4" width="20" height="11" rx="4"/><path d="M17 15v13h6V15M7 10h3M20 28v4m0 0q-10-10-13 0t13 0q10-10 13 0t-13 0"/></svg>
-    <div><strong>SUP motor</strong><small>20% more thrust on manual forward strokes.</small></div>
+    <div><strong>SUP motor</strong><small>Manual forward strokes give 20% more thrust and cost 25% less stamina.</small></div>
     <button data-buy="motor" aria-label="Buy SUP motor"></button>
   </article>
   <p id="shopMessage" role="status"></p>
@@ -243,6 +267,11 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
   <div id="orderList"></div>
   <button id="cancelOrder" hidden>Cancel current order</button>
 </dialog>
+<button id="drink" disabled aria-keyshortcuts="F" title="Drink water (+40 stamina) · F">
+  <span><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M8 0 0 11h6L5 18l9-11H8z"/></svg><b id="stamina"></b></span>
+  <span><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0C6 3 1 8 1 11a6 6 0 0 0 12 0C13 8 8 3 7 0"/></svg><b id="bottles"></b></span>
+  <i></i>
+</button>
 <button id="auto" hidden aria-pressed="false"><strong>Auto</strong><small></small></button>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
 <div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>

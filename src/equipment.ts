@@ -1,6 +1,6 @@
 import type { Group } from 'three'
 import { supMotor, waterBottle, wirelessSpeaker } from './models'
-import type { Shop } from './shop'
+import { bottleCapacity, type Shop } from './shop'
 import { surface } from './surface'
 
 export function boardEquipment(sup:Group){
@@ -8,7 +8,7 @@ export function boardEquipment(sup:Group){
   let speaker:Group|undefined,motor:Group|undefined
   return ({water,speaker:owned,motor:fitted}:Shop)=>{
     // Four holders on the starboard side. Keep the full count in inventory.
-    while(bottles.length<Math.min(4,water)){
+    while(bottles.length<Math.min(bottleCapacity,water)){
       const bottle=bottles.length?bottles[0].clone():surface(waterBottle(),'joint')
       bottle.name='Water bottle'
       bottle.position.set(.117+.126*(bottles.length%2),.213,1.08+.132*Math.floor(bottles.length/2))

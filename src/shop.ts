@@ -4,26 +4,28 @@ import type { Trip } from './trip'
 
 export const atStation=(board:Paddleboard)=>stationDistance(board)<=3.25 && Math.abs(board.speed)<=.5
 
+export const bottleCapacity=4
 const prices={water:2,speaker:20,motor:50}
 type Item=keyof typeof prices
 
 export class Shop {
-  water=0
+  water=2
   speaker=false
   get motor(){return this.board.motor}
 
   constructor(private trip:Trip,private board:Paddleboard,private onChange=()=>{}){}
 
   useWater(){
-    if(!this.water)return false
+    if(!this.water || this.board.stamina>=100)return false
     this.water--
+    this.board.stamina=Math.min(100,this.board.stamina+40)
     this.onChange()
     return true
   }
 
   canBuy(item:Item){
     return !this.trip.onboard && !this.trip.auto && atStation(this.board) &&
-      (item==='water' || !this[item]) && this.trip.earnings>=prices[item]
+      (item==='water'?this.water<bottleCapacity:!this[item]) && this.trip.earnings>=prices[item]
   }
   buy(item:Item){
     if(!this.canBuy(item))return false
@@ -43,12 +45,12 @@ export function bindShop(dialog:HTMLDialogElement,trip:Trip,stock:Shop,saveWarni
   const quantity=dialog.querySelector('#waterCount')!
   function render(){
     cash.textContent='€'+trip.earnings.toFixed(2)
-    quantity.textContent=stock.water+' aboard'
+    quantity.textContent=stock.water+'/'+bottleCapacity+' aboard'
     for(const button of buttons){
       const item=button.dataset.buy as Item
       const owned=item!=='water' && stock[item]
       button.disabled=!stock.canBuy(item)
-      button.textContent=owned?(item==='motor'?'Fitted':'Owned'):'Buy €'+prices[item]
+      button.textContent=item==='water' && stock.water>=bottleCapacity?'Full':owned?(item==='motor'?'Fitted':'Owned'):'Buy €'+prices[item]
     }
   }
   for(const button of buttons){

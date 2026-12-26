@@ -10,9 +10,13 @@ Use **Board** for a following camera or **Pier** for a side view. Each button na
 | One backstroke | Tap **↓ Back** above either paddle | Hold S and press A or D once |
 | Coast | Lift both thumbs | Release the keys |
 
-Tap and release before the blade enters the water for a full turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Forward power stays the same per stroke. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Tap Board to recenter.
+Tap and release before the blade enters the water for a full turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Steering and straight strokes use the same forward power at equal stamina. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Tap Board to recenter.
 
 Passengers wait at four piers. From west to east they are West, Palm, East and Bay. You start near the east pier. When the board is empty, the yellow marker points to your reserved pickup or the closest waiting passenger. Slow to 0.5 m/s or less within 3.25 metres of the passenger. The pickup button shows the destination, distance and fare. Tap it or press **E** to accept the order. The bow lines up and the passenger steps down and turns into the front seat. Paddling resumes when the marker switches to the destination. **Pause** freezes boarding and **Reset** cancels the order and returns you to the start.
+
+**Stamina** starts at 100%. The lightning meter shows what remains. Each stroke costs half a point, including Auto and backstrokes. Below 20%, the meter turns orange and forward power gradually falls to 60% at zero. You can still steer and brake. Stop paddling to recover four points per game second after a half-second rest. Boarding and unloading count as rest. Pause, maps and station menus freeze recovery. Reset and reload restore full stamina.
+
+Tap the **stamina meter** or press **F** to drink one bottle and regain up to 40 points. The droplet shows how many bottles you have. Drinking works during Auto and manual paddling. At full stamina the control is disabled. Used bottles disappear from inventory and the change saves immediately.
 
 Each pier rotates through the other three destinations as you complete its orders. The fare is €4 plus €0.10 per metre of straight-line distance between the piers, rounded to the nearest euro. Detours do not change it. Reset restores the initial offers.
 
@@ -22,13 +26,13 @@ All Auto modes **fast-forward game time** from 1× to 6× over five real seconds
 
 **Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards and hands control back to you. The other paddlers stay at the station. They do not claim orders. Tap **Take over** to interrupt the return and regain pickup controls.
 
-You start with €100 for testing. **Shop** opens at the station when the empty board is within 3.25 metres of the berth and moving at 0.5 m/s or less. Shopping pauses travel. Tap a price to buy, then close with × or Escape. The shop disappears when you leave. Purchased gear appears behind your feet. The deck holds up to four visible bottles alongside the speaker, and the motor mounts on the tail. The shop tracks the full bottle count. Purchases, remaining water and your balance save automatically in this browser after each sale, completed fare or item use. Reloading at the same address restores your gear and money at the starting pier. Active trips, reservations and position reset. **Reset** keeps your progress.
+You start with €100 and two bottles of water for testing. **Shop** opens at the station when the empty board is within 3.25 metres of the berth and moving at 0.5 m/s or less. Shopping pauses travel. Tap a price to buy, then close with × or Escape. The shop disappears when you leave. Purchased gear appears behind your feet. The deck holds up to four visible bottles alongside the speaker, and the motor mounts on the tail. The shop tracks the full bottle count. Purchases, remaining water and your balance save automatically in this browser after each sale, completed fare or item use. Reloading at the same address restores your gear and money at the starting pier. Active trips, reservations and position reset. **Reset** keeps your progress.
 
 Each browser profile and site address has its own save. Opening the offline file separately or changing the server address can start a different save. **Session only** means the browser blocked saving. **Unreadable save** means the game loaded defaults and the next successful save will replace the damaged data.
 
-- **Water (€2)** adds one bottle per purchase. Drinking it will restore stamina when #24 lands.
+- **Water (€2)** adds one bottle per purchase until you have four aboard. Each bottle restores up to 40 stamina.
 - **Wireless speaker (€20)** adds one speaker to your equipment. Music playback is planned for #26.
-- **SUP motor (€50)** fits automatically and adds 20% thrust to manual forward strokes. Steering, reverse and Auto are unchanged.
+- **SUP motor (€50)** fits automatically and adds 20% thrust to manual forward strokes while reducing their cost to 0.375 stamina. Steering, reverse and Auto are unchanged.
 
 **View orders** appears when you slow to 0.5 m/s or less within 3.25 metres of the station berth. The list pauses paddling and sorts offers by distance to pickup. Each row shows the pickup and destination, the distance to the passenger, the trip length and the full fare. Tap a row to reserve it. Close the list with × or Escape to keep your current selection.
 

@@ -48,6 +48,15 @@ export function blocked(x:number,z:number){
 
 export class Paddleboard {
   motor=false
+  stamina=100
+  private resting=0
+  private strength=1
+  rest(seconds:number){
+    // Ignore the short gap between strokes, including a change of side.
+    const recovery=Math.max(0,seconds-(.5-this.resting))
+    this.resting=Math.min(.5,this.resting+seconds)
+    this.stamina=Math.min(100,this.stamina+4*recovery)
+  }
   x=0
   z=0
   heading=startHeading
@@ -70,6 +79,8 @@ export class Paddleboard {
 
   reset(){
     this.clear()
+    this.stamina=100
+    this.resting=0
     this.x=this.z=this.speed=this.turn=this.remainder=this.travelView=0
     this.guided=undefined
     this.heading=startHeading
@@ -159,6 +170,14 @@ export class Paddleboard {
     }
     const before=this.strokeAge
     this.strokeAge=Math.min(cycle,before+step)
+    if(before>=cycle)this.rest(step)
+    else this.resting=0
+    // Charge once at water entry. Keep the strength fixed through the pull.
+    if(before<=catchTime && this.strokeAge>catchTime){
+      this.strength=.6+.4*Math.min(1,this.stamina/20)
+      const assisted=this.motor && !this.guided && !this.reverse
+      this.stamina=Math.max(0,this.stamina-.5*(assisted ? .75 : 1))
+    }
     // Keep the tap threshold independent of the side-change animation.
     const threshold=catchTime-(this.side===this.previousSide?0:switchTime)
     if(before<threshold && this.strokeAge>=threshold){
@@ -171,12 +190,15 @@ export class Paddleboard {
       const t=(Math.min(exitTime,this.strokeAge)+Math.max(before,catchTime))*.5
       const phase=(t-catchTime)/(exitTime-catchTime)
       const force=6*phase*(1-phase)*step/(exitTime-catchTime)
-      const impulse=(this.guided?.power??(this.reverse?-1:1))*force
+      const power=this.guided?.power??(this.reverse?-1:1)
+      // Limit forward effort only. Preserve braking, steering and feathered
+      // Auto strokes for accurate docking when the paddler is tired.
+      const impulse=(this.speed<0?power:Math.min(power,this.strength))*force
       const assist=this.motor && !this.guided && !this.reverse?1.2:1
       this.speed=Math.max(-4.5,Math.min(4.5,this.speed+thrust*impulse*assist))
       // A sweep turns the SUP only while the blade is submerged.
       if(this.guided)this.heading+=this.guided.yaw*force
-      else if(!this.straight)this.turn+=(this.side==='left'?1.12:-1.12)*impulse*this.steering
+      else if(!this.straight)this.turn+=(this.side==='left'?1.12:-1.12)*power*force*this.steering
     }
     if(this.travelView)this.travelView=Math.min(1,this.travelView+step/1.1)
     this.heading+=this.turn*step

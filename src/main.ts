@@ -229,16 +229,34 @@ if(saved.status==='loaded'){
   stock.water=saved.water
   stock.speaker=saved.speaker
   player.motor=saved.motor
-  syncEquipment(stock)
 }else if(saved.status!=='new'){
   saveWarning.textContent=saved.status==='invalid'?'Unreadable save':'Session only'
 }
+syncEquipment(stock)
 function commitProgress(){
   saveWarning.textContent=saveProgress(trip,stock)?'':'Session only'
   refreshBalance()
   syncEquipment(stock)
 }
 const showShop=bindShop(shop,trip,stock,saveWarning)
+const drink=document.querySelector<HTMLButtonElement>('#drink')!
+const stamina=document.querySelector('#stamina')!
+const bottles=document.querySelector('#bottles')!
+function updateStamina(){
+  const level=Math.floor(player.stamina)
+  const count=stock.water>99?'99+':String(stock.water)
+  if(stamina.textContent!==level+'%' || bottles.textContent!==count){
+    stamina.textContent=level+'%'
+    bottles.textContent=count
+    drink.style.setProperty('--level',level+'%')
+    drink.classList.toggle('low',level<20)
+    drink.setAttribute('aria-label',`Drink water. Stamina ${level}%. Bottles remaining ${stock.water}.`)
+  }
+  drink.disabled=paused || view>=2 || stationMenuOpen() || !!docking || !stock.water || level===100
+}
+drink.onclick=()=>{
+  if(!paused && view<2 && !stationMenuOpen() && !docking && stock.useWater())updateStamina()
+}
 shopButton.onclick=()=>{
   if(pilot || trip.onboard || docking || paused || view>=2 || !atStation(player))return
   enableStrokes(false)
@@ -339,9 +357,11 @@ function boardPassenger(){
 pickup.onclick=boardPassenger
 window.addEventListener('keydown',e=>{
   if(e.code==='KeyE'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)boardPassenger()
+  if(e.code==='KeyF'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)drink.click()
 })
 const waypoint=new T.Vector3()
 function guide(){
+  updateStamina()
   if(view<2)updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1)
   const returning=!!pilot && !trip.auto
   fastForward.hidden=!pilot || paused || view>=2
@@ -383,8 +403,10 @@ function guide(){
   const left=offscreen?(side<0?inset:innerWidth-inset):(waypoint.x+1)*innerWidth/2
   // A turn indicator can land behind the map even when the target is offscreen.
   const map=mapButton.getBoundingClientRect()
+  const meter=drink.getBoundingClientRect()
   const badge=fastForward.hidden?null:rateLabel.parentElement!.getBoundingClientRect()
   const minTop=Math.max(80,left<map.right+18?map.bottom+22:0,
+    left>meter.left-18?meter.bottom+22:0,
     badge && left>badge.left-18 && left<badge.right+18?badge.bottom+22:0)
   const top=T.MathUtils.clamp(offscreen?innerHeight*.42:(1-waypoint.y)*innerHeight/2,minTop,innerHeight-88)
   marker.toggleAttribute('hidden',!!docking || view>=2)
@@ -417,6 +439,7 @@ function frame(now:number){
   if(view<2 && !paused && !stationMenuOpen()){
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
     if(docking){
+      player.rest(dt)
       if(docking.advance(dt,player,trip.target)){
         if(docking.unloading)finishArrival()
         else {trip.board(player);updateAuto()}
