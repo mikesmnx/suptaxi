@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { passengerParts } from './sculpt'
+import { decks } from './route'
 import { surface } from './surface'
 import { cycle, type Paddleboard } from './paddling'
 
@@ -7,6 +8,24 @@ const {smoothstep,lerp}=T.MathUtils
 const {PI,sin,cos}=Math
 const down=new T.Vector3(0,-1,0),up=new T.Vector3(0,1,0)
 type Pier={x:number,z:number}
+
+// Follow the centre of the west walkway through the dogleg to shore.
+// Round the corner inside the unrailed junction, clear of the lamp posts.
+const [shore,bendPoint,corner,landing]=decks[0]
+const point=({x,z}:Pier)=>new T.Vector3(x,0,z)
+const path=new T.CatmullRomCurve3([
+  point({x:landing.x-.3,z:landing.z+1.79}),
+  point({x:landing.x-.8,z:landing.z+1.68}),
+  point({x:landing.x-1.85,z:landing.z+.54}),
+  point({x:corner.x+1,z:corner.z+.32}),
+  point({x:corner.x+.16,z:corner.z-.1}),
+  point({x:corner.x+.08,z:corner.z-1.1}),point(bendPoint),point(shore)
+])
+path.arcLengthDivisions=1200
+const length=path.getLength()
+function deckHeight(p:T.Vector3){
+  return Math.abs(p.x-landing.x)<4 && Math.abs(p.z-landing.z)<2.2?1.26:1.24
+}
 
 const seated=3.55
 export class Docking {
@@ -45,6 +64,7 @@ export function passengerRig(){
   const limbs=[p.thigh,p.shin,p.foot,p.upper,p.lower,p.hand].map(mesh)
   const sides=[-1,1].map(s=>{
     const [thigh,shin,foot,upper,lower,hand]=limbs.map(part=>part.clone())
+    foot.name=s<0?'Left foot':'Right foot'
     hand.scale.x=s
     root.add(thigh,shin,foot,upper,lower,hand)
     return {s,thigh,shin,foot,upper,lower,hand}
@@ -131,5 +151,61 @@ export function passengerRig(){
       bend(upper,lower,hand.position,.292,.27)
     }
   }
-  return {root,update}
+  const tangent=new T.Vector3(),from=new T.Vector3(),to=new T.Vector3()
+  function footprint(distance:number,s:number,out:T.Vector3){
+    const u=T.MathUtils.clamp(distance/length,0,1)
+    path.getPointAt(u,out)
+    path.getTangentAt(u,tangent)
+    out.x-=s*.107*tangent.z
+    out.z+=s*.107*tangent.x
+    out.y=deckHeight(out)+.059
+  }
+
+  function depart(seconds:number,time:number){
+    const tuck=smoothstep(seconds,.18,.84)
+    const pivot=smoothstep(seconds,.69,1.31)
+    const stand=smoothstep(seconds,1.23,2.1)
+    const push=sin(PI*smoothstep(seconds,.92,2.05))
+    const stride=.48
+    const steps=Math.max(0,seconds-2.1)/.42
+    const distance=Math.min(length,steps*stride)
+    const gait=smoothstep(steps,0,1)*(1-smoothstep(distance,length-.8,length))
+    const swing=cos(PI*steps)*gait
+    path.getPointAt(distance/length,root.position)
+    path.getTangentAt(distance/length,tangent)
+    const yaw=Math.atan2(-tangent.x,-tangent.z)
+    root.rotation.set(0,lerp(PI,yaw,pivot),0)
+    root.position.x+=.30*(1-stand)
+    root.position.z+=.275*(1-pivot)
+    root.position.y=deckHeight(root.position)+.12+.103*tuck+.49*stand
+      +.032*gait*sin(PI*steps)**2
+    body.rotation.set(-.04-.45*push+.017*sin(time*2.7),.12*swing,.025*sin(time*1.6)+.033*swing)
+    head.rotation.set(-.07+.24*push+.03*cos(time*1.4),.23*sin(time*.95)+.43*sin(PI*pivot),.054*sin(time*1.7))
+    for(const {s,thigh,shin,foot,upper,lower,hand} of sides){
+      // Each foot advances once every two beats. Hold its world-space
+      // contact through the other foot's swing, including around corners.
+      const offset=s>0?0:1
+      const beat=2*Math.floor((steps-offset)/2)+offset
+      const phase=smoothstep(steps-beat,0,1)
+      footprint((beat-1)*stride,s,from)
+      footprint((beat+1)*stride,s,to)
+      from.lerp(to,phase)
+      from.y+=.096*sin(PI*phase)
+      root.worldToLocal(from)
+      const plant=smoothstep(seconds,1.02,1.32)
+      foot.position.set(.126*s,-.48+.447*tuck,-.358-.055*tuck).lerp(from,plant)
+      foot.rotation.x=-.58*(1-tuck)-.18*sin(2*PI*phase)
+      base.set(s*.102,0,0)
+      pole.set(.34*s,1,-1)
+      bend(thigh,shin,foot.position,.36,.35)
+      base.set(s*.179,.438,-.009).applyQuaternion(body.quaternion)
+      hand.position.set(s*(.271-.057*stand),-.085+.103*push+.042*swing*swing,
+        .102-.144*stand-.176*s*swing-.32*push)
+      hand.rotation.z=-s*(.38*push+1.28*stand)
+      pole.set(.45*s,-.14,1)
+      bend(upper,lower,hand.position,.292,.27)
+    }
+    return distance<length
+  }
+  return {root,update,depart}
 }

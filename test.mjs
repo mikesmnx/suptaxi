@@ -255,6 +255,43 @@ try{
   }
   console.log('Timber decks, beach and breakwater passages checked')
   const {hard,smooth}=walkways()
+  // Verify the walk against the actual deck faces and railing triangles.
+  const planks=[],rails=[]
+  for(let i=0;i<hard.length;i+=18){
+    const tri=new Triangle()
+    tri.a.fromArray(hard,i)
+    tri.b.fromArray(hard,i+6)
+    tri.c.fromArray(hard,i+12)
+    const box=new Box3().setFromPoints([tri.a,tri.b,tri.c])
+    if(box.min.y>1.23 && box.max.y<1.27)planks.push(tri)
+    if(box.min.y>1.3 && box.max.y<2.4)rails.push(tri)
+  }
+  const foot=passenger.root.getObjectByName('Right foot')
+  const last=new Vector3(),contact=new Vector3(),nearest=new Vector3()
+  for(let i=0;i<1300;i++){
+    const t=i/10
+    const walking=passenger.depart(t,t)
+    const p=passenger.root.position
+    if(i===0)assert(p.distanceTo(new Vector3(landings[0].x,1.38,landings[0].z+2.065))<1e-5)
+    if(i>0)assert(p.distanceTo(last)<.18,'walking discontinuity')
+    last.copy(p)
+    if(t>=2.1){
+      assert(p.y>1.92)
+      assert(!rails.some(tri=>tri.closestPointToPoint(p,nearest).distanceTo(p)<.33),'walk through railing at '+t)
+      foot.getWorldPosition(contact)
+      assert(planks.some(tri=>tri.closestPointToPoint(contact,nearest).distanceTo(contact)<.16),'walk off deck at '+t)
+    }
+    if(!walking){
+      assert(t>95 && p.z<landings[0].z-110)
+      break
+    }
+    assert(i<1299)
+  }
+  passenger.depart(2.56,0)
+  foot.getWorldPosition(contact)
+  passenger.depart(2.9,0)
+  assert(foot.getWorldPosition(nearest).distanceTo(contact)<1e-5,'stance foot slid')
+  console.log('Stand, foot planting and west walkway clearance passed')
   for(const {x,z} of landings){
     const approach=new Box3(new Vector3(x-1.25,0,z+2.25),new Vector3(x+1.25,3,z+12.25))
     const gap=new Box3(new Vector3(x-1.25,1.28,z+1.8),new Vector3(x+1.25,3,z+2.25))
@@ -288,6 +325,7 @@ try{
           player.heading=followHeading=-.5
           player.travelView=1
         }
+        window.walkTime=()=>walker.root.visible?walkingTime:-1
         window.transferTime=()=>docking?.elapsed??0
       `
     }
@@ -322,6 +360,19 @@ try{
     assert(await touch.locator('#receipt').isVisible())
     assert(await touch.locator('.pad').first().isEnabled())
     await touch.screenshot({path:'arrived.png'})
+    await touch.waitForFunction(()=>window.walkTime()>=2.2)
+    await touch.screenshot({path:'walking.png'})
+    await touch.locator('#pause').tap()
+    const walkingAt=await touch.evaluate(()=>window.walkTime())
+    await touch.waitForTimeout(200)
+    assert.equal(await touch.evaluate(()=>window.walkTime()),walkingAt)
+    await touch.locator('#pause').tap()
+    await touch.waitForFunction(at=>window.walkTime()>at,walkingAt)
+    await touch.waitForFunction(()=>window.walkTime()>4.5)
+    await touch.screenshot({path:'walkway.png'})
+    await touch.locator('#reset').tap()
+    assert.equal(await touch.evaluate(()=>window.walkTime()),-1)
+    assert.equal(await touch.locator('#balance').textContent(),'€24.00')
     await touch.close()
     console.log('West pier touch, reset, pause and payment passed')
   }finally{await west.close()}

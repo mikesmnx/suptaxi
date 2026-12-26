@@ -21,10 +21,10 @@ const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 const passenger=passengerRig()
 scene.add(passenger.root)
-passenger.update(trip.target,sup,0,false,null)
-const arrived=passenger.root.clone()
-arrived.visible=false
-scene.add(arrived)
+const walker=passengerRig()
+walker.root.visible=false
+scene.add(walker.root)
+let walkingTime=0
 let docking:Docking|null=null
 const pose=rig(sup)
 const blade=new T.Vector3()
@@ -156,7 +156,7 @@ document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   paidUntil=0
   receipt.hidden=true
   docking=null
-  arrived.visible=false
+  walker.root.visible=false
   followHeading=startHeading
   speed.textContent='0.0 m/s'
   preset(0)
@@ -178,10 +178,9 @@ const balance=document.querySelector('#balance')!
 const receipt=document.querySelector<HTMLElement>('#receipt')!
 let dockedAt=-10,paidUntil=0
 function finishArrival(){
-  const pier=trip.target
   if(!trip.dropOff(player))return
-  arrived.position.set(pier.x,1.38,pier.z-.135)
-  arrived.visible=true
+  walkingTime=0
+  walker.root.visible=true
   balance.textContent='€'+trip.earnings.toFixed(2)
   receipt.textContent='Trip complete · +€'+fareEuros.toFixed(2)
   paidUntil=time+3.5
@@ -189,7 +188,7 @@ function finishArrival(){
 function startDocking(){
   enableStrokes(false)
   docking=new Docking(player,trip.onboard)
-  arrived.visible=false
+  walker.root.visible=false
   pickup.hidden=true
 }
 function boardPassenger(){
@@ -244,6 +243,7 @@ function frame(now:number){
   const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   time+=dt
   if(view<2 && !paused){
+    if(walker.root.visible)walkingTime+=dt
     if(docking){
       if(docking.advance(dt,player,trip.target)){
         if(docking.unloading)finishArrival()
@@ -264,6 +264,7 @@ function frame(now:number){
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
   passenger.update(trip.target,sup,time,trip.onboard,docking)
+  if(walker.root.visible)walker.root.visible=walker.depart(walkingTime,time)
   pose(player,time,blade)
   uniforms.speed.value=player.speed
   // Expose the rendered contact side, independently of the input button.
