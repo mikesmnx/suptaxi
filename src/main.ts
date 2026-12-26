@@ -1,4 +1,5 @@
-import { Trip, fareEuros } from './trip'
+import { autoPilot } from './auto'
+import { Trip, autoPercent, autoFee, fareEuros } from './trip'
 import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
@@ -19,6 +20,7 @@ const scene=new T.Scene()
 scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
+let pilot:ReturnType<typeof autoPilot>|undefined
 const passenger=passengerRig()
 scene.add(passenger.root)
 const walker=passengerRig()
@@ -134,7 +136,7 @@ function preset(i:number){
   Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=aerial?.09:.009
-  enableStrokes(i<2&&!paused&&!docking)
+  enableStrokes(i<2&&!paused&&!docking&&!trip.auto)
   document.body.classList.toggle("shore",i===4)
   route.hidden=i<2||i===4
   route.classList.toggle('overlay',i===2)
@@ -146,12 +148,13 @@ function preset(i:number){
 buttons.forEach((b,i)=>b.onclick=()=>{
   if(i<5)return preset(i)
   paused=!paused
-  enableStrokes(view<2&&!paused&&!docking)
+  enableStrokes(view<2&&!paused&&!docking&&!trip.auto)
   b.textContent=paused?'Resume':'Pause'
 })
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
-  trip.onboard=false
+  trip.reset()
+  pilot=undefined
   dockedAt=-10
   paidUntil=0
   receipt.hidden=true
@@ -174,15 +177,31 @@ canvas.onwheel=e=>{
 const goal=document.querySelector('#goal')!
 const marker=document.querySelector<SVGSVGElement>('#waypoint')!
 const pickup=document.querySelector<HTMLButtonElement>('#pickup')!
+const autoButton=document.querySelector<HTMLButtonElement>('#auto')!
+const autoDetail=autoButton.querySelector('small')!
+function updateAuto(){
+  autoButton.setAttribute('aria-pressed',String(trip.auto))
+  autoDetail.textContent=trip.auto?'On · Take over':trip.payout<fareEuros?'Resume · fee included':
+    '−'+autoPercent+'% (€'+autoFee.toFixed(2)+')'
+}
+autoButton.onclick=()=>{
+  if(!trip.onboard || docking || paused || view>=2)return
+  trip.toggleAuto()
+  pilot=trip.auto?autoPilot(trip.target):undefined
+  enableStrokes(!trip.auto)
+  updateAuto()
+}
 const balance=document.querySelector('#balance')!
 const receipt=document.querySelector<HTMLElement>('#receipt')!
 let dockedAt=-10,paidUntil=0
 function finishArrival(){
+  const payout=trip.payout
   if(!trip.dropOff(player))return
+  pilot=undefined
   walkingTime=0
   walker.root.visible=true
   balance.textContent='€'+trip.earnings.toFixed(2)
-  receipt.textContent='Trip complete · +€'+fareEuros.toFixed(2)
+  receipt.textContent=(payout<fareEuros?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
   paidUntil=time+3.5
 }
 function startDocking(){
@@ -201,11 +220,13 @@ window.addEventListener('keydown',e=>{
 const waypoint=new T.Vector3()
 function guide(){
   const distance=trip.distance(player)
-  const label=docking?(docking.unloading?'Getting off…':'Boarding…'):(trip.onboard?'West pier':'Pick up')+' · '+Math.round(distance)+' m'
+  const slow=trip.onboard && !trip.auto && trip.status(player)==='slow'
+  const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):(trip.onboard?'West pier':'Pick up')+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
   receipt.hidden=time>=paidUntil || view>=2
-  pickup.hidden=!!docking || paused || view>=2 || status==='away' || (trip.onboard && status==='ready')
+  autoButton.hidden=!trip.onboard || !!docking || paused || view>=2
+  pickup.hidden=trip.onboard || !!docking || paused || view>=2 || status==='away'
   pickup.disabled=status!=='ready'
   const prompt=status==='slow'?'Slow down':matchMedia('(pointer:coarse)').matches?'Pick up':'Pick up · E'
   if(pickup.textContent!==prompt)pickup.textContent=prompt
@@ -247,13 +268,13 @@ function frame(now:number){
     if(docking){
       if(docking.advance(dt,player,trip.target)){
         if(docking.unloading)finishArrival()
-        else trip.board(player)
+        else {trip.board(player);updateAuto()}
         dockedAt=time
         docking=null
         enableStrokes(true)
       }
     }else{
-      player.advance(dt)
+      player.advance(dt,pilot)
       if(trip.onboard && trip.status(player)==='ready')startDocking()
     }
   }

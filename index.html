@@ -79,17 +79,22 @@ body:has(#route:not([hidden])) :is(.pad,#telemetry),body.shore :is(.pad,#telemet
 @media(max-height:500px) and (min-width:570px){[data-back]{bottom:105px}}
 body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 #waypoint{position:fixed;top:0;left:0;width:36px;height:36px;pointer-events:none;filter:drop-shadow(0 2px 3px #502300aa)}
-#waypoint[hidden],body:has(#route:not([hidden])) :is(#waypoint,#pickup),body.shore :is(#waypoint,#pickup){display:none}
-#pickup{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;min-height:46px;font-size:15px;white-space:nowrap}
+#waypoint[hidden],body:has(#route:not([hidden])) :is(#waypoint,#pickup,#auto),body.shore :is(#waypoint,#pickup){display:none}
+:is(#pickup,#auto){position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;min-height:46px;font-size:15px;white-space:nowrap}
+#auto{display:inline-flex;align-items:center;gap:9px;padding:8px 16px}
+#auto[hidden]{display:none}
+#auto small{font-size:12px;font-weight:600}
+#auto[aria-pressed=true]{color:white;background:#08263de8;border:1px solid #ffca53}
+#auto[aria-pressed=true] strong{color:#ffda80}
 #pickup:disabled{background:#08263de8;color:#ffda80}
-@media(max-width:570px){#pickup{bottom:146px;font-size:13px}}
-@media(max-height:500px) and (min-width:630px){#pickup{bottom:18px}}
+@media(max-width:570px){:is(#pickup,#auto){bottom:146px;font-size:13px}}
+@media(max-height:500px) and (min-width:630px){:is(#pickup,#auto){bottom:18px}}
 .readings{display:grid;text-align:center;line-height:1.2;font-variant-numeric:tabular-nums}
 #balance{color:#ffda80;font-size:1.1em}
 .readings output{font-size:.84em}
 #receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:nowrap;pointer-events:none}
 body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
-@media(max-width:570px){#receipt{bottom:193px;font-size:13px}}
+@media(max-width:570px){:is(#receipt,#auto){bottom:193px;font-size:13px}}
 @media(max-height:500px) and (min-width:630px){#receipt{bottom:18px}}
 #coastViews{display:none}
 body.shore #coastViews{display:flex;position:fixed;bottom:15px;left:50%;transform:translateX(-50%);padding:4px;background:#08263de8;border-radius:32px}
@@ -103,6 +108,7 @@ body.shore aside{display:none}
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg><span id="goal"></span></header>
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
+<button id="auto" hidden aria-pressed="false"><strong>Auto</strong><small></small></button>
 <nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause">Pause</button></nav>
 <div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>
 <aside>W forward · A / D to steer · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>

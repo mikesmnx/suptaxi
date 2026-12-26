@@ -1,0 +1,82 @@
+import { blocked, catchTime, exitTime, drag, thrust, type AutoStroke, type Paddleboard } from './paddling'
+
+type Point={x:number,z:number}
+const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
+
+function clear(a:Point,b:Point){
+  const n=Math.ceil(distance(a,b)*4)
+  for(let i=1;i<=n;i++){
+    if(blocked(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false
+  }
+  return true
+}
+
+// Most trips only need the seaward approach. If Auto takes over behind a
+// breakwater or pier, search nearby water for a clear line out.
+function route(start:Point,goal:Point):Point[]{
+  if(clear(start,goal))return [goal]
+  type Node=Point & {previous?:Node,remaining:number}
+  const frontier:Node[]=[{x:start.x,z:start.z,remaining:distance(start,goal)}]
+  const seen=new Set<string>()
+  while(frontier.length){
+    const node=frontier.pop()!
+    if(node.previous && clear(node,goal)){
+      const path=[goal]
+      let child=node
+      for(let p:Node|undefined=node.previous;p;p=p.previous){
+        if(!clear(p,path[0]))path.unshift(child)
+        child=p
+      }
+      return path
+    }
+    for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]]){
+      const x=node.x+dx,z=node.z+dz
+      const key=Math.round(x)+','+Math.round(z)
+      if(seen.has(key) || !clear(node,{x,z}))continue
+      seen.add(key)
+      frontier.push({x,z,previous:node,remaining:distance({x,z},goal)})
+    }
+    frontier.sort((a,b)=>b.remaining-a.remaining)
+  }
+  return []
+}
+
+export function autoPilot(destination:Point){
+  const berth={x:destination.x,z:destination.z+2.55}
+  const approach={x:destination.x,z:destination.z+9}
+  let path:Point[]|undefined
+  let strokes=0
+  return (board:Paddleboard):AutoStroke|undefined=>{
+    if(!path || board.contact){
+      // Brake a moving takeover with a counterstroke. Match the speed
+      // expected at mid-pull so the blade doesn't reverse the board.
+      if(Math.abs(board.speed)>.12){
+        const speed=board.speed*Math.exp(-drag*(catchTime+exitTime)/2)
+        return {side:board.side,yaw:0,power:Math.max(-1,Math.min(1,-speed/thrust))}
+      }
+      if(Math.abs(board.speed)>.015 || Math.abs(board.turn)>.002)return
+      board.contact=false
+      path=clear(board,berth)?[]:route(board,approach)
+      path.push(berth)
+    }
+    if(!path.length)return
+    if(distance(board,path[0])<.09 && board.speed<.06){
+      path.shift()
+      if(!path.length)return
+    }
+    const next=path[0]
+    const bearing=Math.atan2(next.x-board.x,board.z-next.z)
+    const error=bearing-board.heading
+    const yaw=Math.atan2(Math.sin(error),Math.cos(error))
+    if(Math.abs(yaw)>.025){
+      // Pivot before driving forward so the bow clears the platform.
+      if(board.speed>.06)return
+      return {side:yaw>0?'left':'right',yaw:Math.max(-.55,Math.min(.55,yaw)),power:0}
+    }
+    // With exponential drag the remaining glide is speed / drag.
+    // Feather the last stroke and coast into docking range.
+    const power=(distance(board,next)*drag-board.speed)/thrust
+    if(power<.025)return
+    return {side:strokes++%6<3?'left':'right',yaw,power:Math.min(1,power)}
+  }
+}

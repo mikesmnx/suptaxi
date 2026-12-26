@@ -1,6 +1,8 @@
 import { beach, reefs, lookouts, landings, scenePoint, segments, shore } from './route'
 
 export type Side='left'|'right'
+export type AutoStroke={side:Side,yaw:number,power:number}
+export const drag=.73,thrust=1.36
 type Press={side:Side|'both',released:boolean,reverse?:boolean}
 export const startHeading=.27
 const coast=shore.map(scenePoint)
@@ -57,10 +59,12 @@ export class Paddleboard {
   private held=new Map<string,Press>()
   private firstPress?:Press
   private steering=1
+  private guided?:AutoStroke
 
   reset(){
     this.clear()
     this.x=this.z=this.speed=this.turn=this.remainder=this.travelView=0
+    this.guided=undefined
     this.heading=startHeading
     this.strokeAge=cycle
     this.side=this.previousSide='right'
@@ -109,15 +113,26 @@ export class Paddleboard {
     this.pending.length=0
     this.straightIndex=0
   }
-  advance(seconds:number){
+  advance(seconds:number,pilot?:(board:Paddleboard)=>AutoStroke|undefined){
     this.remainder+=seconds
     while(this.remainder+1e-10>=step){
       this.remainder-=step
+      if(this.strokeAge>=cycle && pilot){
+        const stroke=pilot(this)
+        if(stroke){
+          this.guided=stroke
+          this.previousSide=this.side
+          this.side=stroke.side
+          this.reverse=stroke.power<0
+          this.strokeAge=this.side===this.previousSide?0:-switchTime
+        }
+      }
       this.tick()
     }
   }
   private tick(){
     if(this.strokeAge>=cycle && (this.pending.length||this.held.size)){
+      this.guided=undefined
       this.firstPress=this.pending.shift()
       const tap=this.firstPress?.side
       const strokes=new Set(Array.from(this.held.values(),p=>p.side))
@@ -149,14 +164,16 @@ export class Paddleboard {
       const t=(Math.min(exitTime,this.strokeAge)+Math.max(before,catchTime))*.5
       const phase=(t-catchTime)/(exitTime-catchTime)
       const force=6*phase*(1-phase)*step/(exitTime-catchTime)
-      const impulse=this.reverse?-force:force
-      this.speed=Math.max(-4.5,Math.min(4.5,this.speed+1.36*impulse))
-      if(!this.straight)this.turn+=(this.side==='left'?1.12:-1.12)*impulse*this.steering
+      const impulse=(this.guided?.power??(this.reverse?-1:1))*force
+      this.speed=Math.max(-4.5,Math.min(4.5,this.speed+thrust*impulse))
+      // A sweep turns the SUP only while the blade is submerged.
+      if(this.guided)this.heading+=this.guided.yaw*force
+      else if(!this.straight)this.turn+=(this.side==='left'?1.12:-1.12)*impulse*this.steering
     }
     if(this.travelView)this.travelView=Math.min(1,this.travelView+step/1.1)
     this.heading+=this.turn*step
     this.turn*=Math.exp(-4.4*step)
-    this.speed*=Math.exp(-.73*step)
+    this.speed*=Math.exp(-drag*step)
     if(Math.abs(this.speed)<.015){this.speed=0;return}
     const x=this.x+Math.sin(this.heading)*this.speed*step
     const z=this.z-Math.cos(this.heading)*this.speed*step

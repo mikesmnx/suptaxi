@@ -8,6 +8,34 @@ const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server
 try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
   const {Trip}=await vite.ssrLoadModule('/src/trip.ts')
+  const {autoPilot}=await vite.ssrLoadModule('/src/auto.ts')
+  for(const [x,z,heading,dt] of [[1,-6.74,0,1/30],[1,-6.74,0,.1],[-72,-21,2.4,.05],
+    [-218,-6,4,.1],[311,-46,-2,.1],[-183,47,-.6,.1]]){
+    const order=new Trip(),board=new Paddleboard()
+    order.toggleAuto()
+    assert(!order.auto)
+    order.onboard=true
+    Object.assign(board,{x,z,heading})
+    if(x===-72)board.speed=3.1
+    if(x===-183)board.speed=-1.7
+    assert(!blocked(x,z),'invalid start '+x)
+    const pilot=autoPilot(order.target)
+    order.toggleAuto()
+    order.toggleAuto()
+    order.toggleAuto()
+    assert.equal(order.payout,16.8)
+    let t=0
+    for(;t<375 && order.status(board)!=='ready';t+=dt){
+      board.advance(dt,pilot)
+      assert(!board.contact,'Auto collision from '+x+' at '+board.x+','+board.z)
+      assert(!blocked(board.x,board.z))
+    }
+    assert(order.dropOff(board),'Auto stalled from '+x+' at '+JSON.stringify(board))
+    assert(!order.auto && !order.dropOff(board))
+    assert.equal(order.earnings,16.8)
+    assert.equal(order.payout,24)
+    console.log('Auto from',x,z,'in',Math.round(t),'s')
+  }
   const trip=new Trip(),taxi=new Paddleboard()
   assert(!trip.board(taxi))
   taxi.press('KeyW','both')
@@ -325,6 +353,14 @@ try{
           player.heading=followHeading=-.5
           player.travelView=1
         }
+        window.autoWest=()=>{
+          trip.onboard=true
+          player.x=trip.target.x
+          player.z=trip.target.z+5.4
+          player.heading=followHeading=0
+          player.travelView=1
+          updateAuto()
+        }
         window.walkTime=()=>walker.root.visible?walkingTime:-1
         window.transferTime=()=>docking?.elapsed??0
       `
@@ -373,6 +409,21 @@ try{
     await touch.locator('#reset').tap()
     assert.equal(await touch.evaluate(()=>window.walkTime()),-1)
     assert.equal(await touch.locator('#balance').textContent(),'€24.00')
+    const auto=touch.locator('#auto')
+    assert(await auto.isHidden())
+    await touch.evaluate(()=>window.autoWest())
+    await auto.waitFor({state:'visible'})
+    assert.match(await auto.textContent(),/30%.*7\.20/)
+    await auto.tap()
+    assert(await touch.locator('.pad').first().isDisabled())
+    await touch.keyboard.press('a')
+    await touch.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>.5)
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
+    assert(await auto.isHidden())
+    assert.equal(await touch.locator('#balance').textContent(),'€24.00')
+    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€40.80')
+    assert.match(await touch.locator('#receipt').textContent(),/16\.80/)
+    await touch.screenshot({path:'auto-paid.png'})
     await touch.close()
     console.log('West pier touch, reset, pause and payment passed')
   }finally{await west.close()}
@@ -532,14 +583,27 @@ try{
     await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Boarding'))
     assert(await left.isDisabled())
     await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('West pier'),null,{timeout:30000})
+    const auto=phone.locator('#auto')
+    assert(await auto.isVisible())
+    await phone.screenshot({path:'auto-'+width+'.png'})
+    await auto.tap()
+    await phone.waitForFunction(()=>document.querySelector('canvas').dataset.blade!=='dry')
+    assert(await left.isDisabled())
+    await phone.screenshot({path:'pilot-'+width+'.png'})
     await phone.locator('#pause').tap()
+    await auto.waitFor({state:'hidden'})
     assert(await left.isDisabled())
     const pausedFrame=await phone.screenshot()
     assert(pausedFrame.equals(await phone.screenshot()))
     await phone.getByRole('button',{name:'Pier',exact:true}).tap()
     await phone.getByRole('button',{name:'Board',exact:true}).tap()
     await phone.locator('#pause').tap()
+    assert(await left.isDisabled())
+    await auto.tap()
+    assert(await left.isEnabled())
+    await auto.tap()
     await phone.locator('#reset').tap()
+    await auto.waitFor({state:'hidden'})
     assert.equal(await phone.locator('output').textContent(),'0.0 m/s')
     await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up'))
     await phone.evaluate(()=>{window.hits=[]})
