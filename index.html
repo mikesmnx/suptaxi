@@ -151,13 +151,13 @@ body.shore aside{display:none}
   #minimap{top:54px;width:160px}
 }
 #station.orders{background:#ffca53;color:#08263d}
-#orders{width:min(440px,96vw);max-width:96vw;max-height:96dvh;padding:18px;border:1px solid #ffffff50;border-radius:22px;background:linear-gradient(155deg,#103e56,#061f35);color:white;box-shadow:0 12px 48px #001c36aa;overscroll-behavior:contain}
-#orders::backdrop{background:#041b3299}
-#orders h2{margin:0 0 14px;font-size:21px}
-#orders h2 small{display:block;color:#77e6da;font:700 11px system-ui;letter-spacing:.13em;text-transform:uppercase}
-#orders button{min-height:44px}
-#orders button:focus-visible{outline:2px solid white;outline-offset:1px}
-#closeOrders{position:absolute;top:10px;right:10px;width:44px;background:#ffffff13;font-size:23px;padding:0}
+:is(#orders,#shop){width:min(440px,96vw);max-width:96vw;max-height:96dvh;padding:18px;border:1px solid #ffffff50;border-radius:22px;background:linear-gradient(155deg,#103e56,#061f35);color:white;box-shadow:0 12px 48px #001c36aa;overscroll-behavior:contain}
+:is(#orders,#shop)::backdrop{background:#041b3299}
+:is(#orders,#shop) h2{margin:0 0 14px;font-size:21px}
+:is(#orders,#shop) h2 small{display:block;color:#77e6da;font:700 11px system-ui;letter-spacing:.13em;text-transform:uppercase}
+:is(#orders,#shop) button{min-height:44px}
+:is(#orders,#shop) button:focus-visible{outline:2px solid white;outline-offset:1px}
+:is(#closeOrders,#closeShop){position:absolute;top:10px;right:10px;width:44px;background:#ffffff13;font-size:23px;padding:0}
 #orderList{display:grid;gap:7px}
 #orderList button{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;border-radius:13px;border:1px solid #ffffff26;padding:10px 13px;background:#ffffff0c;font-size:16px}
 #orderList button:is(:hover,[aria-current=true]){background:#16536a;border-color:#ffca53}
@@ -166,9 +166,9 @@ body.shore aside{display:none}
 #orderList i{font-style:normal;color:#77e6da}
 #cancelOrder{color:#ffda80;width:100%;margin-top:5px}
 @media(max-height:460px),(max-width:380px){
-  #orders{padding:10px 12px}
-  #orders h2{font-size:17px;margin-bottom:8px}
-  #closeOrders{top:4px;right:5px}
+  :is(#orders,#shop){padding:10px 12px}
+  :is(#orders,#shop) h2{font-size:17px;margin-bottom:8px}
+  :is(#closeOrders,#closeShop){top:4px;right:5px}
   #orderList{gap:4px}
   #orderList button{font-size:14px;padding:5px 10px}
   #orderList b{font-size:18px}
@@ -177,6 +177,28 @@ body.shore aside{display:none}
 }
 @media(max-height:500px) and (min-width:540px) and (max-width:629px){
   :is(#pickup,#auto){bottom:66px}
+}
+#openShop{position:fixed;top:128px;right:22px;min-height:44px;background:#08263df5;color:#84f1de;border:1px solid #84f1de}
+#openShop svg{vertical-align:middle;margin-right:6px}
+body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
+@media(max-width:850px),(pointer:coarse){#openShop{right:10px;top:109px}}
+@media(max-height:360px) and (min-width:500px){#openShop{top:58px;right:140px}}
+#shop h2{padding-right:48px}
+#shopCash{float:right;color:#ffce59;font-size:17px}
+#shop article{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;border:1px solid #ffffff26;border-radius:14px;padding:12px;background:#ffffff0c;margin-top:8px}
+#shop article svg{width:100%;color:#83f0dc;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#shop article strong{display:block;font-size:16px}
+#shop article small{display:block;color:#c3e5ee;font-size:12px;margin-top:3px}
+#waterCount{color:#83f0dc;font-size:11px;white-space:nowrap}
+#shop [data-buy]{background:#ffca53;color:#08263d;min-width:84px;font-size:14px;padding:8px}
+#shop [data-buy]:disabled{background:#ffffff14;color:#c3e5ee;cursor:default}
+#shopMessage{margin:12px 0 0;text-align:center;color:#83f0dc;font-size:13px}
+@media(max-height:460px),(max-width:380px){
+  #shop article{padding:6px;gap:7px;grid-template-columns:30px 1fr auto;margin-top:5px}
+  #shop article strong{font-size:14px}
+  #shop article small{font-size:11px;margin-top:1px}
+  #shop [data-buy]{min-width:70px;font-size:12px}
+  #shopMessage{margin-top:5px;font-size:12px}
 }
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
@@ -192,6 +214,27 @@ body.shore aside{display:none}
 <button id="minimap" aria-label="Minimap" aria-expanded="true"></button>
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
 <button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
+<button id="openShop" hidden aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7H17L18 18H2Z M7 9V5a3 3 0 0 1 6 0v4"/></svg>Shop</button>
+<dialog id="shop" aria-labelledby="shopTitle">
+  <h2 id="shopTitle"><small>Taxi station</small><span id="shopCash"></span>Shop</h2>
+  <form method="dialog"><button id="closeShop" aria-label="Close shop">×</button></form>
+  <article>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M15 4h10v5H15zM16 9v3l-4 5v16q0 3 3 3h10q3 0 3-3V17l-4-5V9M12 19h16M12 30h16"/><path fill="currentColor" d="M20 22q-5 6 0 6t0-6"/></svg>
+    <div><strong>Water <span id="waterCount"></span></strong><small>One bottle. Stamina recovery coming soon.</small></div>
+    <button data-buy="water" aria-label="Buy water"></button>
+  </article>
+  <article>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="4" width="22" height="32" rx="5"/><circle cx="20" cy="24" r="7"/><circle cx="20" cy="11" r="3"/><circle cx="20" cy="24" r="2"/></svg>
+    <div><strong>Wireless speaker</strong><small>For music on board. Playback coming soon.</small></div>
+    <button data-buy="speaker" aria-label="Buy wireless speaker"></button>
+  </article>
+  <article>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="4" width="20" height="11" rx="4"/><path d="M17 15v13h6V15M7 10h3M20 28v4m0 0q-10-10-13 0t13 0q10-10 13 0t-13 0"/></svg>
+    <div><strong>SUP motor</strong><small>20% more thrust on manual forward strokes.</small></div>
+    <button data-buy="motor" aria-label="Buy SUP motor"></button>
+  </article>
+  <p id="shopMessage" role="status"></p>
+</dialog>
 <dialog id="orders" aria-labelledby="orderTitle">
   <h2 id="orderTitle"><small>Taxi station</small>Choose an order</h2>
   <button id="closeOrders" aria-label="Close orders">×</button>
@@ -203,7 +246,7 @@ body.shore aside{display:none}
 <div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>
 <aside>W forward · A / D to steer · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
 <div id="receipt" role="status" hidden></div>
-<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Earnings">€0.00</strong><output aria-label="Speed" aria-live="off">0.0 m/s</output></div><button id="reset">Reset</button></div>
+<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output></div><button id="reset">Reset</button></div>
 <button class="pad" data-stroke="left" aria-label="Left stroke" aria-keyshortcuts="A ArrowLeft">
 <svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
 <span>Left<small>A  /  ←</small></span></button>

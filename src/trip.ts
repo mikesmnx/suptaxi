@@ -1,6 +1,7 @@
 import { landings, routeDistance } from './route'
 import { exitTime, type Paddleboard } from './paddling'
 
+export const startingBalance=100
 export const autoPercent=30
 // Leave the centre of each gap free for the passenger getting off.
 export const berths=landings.map(({x,z,name})=>({
@@ -46,7 +47,7 @@ export class Trip {
     this.origin=berths.reduce((best,b,i)=>distance(b)<distance(berths[best])?i:best,this.origin)
   }
   onboard=false
-  earnings=0
+  earnings=startingBalance
   private assisted=false
   auto=false
   get payout(){return this.assisted?this.fare*(100-autoPercent)/100:this.fare}

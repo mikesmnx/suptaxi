@@ -1,0 +1,61 @@
+import { stationDistance } from './route'
+import type { Paddleboard } from './paddling'
+import type { Trip } from './trip'
+
+export const atStation=(board:Paddleboard)=>stationDistance(board)<=3.25 && Math.abs(board.speed)<=.5
+
+const prices={water:2,speaker:20,motor:50}
+type Item=keyof typeof prices
+
+export class Shop {
+  water=0
+  speaker=false
+  get motor(){return this.board.motor}
+
+  constructor(private trip:Trip,private board:Paddleboard){}
+
+  canBuy(item:Item){
+    return !this.trip.onboard && !this.trip.auto && atStation(this.board) &&
+      (item==='water' || !this[item]) && this.trip.earnings>=prices[item]
+  }
+  buy(item:Item){
+    if(!this.canBuy(item))return false
+    this.trip.earnings=Math.round((this.trip.earnings-prices[item])*100)/100
+    if(item==='water')this.water++
+    else if(item==='speaker')this.speaker=true
+    else this.board.motor=true
+    return true
+  }
+}
+
+export function bindShop(dialog:HTMLDialogElement,trip:Trip,board:Paddleboard,onPurchase:(stock:Shop)=>void){
+  const stock=new Shop(trip,board)
+  const cash=dialog.querySelector('#shopCash')!
+  const message=dialog.querySelector('#shopMessage')!
+  const buttons=dialog.querySelectorAll<HTMLButtonElement>('[data-buy]')
+  const quantity=dialog.querySelector('#waterCount')!
+  function render(){
+    cash.textContent='€'+trip.earnings.toFixed(2)
+    quantity.textContent=stock.water+' aboard'
+    for(const button of buttons){
+      const item=button.dataset.buy as Item
+      const owned=item!=='water' && stock[item]
+      button.disabled=!stock.canBuy(item)
+      button.textContent=owned?(item==='motor'?'Fitted':'Owned'):'Buy €'+prices[item]
+    }
+  }
+  for(const button of buttons){
+    button.onclick=()=>{
+      const item=button.dataset.buy as Item
+      if(!dialog.open || !stock.buy(item))return
+      onPurchase(stock)
+      render()
+      message.textContent={water:'Water added',speaker:'Speaker added',motor:'Motor fitted'}[item]+' · −€'+prices[item]
+    }
+  }
+  return ()=>{
+    render()
+    message.textContent=trip.earnings<prices.water?'Complete a fare to earn more.':'Purchases last until you reload.'
+    dialog.showModal()
+  }
+}

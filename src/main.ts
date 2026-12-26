@@ -1,6 +1,8 @@
 import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
 import { Trip, berths, autoPercent } from './trip'
+import { atStation, bindShop } from './shop'
+import { boardEquipment } from './equipment'
 import { minimap } from './minimap'
 import { riders, riderQueue } from './riders'
 import { Docking, passengerRig } from './passenger'
@@ -214,7 +216,20 @@ for(let i=0;i<48;i++){
 const orders=document.querySelector<HTMLDialogElement>('#orders')!
 const orderList=document.querySelector<HTMLElement>('#orderList')!
 const cancelOrder=document.querySelector<HTMLButtonElement>('#cancelOrder')!
-const atStation=()=>stationDistance(player)<=3.25 && Math.abs(player.speed)<=.5
+const shop=document.querySelector<HTMLDialogElement>('#shop')!
+const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
+const stationMenuOpen=()=>orders.open || shop.open
+const syncEquipment=boardEquipment(sup)
+const showShop=bindShop(shop,trip,player,stock=>{
+  refreshBalance()
+  syncEquipment(stock)
+})
+shopButton.onclick=()=>{
+  if(pilot || trip.onboard || docking || paused || view>=2 || !atStation(player))return
+  enableStrokes(false)
+  paidUntil=0
+  showShop()
+}
 function cancelReservation(){
   trip.cancel()
   pilot=undefined
@@ -227,7 +242,7 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-orders.onclose=()=>enableStrokes(view<2 && !paused && !docking && !pilot)
+orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
 function showOrders(){
   enableStrokes(false)
   paidUntil=0
@@ -252,7 +267,7 @@ function showOrders(){
 }
 returnButton.onclick=()=>{
   if(trip.onboard || docking || paused || view>=2)return
-  if(!pilot && atStation())return showOrders()
+  if(!pilot && atStation(player))return showOrders()
   if(trip.reserved)return cancelReservation()
   pilot=pilot?undefined:stationPilot()
   enableStrokes(!pilot)
@@ -281,6 +296,8 @@ autoButton.onclick=()=>{
 const balance=document.querySelector('#balance')!
 const receipt=document.querySelector<HTMLElement>('#receipt')!
 let dockedAt=-10,paidUntil=0
+function refreshBalance(){balance.textContent='€'+trip.earnings.toFixed(2)}
+refreshBalance()
 function finishArrival(){
   const {origin,destination,payout,fare}=trip
   if(!trip.dropOff(player))return
@@ -290,7 +307,7 @@ function finishArrival(){
   if(previous)previous.root.visible=false
   walkers[destination]=passengers[origin]
   passengers[origin]=nextPassenger()
-  balance.textContent='€'+trip.earnings.toFixed(2)
+  refreshBalance()
   receipt.textContent=(payout<fare?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
   paidUntil=time+3.5
 }
@@ -328,7 +345,8 @@ function guide(){
   const offerPickup=trip.reserved && (trip.auto || status==='away')
   autoButton.hidden=(!trip.onboard && !offerPickup) || !!docking || paused || view>=2
   returnButton.hidden=trip.onboard || !!docking || paused || view>=2
-  const browse=!pilot && atStation()
+  const browse=!pilot && atStation(player)
+  shopButton.hidden=returnButton.hidden || !browse
   const action=returning?'Take over':browse?(trip.reserved?'Change order':'View orders'):
     trip.reserved?'Cancel order':'Auto to station'
   if(returnButton.textContent!==action){
@@ -365,7 +383,7 @@ for(const type of ['pointermove','wheel','click','resize']){
 }
 function frame(now:number){
   requestAnimationFrame(frame)
-  if(view===3 || ((paused||orders.open||view===2)&&!dirty)){previous=now;return}
+  if(view===3 || ((paused||stationMenuOpen()||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){
     scene.fog=null
@@ -378,10 +396,10 @@ function frame(now:number){
     previous=now
     return
   }
-  const realDt=paused||orders.open?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  const realDt=paused||stationMenuOpen()?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   const dt=view<2?playback.advance(realDt,pilot):realDt
   time+=dt
-  if(view<2 && !paused && !orders.open){
+  if(view<2 && !paused && !stationMenuOpen()){
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
     if(docking){
       if(docking.advance(dt,player,trip.target)){

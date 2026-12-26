@@ -748,6 +748,56 @@ export function taxiPontoon(){
   return complete()
 }
 
+// Accessories use board-local coordinates. The aft cargo cords are at y=.23.
+export function waterBottle(){
+  const ring=(y:number,h:number,r:number,color:number)=>
+    sweep([0,y,0],[0,y+h,0],[[0,0],[0,r],[1,r],[1,0]],color,16)
+  ring(0,.045,.059,0x16344b)
+  sweep([0,.034,0],[0,.315,0],[[0,.049],[.08,.054],[.7,.054],[.83,.049],[.94,.027],[1,.027]],0x25cafa,16)
+  ring(.107,.088,.055,0xf5ffff)
+  ring(.121,.042,.056,0x1368ba)
+  ring(.214,.008,.055,0x9feaff)
+  ring(.235,.008,.055,0x9feaff)
+  ring(.31,.035,.035,0x084f9f)
+  return complete()
+}
+
+export function wirelessSpeaker(){
+  const shell=0x102336,trim=0xff8528
+  box(0,.103,0,.32,.196,.146,shell)
+  for(const s of [-1,1]){
+    box(s*.151,.105,0,.021,.205,.157,trim)
+    box(s*.092,.232,0,.018,.072,.026,shell)
+    const x=s*.074
+    sweep([x,.104,.072],[x,.104,.098],[[0,.071],[.55,.071],[.65,.057]],0x7393a4,24)
+    sweep([x,.104,.086],[x,.104,.1],[[0,.058],[.55,.051],[.1,.024],[.7,.018],[1,0]],0x081523,24)
+    oval(x,.104,.099,.016,.016,.006,trim)
+  }
+  box(0,.263,0,.201,.02,.027,shell)
+  box(0,.205,.046,.067,.009,.014,0x48ffd2)
+  return complete()
+}
+
+export function supMotor(){
+  const navy=0x132b42,gold=0xffbc22
+  // A clamp over the tail handle supports the drive leg and submerged pod.
+  box(0,.228,1.746,.245,.054,.137,navy)
+  box(0,.263,1.872,.086,.055,.328,0x465b6b)
+  sweep([0,-.153,2.035],[0,.317,2.035],[[0,.031],[1,.031]],navy)
+  sweep([0,-.15,1.77],[0,-.15,2.087],[[0,0],[.15,.058],[.81,.062],[1,.039],[1,0]],navy)
+  sweep([0,-.15,2.051],[0,-.15,2.1],[[0,.119],[1,.119],[1,.101],[0,.101]],gold,24)
+  for(let i=0;i<3;i++){
+    const a=2*PI*i/3
+    sweep([0,-.15,2.076],[.097*cos(a),-.15+.097*sin(a),2.076],[[0,.01],[.7,.024],[1,0]],0x83939b)
+  }
+  sweep([0,.248,1.86],[0,.422,1.86],[[0,.082,.14],[.24,.125,.186],[.78,.125,.186],[1,.098,.15],[1,0]],navy,24)
+  sweep([0,.311,1.86],[0,.43,1.86],[[0,.129,.19],[.62,.129,.19],[1,.1,.152],[1,0]],gold,24)
+  box(0,.431,1.86,.092,.008,.139,navy)
+  for(let i=0;i<3;i++)box(0,.437,1.83+i*.03,.062,.006,.014,0x4effc8)
+  for(let i=-1;i<=1;i++)box(i*.028,.35,2.048,.013,.047,.009,navy)
+  return complete()
+}
+
 export function board(){
   // Rounded inflatable rail, tapered nose, raised traction pad.
   const point=(i:number,y:number,r:number):V=>{

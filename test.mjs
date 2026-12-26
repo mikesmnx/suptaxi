@@ -6,11 +6,41 @@ import assert from 'node:assert/strict'
 // Intersect the actual deck triangles with a 2.5 m boarding gap and a
 // 10 m run of unobstructed water beyond the front edge of each landing.
 const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false},appType:'custom'})
+const {Trip,berths,startingBalance}=await vite.ssrLoadModule('/src/trip.ts')
+const balanceAfter=amount=>'€'+(startingBalance+amount).toFixed(2)
 try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
-  const {Trip,berths}=await vite.ssrLoadModule('/src/trip.ts')
   const {AutoClock,autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
   const {station,stationBerth,stationDistance,waitingBoards}=await vite.ssrLoadModule('/src/route.ts')
+  const {Shop}=await vite.ssrLoadModule('/src/shop.ts')
+  {
+    const trip=new Trip(),board=new Paddleboard(),shop=new Shop(trip,board)
+    trip.earnings=74.8
+    assert(!shop.buy('motor'))
+    Object.assign(board,stationBerth)
+    board.speed=1
+    assert(!shop.buy('speaker'))
+    board.speed=0
+    assert(shop.buy('motor') && !shop.buy('motor'))
+    assert(shop.buy('speaker') && !shop.buy('speaker'))
+    assert(shop.buy('water') && shop.buy('water') && !shop.buy('water'))
+    assert.equal(trip.earnings,.8)
+    board.reset()
+    trip.reset()
+    assert(shop.motor && shop.speaker && shop.water===2)
+    for(const mode of ['manual','reverse','auto']){
+      const plain=new Paddleboard()
+      board.reset()
+      for(const b of [board,plain]){
+        if(mode==='manual')b.press('w','both')
+        if(mode==='reverse')b.backstroke('left')
+        b.advance(.6,mode==='auto'?()=>({side:'left',yaw:0,power:1}):undefined)
+      }
+      assert(Math.abs(board.speed-plain.speed*(mode==='manual'?1.2:1))<1e-8)
+      assert.equal(board.heading,plain.heading)
+    }
+    console.log('Station-only sales, funds, inventory, reset and manual motor assist passed')
+  }
   // Compare movement and stroke timing at equal game time. Fast-forwarding
   // must never change physical speed, even at the top of the ramp.
   for(const fps of [10,30,120])for(const empty of [true,false]){
@@ -76,7 +106,7 @@ try{
     }
     assert(order.dropOff(board),'Auto stalled from '+x+' at '+JSON.stringify(board))
     assert(!order.auto && !order.dropOff(board))
-    assert.equal(order.earnings,16.8)
+    assert.equal(order.earnings,startingBalance+16.8)
     assert.equal(order.payout,24)
     console.log('Auto from',x,z,'in',Math.round(t),'s')
   }
@@ -96,7 +126,7 @@ try{
     const fare=trip.fare
     trip.toggleAuto()
     let pilot=autoPilot(trip.target)
-    assert.equal(trip.earnings,0)
+    assert.equal(trip.earnings,startingBalance)
     for(let i=0;i<1800 && !trip.stopAtPickup(board);i++){
       if(i===90 && paidAuto){
         trip.toggleAuto()
@@ -112,13 +142,13 @@ try{
     assert.equal(trip.origin,origin)
     assert.equal(board.speed,0)
     board.advance(1)
-    assert.equal(trip.earnings,0)
+    assert.equal(trip.earnings,startingBalance)
     assert(trip.board(board))
     assert.equal(trip.payout,fare)
     if(paidAuto)trip.toggleAuto()
     Object.assign(board,{x:trip.target.x,z:trip.target.z+2.06})
     assert(trip.dropOff(board))
-    assert.equal(trip.earnings,paidAuto?fare*70/100:fare)
+    assert.equal(trip.earnings,startingBalance+(paidAuto?fare*70/100:fare))
   }
   console.log('Free Auto to all pickups, takeover, full manual and 70% assisted payouts passed')
   const reserved=new Trip(),candidate=new Paddleboard()
@@ -144,7 +174,7 @@ try{
   assert.deepEqual(reserved.orders(candidate),[])
   Object.assign(candidate,{x:reserved.target.x,z:reserved.target.z+2.06})
   assert(reserved.dropOff(candidate))
-  assert.equal(reserved.earnings,offer.fare)
+  assert.equal(reserved.earnings,startingBalance+offer.fare)
   assert.notEqual(reserved.orders(candidate).find(o=>o.origin===3).destination,offer.destination)
   reserved.reserve(2)
   reserved.reset()
@@ -218,7 +248,7 @@ try{
     assert(!trip.onboard)
     for(let i=0;i<240;i++)assert(!trip.dropOff(taxi))
     assert.equal(trip.status(taxi),'ready')
-    assert.equal(trip.earnings,24*n)
+    assert.equal(trip.earnings,startingBalance+24*n)
     if(n===1){
       assert.equal(trip.origin,0)
       assert(trip.board(taxi))
@@ -264,12 +294,12 @@ try{
       assert(!blocked(board.x,board.z))
       assert(passenger.root.position.distanceTo(previous)<.1,'jump while disembarking')
       previous.copy(passenger.root.position)
-      assert.equal(fare.earnings,0)
+      assert.equal(fare.earnings,startingBalance)
       if(done){
         assert(previous.distanceTo(new Vector3(pier.x,1.38,pier.z-.135))<1e-6)
         assert(fare.dropOff(board))
         assert(!fare.dropOff(board))
-        assert.equal(fare.earnings,24)
+        assert.equal(fare.earnings,startingBalance+24)
         break
       }
       assert(i<270)
@@ -292,6 +322,19 @@ try{
     assert(bounds.min.y>.16 && bounds.max.y<1.32 && bounds.min.z> -1.75)
     return bounds
   })
+  const {boardEquipment}=await vite.ssrLoadModule('/src/equipment.ts')
+  const cargo=new Group(),sync=boardEquipment(cargo)
+  sync({water:0,speaker:false,motor:false})
+  assert.equal(cargo.children.length,0)
+  sync({water:1,speaker:false,motor:false})
+  assert.equal(cargo.children[0].name,'Water bottle')
+  for(let water=2;water<=6;water++)sync({water,speaker:true,motor:true})
+  assert.equal(cargo.children.length,6)
+  const gear=cargo.children.map(item=>new Box3().setFromObject(item,true))
+  for(const box of gear){
+    assert(seatedBounds.every(rider=>!rider.intersectsBox(box)))
+    for(const [,x,y,z] of soles)assert(box.distanceToPoint(new Vector3(x,y,z))>.04)
+  }
   const sample=new Vector3()
   const paddle=group.getObjectByName('Paddle'),shaft=new Vector3()
   const torso=group.getObjectByName('Torso')
@@ -317,6 +360,7 @@ try{
         const radius=d>paddleLength*.7?.11:.02
         const gap=Math.hypot(p.x+shaft.x*d,p.z+shaft.z*d+.946)
         sample.copy(p).addScaledVector(shaft,d)
+        assert(gear.every(box=>box.distanceToPoint(sample)>radius),'paddle crossed board equipment')
         for(const [j,box] of seatedBounds.entries()){
           assert(box.distanceToPoint(sample)>radius,'paddle near '+riders[j].style)
         }
@@ -541,6 +585,7 @@ try{
           player.heading=followHeading=0
           player.speed=0
         }
+        window.equipment=()=>sup.children.filter(p=>p.visible && ['Water bottle','Wireless speaker','SUP motor'].includes(p.name)).map(p=>p.name)
         window.faces=()=>({
           waiting:passengers.map(p=>p.root.name),
           walking:walkers.map(p=>p?.root.name),
@@ -587,6 +632,8 @@ try{
     await touch.goto(west.resolvedUrls.local[0])
     await touch.waitForFunction(()=>window.approachWest)
     const stationButton=touch.locator('#station')
+    const openShop=touch.locator('#openShop'),shop=touch.locator('#shop')
+    assert(await openShop.isHidden())
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Taxi station'))
@@ -603,9 +650,13 @@ try{
     await touch.waitForFunction(()=>document.querySelector('#receipt').textContent.includes('Taxi station'))
     assert(await touch.locator('.pad').first().isEnabled())
     assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
-    assert.equal(await touch.locator('#balance').textContent(),'€0.00')
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(0))
     await touch.screenshot({path:'station.png'})
     assert.equal(await stationButton.textContent(),'View orders')
+    await openShop.tap()
+    assert.equal(await shop.locator('#shopCash').textContent(),balanceAfter(0))
+    assert.equal(await shop.locator('[data-buy]:enabled').count(),[2,20,50].filter(cost=>cost<=startingBalance).length)
+    await touch.locator('#closeShop').tap()
     const list=touch.locator('#orderList button')
     for(const [width,height] of [[390,844],[320,568],[568,320],[844,390]]){
       await touch.setViewportSize({width,height})
@@ -650,7 +701,7 @@ try{
     await begin()
     await touch.locator('#reset').tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up'))
-    assert.equal(await touch.locator('#balance').textContent(),'€0.00')
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(0))
     await begin()
     await touch.waitForFunction(()=>window.transferTime()>2.95)
     await touch.locator('#pause').tap()
@@ -658,9 +709,9 @@ try{
     assert(frozenAt>0)
     await touch.screenshot({path:'disembarking.png'})
     assert.equal(await touch.evaluate(()=>window.transferTime()),frozenAt)
-    assert.equal(await touch.locator('#balance').textContent(),'€0.00')
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(0))
     await touch.locator('#pause').tap()
-    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€24.00')
+    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(24))
     assert.match(await touch.locator('#goal').textContent(),/Pick up/)
     assert(await touch.locator('#receipt').isVisible())
     assert(await touch.locator('.pad').first().isEnabled())
@@ -677,7 +728,7 @@ try{
     await touch.screenshot({path:'walkway.png'})
     await touch.locator('#reset').tap()
     assert.equal(await touch.evaluate(()=>window.walkTime()),-1)
-    assert.equal(await touch.locator('#balance').textContent(),'€24.00')
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(24))
     const auto=touch.locator('#auto')
     assert(await auto.isHidden())
     await touch.evaluate(()=>window.autoWest())
@@ -689,8 +740,8 @@ try{
     await touch.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>.5)
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
     assert(await auto.isHidden())
-    assert.equal(await touch.locator('#balance').textContent(),'€24.00')
-    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€40.80')
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(24))
+    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(40.8))
     assert.match(await touch.locator('#receipt').textContent(),/16\.80/)
     await touch.screenshot({path:'auto-paid.png'})
     const pickup=touch.locator('#pickup')
@@ -707,7 +758,7 @@ try{
     await touch.screenshot({path:'return-order.png'})
     await touch.evaluate(()=>window.nearDestination())
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
-    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€64.80')
+    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(64.8))
     assert.match(await pickup.textContent(),/Palm pier.*111 m.*€15/)
     const afterReturn=await touch.evaluate(()=>window.faces())
     assert.equal(afterReturn.walking[1],beforeReturn.waiting[0])
@@ -718,7 +769,7 @@ try{
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Palm pier'))
     assert.match(await auto.textContent(),/30%.*4\.50/)
     await touch.evaluate(()=>window.nearDestination())
-    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€79.80')
+    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(79.8))
     assert.match(await pickup.textContent(),/Bay pier.*268 m.*€31/)
     assert.equal(await touch.locator('#minimap .destination').count(),0)
     assert.equal(await touch.locator('#minimap .pier').count(),4)
@@ -763,14 +814,52 @@ try{
     await pickup.waitFor({state:'visible',timeout:90000})
     assert(await auto.isHidden())
     assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
-    assert.equal(await touch.locator('#balance').textContent(),'€79.80')
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(79.8))
     assert.match(await pickup.textContent(),/Bay pier.*€31/)
     await pickup.tap()
     await auto.waitFor({state:'visible'})
     assert.match(await auto.textContent(),/30%.*9\.30/)
     await touch.evaluate(()=>window.nearDestination())
-    await touch.waitForFunction(()=>document.querySelector('#balance').textContent==='€110.80')
+    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(110.8))
     console.log('Free pickup, cancellation, portrait and landscape takeover and full manual fare passed')
+    assert(await openShop.isHidden())
+    await touch.locator('#reset').tap()
+    await touch.evaluate(()=>window.nearStation())
+    await stationButton.tap()
+    await openShop.tap()
+    assert(await touch.locator('.pad').first().isDisabled())
+    for(const [width,height] of [[320,568],[568,320],[390,844],[844,390]]){
+      await touch.setViewportSize({width,height})
+      assert(await shop.evaluate(el=>el.scrollWidth<=el.clientWidth && [...el.querySelectorAll('button')].every(b=>{
+        const r=b.getBoundingClientRect()
+        return r.height>=44 && r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth
+      })),'shop must fit '+width)
+      await touch.screenshot({path:'shop-'+width+'.png'})
+    }
+    const buy=item=>shop.locator('[data-buy='+item+']')
+    await buy('water').tap()
+    await buy('water').tap()
+    assert.equal(await shop.locator('#waterCount').textContent(),'2 aboard')
+    await buy('speaker').tap()
+    assert(await buy('speaker').isDisabled())
+    await touch.setViewportSize({width:390,height:844})
+    await buy('motor').tap()
+    assert(await buy('motor').isDisabled())
+    assert.equal(await shop.locator('#shopCash').textContent(),balanceAfter(36.8))
+    await touch.screenshot({path:'shop-owned.png'})
+    await touch.locator('#closeShop').tap()
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(36.8))
+    await touch.waitForFunction(()=>!document.querySelector('.pad').disabled)
+    await openShop.tap()
+    assert(await buy('motor').isDisabled())
+    await touch.keyboard.press('Escape')
+    await touch.evaluate(()=>window.nearStation())
+    await openShop.waitFor({state:'hidden'})
+    await touch.locator('#reset').tap()
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('9 m'))
+    assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle','Wireless speaker','SUP motor'])
+    await touch.screenshot({path:'board-equipped.png'})
+    console.log('Shop purchases and touch layouts passed')
     const lineup=await touch.evaluate(()=>window.lineup())
     await writeFile('passengers.png',Buffer.from(lineup.split(',')[1],'base64'))
     await touch.close()
@@ -784,7 +873,7 @@ try{
   await page.waitForTimeout(1000)
   assert.deepEqual(errors,[])
   const shot=async name=>page.screenshot({path:name+'.png'})
-  assert.equal(await page.locator('#balance').textContent(),'€0.00')
+  assert.equal(await page.locator('#balance').textContent(),balanceAfter(0))
   const start=await shot('board')
   await page.keyboard.down('w')
   await page.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>1.7)

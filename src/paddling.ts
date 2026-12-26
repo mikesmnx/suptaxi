@@ -47,6 +47,7 @@ export function blocked(x:number,z:number){
 }
 
 export class Paddleboard {
+  motor=false
   x=0
   z=0
   heading=startHeading
@@ -171,7 +172,8 @@ export class Paddleboard {
       const phase=(t-catchTime)/(exitTime-catchTime)
       const force=6*phase*(1-phase)*step/(exitTime-catchTime)
       const impulse=(this.guided?.power??(this.reverse?-1:1))*force
-      this.speed=Math.max(-4.5,Math.min(4.5,this.speed+thrust*impulse))
+      const assist=this.motor && !this.guided && !this.reverse?1.2:1
+      this.speed=Math.max(-4.5,Math.min(4.5,this.speed+thrust*impulse*assist))
       // A sweep turns the SUP only while the blade is submerged.
       if(this.guided)this.heading+=this.guided.yaw*force
       else if(!this.straight)this.turn+=(this.side==='left'?1.12:-1.12)*impulse*this.steering

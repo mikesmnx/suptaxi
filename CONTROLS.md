@@ -22,6 +22,12 @@ All Auto modes **fast-forward game time** from 1× to 4× over five real seconds
 
 **Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards and hands control back to you. The other paddlers stay at the station. They do not claim orders. Tap **Take over** to interrupt the return and regain pickup controls.
 
+You start with €100 for testing. **Shop** opens at the station when the empty board is within 3.25 metres of the berth and moving at 0.5 m/s or less. Shopping pauses travel. Tap a price to buy, then close with × or Escape. The shop disappears when you leave. Purchased gear appears behind your feet. The deck holds up to four visible bottles alongside the speaker, and the motor mounts on the tail. The shop tracks the full bottle count. Purchases and the remaining balance survive Reset and clear on reload.
+
+- **Water (€2)** adds one bottle per purchase. Drinking it will restore stamina when #24 lands.
+- **Wireless speaker (€20)** adds one speaker to your equipment. Music playback is planned for #26.
+- **SUP motor (€50)** fits automatically and adds 20% thrust to manual forward strokes. Steering, reverse and Auto are unchanged.
+
 **View orders** appears when you slow to 0.5 m/s or less within 3.25 metres of the station berth. The list pauses paddling and sorts offers by distance to pickup. Each row shows the pickup and destination, the distance to the passenger, the trip length and the full fare. Tap a row to reserve it. Close the list with × or Escape to keep your current selection.
 
 Use **Change order** at the station to switch or cancel. Paddle to the highlighted pickup and tap the boarding prompt or press **E**. The marker stays on the reserved pier until you board or select **Cancel order**. Canceling is free and restores nearby pickups and **Auto to station**.
