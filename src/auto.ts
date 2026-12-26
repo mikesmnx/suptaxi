@@ -4,27 +4,36 @@ import { stationBerth, stationDistance } from './route'
 type Point={x:number,z:number}
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 
-// Integrate a smooth 1x -> 4x playback ramp over five real seconds.
+// Integrate a smooth 1x -> 6x playback ramp over five real seconds.
 // One clock drives the physical simulation and all scene animations.
-const maxRate=4
+const maxRate=6
+const rampSeconds=5
+const approachMetres=8
+const smooth=(t:number)=>t*t*(3-2*t)
 const integral=(t:number)=>t+(maxRate-1)*(t**3-.5*t**4)
 export class AutoClock {
   private pilot?:ReturnType<typeof autoPilot>
   private elapsed=0
   rate=1
-  advance(seconds:number,pilot?:ReturnType<typeof autoPilot>){
+  advance(seconds:number,board:Point,pilot?:ReturnType<typeof autoPilot>){
     if(this.pilot!==pilot){
       this.pilot=pilot
       this.elapsed=0
       this.rate=1
     }
     if(!pilot)return seconds
-    const ramp=Math.min(seconds,5-this.elapsed)
-    const start=this.elapsed/5
+    if(seconds===0)return 0
+    const ramp=Math.min(seconds,rampSeconds-this.elapsed)
+    const start=this.elapsed/rampSeconds
     this.elapsed+=ramp
-    const end=this.elapsed/5
-    this.rate=1+(maxRate-1)*end*end*(3-2*end)
-    return 5*(integral(end)-integral(start))+maxRate*(seconds-ramp)
+    const end=this.elapsed/rampSeconds
+    // Ease playback back toward real time at the actual stopping point.
+    // The pilot still handles braking in simulation time.
+    const remaining=Math.min(1,distance(board,pilot.berth)/approachMetres)
+    const limit=1+(maxRate-1)*smooth(remaining)
+    this.rate=Math.min(limit,1+(maxRate-1)*smooth(end))
+    const elapsed=rampSeconds*(integral(end)-integral(start))+maxRate*(seconds-ramp)
+    return Math.min(elapsed,limit*seconds)
   }
 }
 
@@ -87,7 +96,7 @@ export function stopAtStation(board:Paddleboard){
 function navigate(berth:Point,approach:Point,align:boolean){
   let path:Point[]|undefined
   let strokes=0
-  return (board:Paddleboard):AutoStroke|undefined=>{
+  const steer=(board:Paddleboard):AutoStroke|undefined=>{
     if(!path || board.contact){
       // Brake a moving takeover with a counterstroke. Match the speed
       // expected at mid-pull so the blade doesn't reverse the board.
@@ -126,4 +135,5 @@ function navigate(berth:Point,approach:Point,align:boolean){
     if(power<.025)return
     return {side:strokes++%6<3?'left':'right',yaw,power:Math.min(1,power)}
   }
+  return Object.assign(steer,{berth})
 }

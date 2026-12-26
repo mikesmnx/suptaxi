@@ -50,8 +50,11 @@ try{
     for(const board of [manual,auto])Object.assign(board,{x:empty?station.x:pier.x,z:94,heading:0})
     manual.press('KeyW','both')
     let simulated=0
-    for(let i=1;i<=6*fps;i++){
-      const dt=clock.advance(1/fps,pilot)
+    // The station is closer than the pier. Compare only the straight run
+    // before the station pilot starts feathering strokes for the stop.
+    const cruiseSeconds=empty?4:6
+    for(let i=1;i<=cruiseSeconds*fps;i++){
+      const dt=clock.advance(1/fps,auto,pilot)
       simulated+=dt
       manual.advance(dt)
       auto.advance(dt,pilot)
@@ -59,17 +62,35 @@ try{
       assert.equal(auto.strokeAge,manual.strokeAge)
       assert.equal(auto.z,manual.z)
       if(i===2.5*fps){
-        assert.equal(clock.advance(0,pilot),0)
-        assert(Math.abs(clock.rate-2.5)<1e-8)
+        assert.equal(clock.advance(0,auto,pilot),0)
+        assert(Math.abs(clock.rate-3.5)<1e-8)
       }
-      if(i===5*fps)assert(Math.abs(simulated-12.5)<1e-8)
+      if(i===5*fps)assert(Math.abs(simulated-17.5)<1e-8)
     }
-    assert(Math.abs(simulated-16.5)<1e-8 && clock.rate===4)
-    assert.equal(clock.advance(.05),.05)
+    if(!empty)assert(Math.abs(simulated-23.5)<1e-8 && clock.rate===6)
+    assert.equal(clock.advance(.05,auto),.05)
     assert.equal(clock.rate,1)
-    assert(clock.advance(.05,pilot)<.051)
+    assert(clock.advance(.05,auto,pilot)<.051)
   }
-  console.log('Both Auto clocks reach 4x with unchanged SUP speed and stroke physics')
+  console.log('Auto reaches 6x with unchanged SUP speed and stroke physics')
+  for(const fps of [10,30,120])for(const metres of [3,53]){
+    for(const pilot of [stationPilot(),autoPilot(berths[1].pickup),autoPilot(berths[1].arrival)]){
+      const board=new Paddleboard(),clock=new AutoClock()
+      Object.assign(board,{x:pilot.berth.x,z:pilot.berth.z+metres,heading:0})
+      let peak=1
+      for(let i=0;i<30*fps && board.z-pilot.berth.z>.4;i++){
+        const dt=clock.advance(1/fps,board,pilot)
+        const rate=clock.rate
+        peak=Math.max(peak,rate)
+        assert(rate>=1 && rate<=6)
+        board.advance(dt,pilot)
+        assert(!board.contact && board.z>=pilot.berth.z)
+      }
+      assert(board.z-pilot.berth.z<=.4 && clock.rate<1.1)
+      assert(metres===3?peak<2.6:peak===6,'peak '+peak+' at '+metres+' m, '+fps+' fps')
+    }
+  }
+  console.log('Auto eases into short and long approaches at 10, 30 and 120 fps')
   assert(blocked(station.x,station.z))
   for(const p of waitingBoards)assert(blocked(p.x,p.z))
   for(const {x,z} of [{x:0,z:0},...berths.map(b=>({x:b.arrival.x,z:b.arrival.z+2.06})),
@@ -77,7 +98,7 @@ try{
     const board=new Paddleboard(),pilot=stationPilot(),clock=new AutoClock()
     Object.assign(board,{x,z})
     for(let i=0;i<3500 && !stopAtStation(board);i++){
-      board.advance(clock.advance(.1,pilot),pilot)
+      board.advance(clock.advance(.1,board,pilot),pilot)
       assert(!board.contact,'station collision from '+x+' at '+board.x+','+board.z)
     }
     assert(stationDistance(board)<=.4 && board.speed===0,'missed station from '+x+' at '+JSON.stringify(board))
@@ -100,7 +121,7 @@ try{
     assert.equal(order.payout,16.8)
     let t=0
     for(;t<375 && order.status(board)!=='ready';t+=dt){
-      board.advance(clock.advance(dt,pilot),pilot)
+      board.advance(clock.advance(dt,board,pilot),pilot)
       assert(!board.contact,'Auto collision from '+x+' at '+board.x+','+board.z)
       assert(!blocked(board.x,board.z))
     }
@@ -131,11 +152,11 @@ try{
       if(i===90 && paidAuto){
         trip.toggleAuto()
         assert(!trip.auto && trip.reserved)
-        board.advance(clock.advance(.2))
+        board.advance(clock.advance(.2,board))
         trip.toggleAuto()
         pilot=autoPilot(trip.target)
       }
-      board.advance(clock.advance(.1,pilot),pilot)
+      board.advance(clock.advance(.1,board,pilot),pilot)
       assert(!board.contact,'pickup collision at '+origin+' '+JSON.stringify(board))
     }
     assert(!trip.auto && trip.reserved,'pickup stalled at '+origin+' '+JSON.stringify(board))
@@ -203,7 +224,7 @@ try{
       assert.equal(order.payout,fare*70/100)
       const pilot=autoPilot(order.target),clock=new AutoClock()
       for(let i=0;i<1500 && order.status(board)!=='ready';i++){
-        board.advance(clock.advance(.1,pilot),pilot)
+        board.advance(clock.advance(.1,board,pilot),pilot)
         assert(!board.contact,'Auto collision '+origin+' to '+destination)
       }
       assert.equal(order.status(board),'ready')
@@ -795,7 +816,7 @@ try{
     await stationButton.tap()
     await list.filter({hasText:'Palm pier → Bay pier'}).tap()
     await auto.tap()
-    await touch.waitForFunction(()=>document.querySelector('#fastForward span').textContent==='4×')
+    await touch.waitForFunction(()=>document.querySelector('#fastForward span').textContent==='6×')
     for(const [width,height] of [[568,320],[390,844]]){
       await touch.setViewportSize({width,height})
       assert.match(await auto.textContent(),/Free.*Take over/)
@@ -1090,8 +1111,8 @@ try{
     await auto.tap()
     await phone.waitForFunction(()=>document.querySelector('canvas').dataset.blade!=='dry')
     assert(await left.isDisabled())
-    await phone.waitForFunction(()=>document.querySelector('#fastForward span').textContent==='4×',null,{timeout:30000})
-    assert.equal((await phone.locator('#fastForward div').textContent()).trim(),'FAST FORWARD4×')
+    await phone.waitForFunction(()=>document.querySelector('#fastForward span').textContent==='6×',null,{timeout:30000})
+    assert.equal((await phone.locator('#fastForward div').textContent()).trim(),'FAST FORWARD6×')
     assert(parseFloat(await phone.locator('output').textContent())<=4.5)
     assert(await phone.evaluate(()=>{
       const badge=document.querySelector('#fastForward div').getBoundingClientRect()

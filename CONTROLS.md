@@ -18,7 +18,7 @@ Each pier rotates through the other three destinations as you complete its order
 
 The **minimap** keeps the coast at the top, with west on the left. The white arrow shows your position and heading. The turquoise square marks the taxi station. While a passenger is aboard, a gold ring and dashed line point to the destination. Tap the map to collapse it and **Map +** to reopen it. The full **Route** and **Overhead** views keep north at the top.
 
-All Auto modes **fast-forward game time** from 1× to 4× over five real seconds. At 4×, one real second advances the game by four seconds. The speedometer still reports metres per in-game second. Pause freezes the ramp. Taking over, docking or reaching the station restores normal playback.
+All Auto modes **fast-forward game time** from 1× to 6× over five real seconds. Playback eases back toward 1× within eight metres of the stop. Short trips may never reach 6×. Restarting Auto begins a fresh ramp. The speedometer still reports metres per in-game second. Pause freezes the ramp. Taking over, docking or reaching the station restores normal playback.
 
 **Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards and hands control back to you. The other paddlers stay at the station. They do not claim orders. Tap **Take over** to interrupt the return and regain pickup controls.
 

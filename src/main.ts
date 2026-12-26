@@ -412,7 +412,7 @@ function frame(now:number){
     return
   }
   const realDt=paused||stationMenuOpen()?0:Math.min(.1,Math.max(0,(now-previous)/1000))
-  const dt=view<2?playback.advance(realDt,pilot):realDt
+  const dt=view<2?playback.advance(realDt,player,pilot):realDt
   time+=dt
   if(view<2 && !paused && !stationMenuOpen()){
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
