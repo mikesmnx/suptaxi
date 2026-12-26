@@ -4,6 +4,30 @@ import { stationBerth, stationDistance } from './route'
 type Point={x:number,z:number}
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 
+// Integrate a smooth 1x -> 4x playback ramp over five real seconds.
+// One clock drives the physical simulation and all scene animations.
+const maxRate=4
+const integral=(t:number)=>t+(maxRate-1)*(t**3-.5*t**4)
+export class AutoClock {
+  private pilot?:ReturnType<typeof autoPilot>
+  private elapsed=0
+  rate=1
+  advance(seconds:number,pilot?:ReturnType<typeof autoPilot>){
+    if(this.pilot!==pilot){
+      this.pilot=pilot
+      this.elapsed=0
+      this.rate=1
+    }
+    if(!pilot)return seconds
+    const ramp=Math.min(seconds,5-this.elapsed)
+    const start=this.elapsed/5
+    this.elapsed+=ramp
+    const end=this.elapsed/5
+    this.rate=1+(maxRate-1)*end*end*(3-2*end)
+    return 5*(integral(end)-integral(start))+maxRate*(seconds-ramp)
+  }
+}
+
 function clear(a:Point,b:Point){
   const n=Math.ceil(distance(a,b)*4)
   for(let i=1;i<=n;i++){

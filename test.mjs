@@ -9,16 +9,45 @@ const vite=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server
 try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
   const {Trip,berths}=await vite.ssrLoadModule('/src/trip.ts')
-  const {autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
+  const {AutoClock,autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
   const {station,stationDistance,waitingBoards}=await vite.ssrLoadModule('/src/route.ts')
+  // Compare movement and stroke timing at equal game time. Fast-forwarding
+  // must never change physical speed, even at the top of the ramp.
+  for(const fps of [10,30,120])for(const empty of [true,false]){
+    const clock=new AutoClock(),manual=new Paddleboard(),auto=new Paddleboard()
+    const pier=berths[1].arrival
+    const pilot=empty?stationPilot():autoPilot(pier)
+    for(const board of [manual,auto])Object.assign(board,{x:empty?station.x:pier.x,z:94,heading:0})
+    manual.press('KeyW','both')
+    let simulated=0
+    for(let i=1;i<=6*fps;i++){
+      const dt=clock.advance(1/fps,pilot)
+      simulated+=dt
+      manual.advance(dt)
+      auto.advance(dt,pilot)
+      assert.equal(auto.speed,manual.speed)
+      assert.equal(auto.strokeAge,manual.strokeAge)
+      assert.equal(auto.z,manual.z)
+      if(i===2.5*fps){
+        assert.equal(clock.advance(0,pilot),0)
+        assert(Math.abs(clock.rate-2.5)<1e-8)
+      }
+      if(i===5*fps)assert(Math.abs(simulated-12.5)<1e-8)
+    }
+    assert(Math.abs(simulated-16.5)<1e-8 && clock.rate===4)
+    assert.equal(clock.advance(.05),.05)
+    assert.equal(clock.rate,1)
+    assert(clock.advance(.05,pilot)<.051)
+  }
+  console.log('Both Auto clocks reach 4x with unchanged SUP speed and stroke physics')
   assert(blocked(station.x,station.z))
   for(const p of waitingBoards)assert(blocked(p.x,p.z))
   for(const {x,z} of [{x:0,z:0},...berths.map(b=>({x:b.arrival.x,z:b.arrival.z+2.06})),
     {x:station.x,z:station.z-7},{x:station.x+22,z:station.z+19},{x:311,z:-46}]){
-    const board=new Paddleboard(),pilot=stationPilot()
+    const board=new Paddleboard(),pilot=stationPilot(),clock=new AutoClock()
     Object.assign(board,{x,z})
     for(let i=0;i<3500 && !stopAtStation(board);i++){
-      board.advance(.1,pilot)
+      board.advance(clock.advance(.1,pilot),pilot)
       assert(!board.contact,'station collision from '+x+' at '+board.x+','+board.z)
     }
     assert(stationDistance(board)<=.4 && board.speed===0,'missed station from '+x+' at '+JSON.stringify(board))
@@ -34,14 +63,14 @@ try{
     if(x===-72)board.speed=3.1
     if(x===-183)board.speed=-1.7
     assert(!blocked(x,z),'invalid start '+x)
-    const pilot=autoPilot(order.target)
+    const pilot=autoPilot(order.target),clock=new AutoClock()
     order.toggleAuto()
     order.toggleAuto()
     order.toggleAuto()
     assert.equal(order.payout,16.8)
     let t=0
     for(;t<375 && order.status(board)!=='ready';t+=dt){
-      board.advance(dt,pilot)
+      board.advance(clock.advance(dt,pilot),pilot)
       assert(!board.contact,'Auto collision from '+x+' at '+board.x+','+board.z)
       assert(!blocked(board.x,board.z))
     }
@@ -67,9 +96,9 @@ try{
     assert(roundTrip.board(supTaxi))
     assert.equal(roundTrip.origin,origin)
     roundTrip.toggleAuto()
-    const pilot=autoPilot(roundTrip.target)
+    const pilot=autoPilot(roundTrip.target),clock=new AutoClock()
     for(let i=0;i<1500 && roundTrip.status(supTaxi)!=='ready';i++){
-      supTaxi.advance(.1,pilot)
+      supTaxi.advance(clock.advance(.1,pilot),pilot)
       assert(!supTaxi.contact,'Auto hit a pier from '+origin+' at '+JSON.stringify(supTaxi))
     }
     assert.equal(roundTrip.status(supTaxi),'ready')
@@ -481,8 +510,10 @@ try{
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Taxi station'))
+    assert(await touch.locator('#fastForward').isVisible())
     assert(await touch.locator('.pad').first().isDisabled())
     await stationButton.tap()
+    await touch.locator('#fastForward').waitFor({state:'hidden'})
     assert(await touch.locator('.pad').first().isEnabled())
     await stationButton.tap()
     await touch.locator('#pause').tap()
@@ -494,6 +525,7 @@ try{
     assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
     assert.equal(await touch.locator('#balance').textContent(),'€0.00')
     await touch.screenshot({path:'station.png'})
+    assert(await touch.locator('#fastForward').isHidden())
     await touch.locator('#reset').tap()
     const begin=async()=>{
       await touch.evaluate(()=>window.approachWest())
@@ -739,9 +771,18 @@ try{
     await auto.tap()
     await phone.waitForFunction(()=>document.querySelector('canvas').dataset.blade!=='dry')
     assert(await left.isDisabled())
+    await phone.waitForFunction(()=>document.querySelector('#fastForward span').textContent==='4×',null,{timeout:30000})
+    assert.equal((await phone.locator('#fastForward div').textContent()).trim(),'FAST FORWARD4×')
+    assert(parseFloat(await phone.locator('output').textContent())<=4.5)
+    assert(await phone.evaluate(()=>{
+      const badge=document.querySelector('#fastForward div').getBoundingClientRect()
+      const arrow=document.querySelector('#waypoint').getBoundingClientRect()
+      return arrow.left>=badge.right || arrow.right<=badge.left || arrow.top>=badge.bottom
+    }),'waypoint obscured the fast-forward indicator')
     await phone.screenshot({path:'pilot-'+width+'.png'})
     await phone.locator('#pause').tap()
     await auto.waitFor({state:'hidden'})
+    assert(await phone.locator('#fastForward').isHidden())
     assert(await left.isDisabled())
     const pausedFrame=await phone.screenshot()
     assert(pausedFrame.equals(await phone.screenshot()))

@@ -14,6 +14,8 @@ Tap and release before the blade enters the water for a full turn. Hold one side
 
 Passengers wait at both piers. You start near the east pier. When the board is empty, the yellow marker points to the nearer pickup. Slow to 0.5 m/s or less within 3.25 metres of the passenger. The button names the destination. Tap **To West pier** or **To East pier**, or press **E**, to accept the order. The bow lines up and the passenger steps down and turns into the front seat. Paddling resumes when the marker switches to the destination. **Pause** freezes boarding and **Reset** cancels the order and returns you to the start.
 
+Both Auto modes **fast-forward game time** from 1× to 4× over five real seconds. At 4×, one real second advances the game by four seconds. The speedometer still reports metres per in-game second. Pause freezes the ramp. Taking over, docking or reaching the station restores normal playback.
+
 **Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two waiting boards and hands control back to you. The other paddlers stay at the station. They do not claim orders. Tap **Take over** to interrupt the return and regain pickup controls.
 
 **Passenger Auto** appears once a passenger is seated. Tap **Auto** to let the paddler navigate to the opposite pier and finish the order. The 30% fee (€7.20) comes out of the completed fare, leaving **€16.80**. Tap **Take over** to paddle manually. Resuming Auto on the same trip adds no extra fee. Pause and map views suspend both Auto modes along with travel. Reset cancels the order without charging you.

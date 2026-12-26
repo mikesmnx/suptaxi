@@ -1,4 +1,4 @@
-import { autoPilot, stationPilot, stopAtStation } from './auto'
+import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
 import { Trip, berths, autoPercent, autoFee, fareEuros } from './trip'
 import { riders, riderQueue } from './riders'
@@ -23,6 +23,7 @@ scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 let pilot:ReturnType<typeof autoPilot>|undefined
+const playback=new AutoClock()
 // Build each figure once and move the same rig from seat to walkway.
 const roster=riders.map(rider=>passengerRig(rider))
 for(const person of roster){
@@ -194,6 +195,19 @@ const goal=document.querySelector('#goal')!
 const marker=document.querySelector<SVGSVGElement>('#waypoint')!
 const pickup=document.querySelector<HTMLButtonElement>('#pickup')!
 const returnButton=document.querySelector<HTMLButtonElement>('#station')!
+const fastForward=document.querySelector<HTMLElement>('#fastForward')!
+const rateLabel=fastForward.querySelector('span')!
+// Stagger tapered streaks along both edges, keeping the route and SUP clear.
+const trails=fastForward.querySelector('#trails')!
+for(let i=0;i<48;i++){
+  const ray=document.createElementNS('http://www.w3.org/2000/svg','path')
+  const x=i%2?1000:0,y=(i*173)%600
+  const length=.13+(i*37%19)/100
+  const width=1+i%4
+  ray.setAttribute('d',`M${x} ${y}v${width}L${x+(500-x)*length} ${y+(300-y)*length}Z`)
+  ray.style.animationDelay=-((i*31)%82)/100+'s'
+  trails.append(ray)
+}
 returnButton.onclick=()=>{
   if(trip.onboard || docking || paused || view>=2)return
   pilot=pilot?undefined:stationPilot()
@@ -231,6 +245,7 @@ function finishArrival(){
   paidUntil=time+3.5
 }
 function startDocking(){
+  pilot=undefined
   enableStrokes(false)
   docking=new Docking(player,trip.onboard)
   paidUntil=0
@@ -246,6 +261,11 @@ window.addEventListener('keydown',e=>{
 const waypoint=new T.Vector3()
 function guide(){
   const returning=!!pilot && !trip.onboard
+  fastForward.hidden=!pilot || paused || view>=2
+  if(!fastForward.hidden){
+    const rate=Number(playback.rate.toFixed(1))
+    if(rateLabel.textContent!==rate+'×')rateLabel.textContent=rate+'×'
+  }
   const distance=returning?stationDistance(player):trip.distance(player)
   const destination=returning?'Taxi station':trip.onboard?berths[trip.destination].name:'Pick up'
   const slow=trip.onboard && !trip.auto && trip.status(player)==='slow'
@@ -270,7 +290,10 @@ function guide(){
   waypoint.applyMatrix4(camera.projectionMatrix)
   const offscreen=behind || Math.abs(waypoint.x)>1-80/innerWidth
   const left=offscreen?(side<0?34:innerWidth-34):(waypoint.x+1)*innerWidth/2
-  const top=offscreen?innerHeight*.42:T.MathUtils.clamp((1-waypoint.y)*innerHeight/2,80,innerHeight-88)
+  // Keep the destination arrow clear of the playback badge on the horizon.
+  const badge=fastForward.hidden?null:rateLabel.parentElement!.getBoundingClientRect()
+  const minTop=badge && left>badge.left-18 && left<badge.right+18?badge.bottom+22:80
+  const top=offscreen?innerHeight*.42:T.MathUtils.clamp((1-waypoint.y)*innerHeight/2,minTop,innerHeight-88)
   marker.toggleAttribute('hidden',!!docking || view>=2)
   marker.style.transform='translate('+(left-18)+'px,'+(top-18)+'px) rotate('+(offscreen?-90*side:0)+'deg)'
 }
@@ -295,7 +318,8 @@ function frame(now:number){
     previous=now
     return
   }
-  const dt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  const realDt=paused?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  const dt=view<2?playback.advance(realDt,pilot):realDt
   time+=dt
   if(view<2 && !paused){
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
