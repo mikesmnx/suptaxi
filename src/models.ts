@@ -313,11 +313,18 @@ export function horizon(){
   return complete()
 }
 
-export function sails(){
-  for(const [x,z] of [[-55,-29],[-72,-26],[-93,-44]]){
-    taper(x,0,z,1.65,1.93,.48,0x345075)
-    tri([x,5,z],[x,.5,z],[x-1.6,.5,z+1.4],0xfff2d5)
-    tri([x+.12,4.8,z],[x+.12,.5,z],[x+1,.5,z-1],0xffc895)
+export function sailboat(){
+  // Model around a waterline pivot, so the sails heel with the hull.
+  sweep([-1.9,.26,0],[1.9,.26,0],[[0,.03,.05],[.21,.26,.56],[.54,.32,.71],[.86,.24,.46],[1,.04,.04]],0x285177,16)
+  box(0,.52,0,2.4,.09,.92,0xffe6c6)
+  taper(0,.5,0,.043,.018,4.52,0x6a4852,8)
+  for(const side of [-1,1]){
+    const h=side<0?4.94:4.51,w=side<0?1.86:1.26
+    const luff:V=[side*.06,h,0]
+    for(let i=0;i<8;i++){
+      const foot=(t:number):V=>[side*(.06+w*t),.7+.17*t,.28*sin(t*PI)]
+      tri(luff,foot(i/8),foot((i+1)/8),side<0?0xfff9df:0xffcb97)
+    }
   }
   return complete()
 }

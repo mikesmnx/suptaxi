@@ -18,20 +18,23 @@ float noise(vec2 p){
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
              mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
-const vec3 sun=vec3(-.945,.115,-.305);
+uniform vec3 sun;
 vec3 sky(vec3 d){
   float glow=max(0.,dot(d,sun));
-  vec3 s=mix(vec3(1.,.71,.55),vec3(.21,.5,.94),smoothstep(-.045,.35,d.y));
+  vec3 s=mix(vec3(1.,.704,.57),vec3(.20,.468,.916),smoothstep(-.075,.326,d.y));
   vec2 p=vec2(atan(d.x,-d.z)*4.,d.y*9.)+vec2(time*.013,0.);
   float cloud=noise(p)*.49+noise(p*2.7)*.29+noise(7.*p)*.15+noise(p*15.)*.07;
-  vec3 cotton=mix(vec3(.82,.66,.82),vec3(1.,.85,.73),smoothstep(.51,.68,cloud));
-  s=mix(s,cotton,smoothstep(.49,.74,cloud)*.68*smoothstep(.025,.16,d.y));
-  return s+vec3(1.,.53,.21)*(.43*pow(glow,10.)+.65*pow(glow,340.));
+  vec3 cotton=mix(vec3(.72,.585,.795),vec3(1.,.862,.735),smoothstep(.51,.68,cloud));
+  s=mix(s,cotton,smoothstep(.48,.66,cloud)*.82*smoothstep(.025,.16,d.y));
+  vec3 halo=vec3(1.,.49,.18)*(.39*pow(glow,10.)+.66*pow(glow,245.));
+  vec3 dusk=mix(s,vec3(1.,.63,.32),.75*pow(glow,28.));
+  return dusk+halo+vec3(1.,.89,.59)*smoothstep(.99974,.9999,glow);
 }
 float waves(vec2 p){
   float t=time*.52;
   return noise(p*vec2(1.53,3.55)+t)+.26*noise(p*vec2(3.2,6.)-t)+.05*noise(14.*p+t)
-    +.6*sin(dot(p,vec2(.84,4.2))+t*2.+2.*noise(p));
+    +.4*sin(dot(p,vec2(1.7,4.2))+t*2.+2.*noise(p))
+    +.21*sin(dot(p,vec2(-3.2,5.1))-t*1.1+3.*noise(p*.7));
 }
 // Distances to two nearest refracted light cells.
 float caustic(vec2 p){
@@ -79,28 +82,32 @@ void main(){
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));
   water+=.18*exp(-abs(hull-1.06)*20.)*w;
+  // Project the deck at mean elevation onto the sea along the light.
+  vec2 shadow=-sun.xz*1.15/sun.y;
   float closest=100.;
   for(int i=0;i<DECK_COUNT;i++){
     vec2 start=decks[i].xy,delta=decks[i].zw-start;
-    vec2 offset=p-start-vec2(.9,.1);
+    vec2 offset=p-start-shadow;
     vec2 gap=offset-delta*clamp(dot(offset,delta)/dot(delta,delta),0.,1.);
     closest=min(closest,dot(gap,gap));
   }
   for(int i=0;i<2;i++){
-    vec2 gap=max(abs(p-landings[i]-vec2(.8,.1))-vec2(3.1,1.),0.);
+    vec2 gap=max(abs(p-landings[i]-shadow)-vec2(3.1,1.),0.);
     closest=min(closest,dot(gap,gap));
   }
-  water*=.47+.53*smoothstep(1.7,4.,closest);
-  vec2 reflectedUV=clamp(uv+slope*vec2(.07,.24),.001,.999);
+  water*=mix(vec3(.44,.55,.69),vec3(1.),smoothstep(1.2,5.,closest));
+  vec2 reflectedUV=clamp(uv+slope*vec2(.085,.29),.001,.999);
   vec4 mirror=texture(reflection,vec2(reflectedUV.x,1.-reflectedUV.y));
   mirror.rgb=pow(max(mirror.rgb,vec3(0.)),vec3(.4545));
   float fresnel=pow(1.-clamp(-dot(n,d),0.,1.),3.);
   vec3 c=mix(water,sky(r),.038+.38*fresnel);
   c=mix(c,mirror.rgb,mirror.a*mix(.21+.37*fresnel,.12,1.-smoothstep(1.,2.8,hull)));
   float crest=smoothstep(.04,.082,slope.y)*smoothstep(.75,1.65,w);
-  c+=vec3(.17,.21,.23)*crest;
+  c+=vec3(.22,.255,.27)*crest;
   float glint=max(0.,dot(r,sun));
-  c+=vec3(1.,.57,.235)*(pow(glint,45.)*.31+pow(glint,530.)*1.9)*(1.-mirror.a);
+  float spark=pow(glint,480.)*(.44+1.54*smoothstep(.35,1.3,w));
+  c+=(vec3(1.,.49,.16)*pow(glint,38.)*.36+vec3(1.,.62,.29)*spark)*(1.-mirror.a);
+  c+=vec3(.24,.16,.065)*pow(glint,12.)*crest;
   float paddle=length(b-vec2(1.151,.687));
   float foam=noise(b*32.-time*1.4);
   float rail=length(b/vec2(.5*(1.+.06*b.y),2.));

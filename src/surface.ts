@@ -21,7 +21,7 @@ export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
         float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
-        float sunset=smoothstep(-.4,.7,dot(nWorld,normalize(vec3(-1.,.52,-.35))));
+        float sunset=smoothstep(-.4,.7,dot(normal,directionalLights[0].direction));
         outgoingLight+=vec3(1.,.42,.105)*sunset*(.055+.74*edge)*smoothstep(.2,.35,localPoint.y);
         outgoingLight+=vec3(.014,.049,.064)*max(-nWorld.y,0.);
         #include <opaque_fragment>`)

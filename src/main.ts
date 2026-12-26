@@ -1,6 +1,6 @@
 import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings } from './route'
 import * as T from 'three'
-import { board, coast, scenery, walkways, promenade, horizon, sails } from './models'
+import { board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
 import { surface } from './surface'
 
@@ -11,13 +11,17 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
-scene.fog=new T.Fog(0xb6a2cc,52,290)
+scene.fog=new T.Fog(0xb59ac6,58,312)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
-const sun=new T.DirectionalLight(0xffdeac,3.7)
-sun.position.set(-14,11,3)
-sun.target.position.set(1,0,-4)
+const sunlight=new T.Vector3(-.945,.162,-.305).normalize()
+const sun=new T.DirectionalLight(0xffd697,3.25)
+sun.target.position.set(1,0,-6)
+sun.position.copy(sun.target.position).addScaledVector(sunlight,26)
+// Diffuse light bouncing back from the sky keeps the shaded facades legible.
+const bounce=new T.DirectionalLight(0xffe0c3,1.34)
+bounce.position.set(-.37,.68,1)
 sun.castShadow=true
-Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.1,far:45})
+Object.assign(sun.shadow.camera,{left:-13,right:13,bottom:-7,top:7,near:.1,far:56})
 sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.mapSize.set(1536,1536)
 sun.shadow.normalBias=.009
@@ -27,9 +31,14 @@ const distant=surface(horizon(),'land')
 distant.traverse(obj=>{
   if(obj instanceof T.Mesh)obj.material.fog=false
 })
-backdrop.add(distant,surface(sails(),'land'),...scenery().map(mesh=>surface(mesh,'land')))
+const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
+  const mesh=surface(sailboat(),'land')
+  mesh.scale.setScalar(.78+i*.06)
+  return {mesh,x,z}
+})
+backdrop.add(distant,...boats.map(b=>b.mesh),...scenery().map(mesh=>surface(mesh,'land')))
 scene.add(surface(promenade(),'land'))
-scene.add(surface(walkways(),'deck'),backdrop,land,sup,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
+scene.add(surface(walkways(),'deck'),backdrop,land,sup,bounce,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
 const camera=new T.PerspectiveCamera(53.13,1,.04,740)
 const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
@@ -37,6 +46,7 @@ mirror.texture.colorSpace=T.SRGBColorSpace
 const shadows=segments.map(({a,b})=>new T.Vector4(a.x,a.z,b.x,b.z))
 const heading=.27
 const uniforms={
+  sun:{value:sunlight},
   heading:{value:heading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
   eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
@@ -140,6 +150,12 @@ function frame(now:number){
   const basis=uniforms.basis.value.elements
   for(let i=6;i<9;i++)basis[i]*=-1
   uniforms.time.value=time
+  // Both render passes see the same pose, driven by the pausable scene clock.
+  boats.forEach(({mesh,x,z},i)=>{
+    const phase=time*(.94+.08*i)+2.4*i
+    mesh.position.set(x+2.7*Math.sin(time*.057+i),.085*Math.sin(phase),z+.86*Math.sin(time*.09+2*i))
+    mesh.rotation.set(.065*Math.cos(phase),.92+.19*i+.12*Math.sin(time*.16+i),.043*Math.sin(phase*.83),'YXZ')
+  })
   sup.position.y=.038*Math.sin(time*1.8)
   sup.rotation.set(-.022*Math.sin(time*1.31),-heading,.046*Math.cos(time*2.2),'YXZ')
 
