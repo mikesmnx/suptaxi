@@ -1,7 +1,8 @@
 import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
 import { Trip, berths, autoPercent } from './trip'
-import { atStation, bindShop } from './shop'
+import { atStation, bindShop, Shop } from './shop'
+import { loadProgress, saveProgress } from './progress'
 import { boardEquipment } from './equipment'
 import { minimap } from './minimap'
 import { riders, riderQueue } from './riders'
@@ -220,10 +221,24 @@ const shop=document.querySelector<HTMLDialogElement>('#shop')!
 const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
 const stationMenuOpen=()=>orders.open || shop.open
 const syncEquipment=boardEquipment(sup)
-const showShop=bindShop(shop,trip,player,stock=>{
+const saveWarning=document.querySelector<HTMLElement>('#saveWarning')!
+const stock=new Shop(trip,player,commitProgress)
+const saved=loadProgress()
+if(saved.status==='loaded'){
+  trip.earnings=saved.cents/100
+  stock.water=saved.water
+  stock.speaker=saved.speaker
+  player.motor=saved.motor
+  syncEquipment(stock)
+}else if(saved.status!=='new'){
+  saveWarning.textContent=saved.status==='invalid'?'Unreadable save':'Session only'
+}
+function commitProgress(){
+  saveWarning.textContent=saveProgress(trip,stock)?'':'Session only'
   refreshBalance()
   syncEquipment(stock)
-})
+}
+const showShop=bindShop(shop,trip,stock,saveWarning)
 shopButton.onclick=()=>{
   if(pilot || trip.onboard || docking || paused || view>=2 || !atStation(player))return
   enableStrokes(false)
@@ -301,13 +316,13 @@ refreshBalance()
 function finishArrival(){
   const {origin,destination,payout,fare}=trip
   if(!trip.dropOff(player))return
+  commitProgress()
   pilot=undefined
   walkingTime[destination]=0
   const previous=walkers[destination]
   if(previous)previous.root.visible=false
   walkers[destination]=passengers[origin]
   passengers[origin]=nextPassenger()
-  refreshBalance()
   receipt.textContent=(payout<fare?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
   paidUntil=time+3.5
 }

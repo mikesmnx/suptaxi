@@ -585,6 +585,8 @@ try{
           player.heading=followHeading=0
           player.speed=0
         }
+        window.useWater=()=>stock.useWater()
+        window.hasMotor=()=>player.motor
         window.equipment=()=>sup.children.filter(p=>p.visible && ['Water bottle','Wireless speaker','SUP motor'].includes(p.name)).map(p=>p.name)
         window.faces=()=>({
           waiting:passengers.map(p=>p.root.name),
@@ -822,6 +824,16 @@ try{
     await touch.evaluate(()=>window.nearDestination())
     await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(110.8))
     console.log('Free pickup, cancellation, portrait and landscape takeover and full manual fare passed')
+    const reloadAndCheck=async amount=>{
+      await touch.reload()
+      await touch.waitForFunction(()=>window.equipment && document.querySelector('#goal').textContent.includes('Pick up'))
+      assert.equal(await touch.locator('#balance').textContent(),balanceAfter(amount))
+      assert(await touch.locator('#saveWarning').isHidden())
+      assert(await touch.locator('#receipt').isHidden())
+      assert(await touch.locator('#auto').isHidden())
+    }
+    await reloadAndCheck(110.8)
+    await reloadAndCheck(110.8)
     assert(await openShop.isHidden())
     await touch.locator('#reset').tap()
     await touch.evaluate(()=>window.nearStation())
@@ -860,6 +872,29 @@ try{
     assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle','Wireless speaker','SUP motor'])
     await touch.screenshot({path:'board-equipped.png'})
     console.log('Shop purchases and touch layouts passed')
+    for(const [width,height] of [[390,844],[844,390]]){
+      await touch.setViewportSize({width,height})
+      await reloadAndCheck(36.8)
+      assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle','Wireless speaker','SUP motor'])
+      assert(await touch.evaluate(()=>window.hasMotor()))
+    }
+    // Item use is triggered by the fixture until stamina controls are added.
+    assert(await touch.evaluate(()=>window.useWater()))
+    await reloadAndCheck(36.8)
+    await reloadAndCheck(36.8)
+    assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Wireless speaker','SUP motor'])
+    await touch.evaluate(()=>window.nearStation())
+    await stationButton.tap()
+    await openShop.tap()
+    assert.equal(await shop.locator('#waterCount').textContent(),'1 aboard')
+    assert(await buy('speaker').isDisabled())
+    assert(await buy('motor').isDisabled())
+    await touch.locator('#closeShop').tap()
+    assert(await touch.evaluate(()=>window.useWater()))
+    assert(!await touch.evaluate(()=>window.useWater()))
+    await reloadAndCheck(36.8)
+    assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Wireless speaker','SUP motor'])
+    console.log('Repeated reloads preserve fares, purchases, fitted motor and remaining bottles in both phone orientations')
     const lineup=await touch.evaluate(()=>window.lineup())
     await writeFile('passengers.png',Buffer.from(lineup.split(',')[1],'base64'))
     await touch.close()

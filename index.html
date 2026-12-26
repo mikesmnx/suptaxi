@@ -112,6 +112,8 @@ body:has(#route:not([hidden])) #fastForward,body.shore #fastForward{display:none
 @media(max-height:500px) and (min-width:630px){:is(#pickup,#auto){bottom:18px}}
 .readings{display:grid;text-align:center;line-height:1.2;font-variant-numeric:tabular-nums}
 #balance{color:#ffda80;font-size:1.1em}
+#saveWarning{color:#ffda80;font-size:10px}
+#saveWarning:empty{display:none}
 .readings output{font-size:.84em}
 #receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:nowrap;pointer-events:none}
 #pickup:not([hidden]) ~ #receipt{margin-bottom:54px}
@@ -246,7 +248,7 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
 <div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>
 <aside>W forward · A / D to steer · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
 <div id="receipt" role="status" hidden></div>
-<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output></div><button id="reset">Reset</button></div>
+<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output><small id="saveWarning" role="status"></small></div><button id="reset">Reset</button></div>
 <button class="pad" data-stroke="left" aria-label="Left stroke" aria-keyshortcuts="A ArrowLeft">
 <svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
 <span>Left<small>A  /  ←</small></span></button>

@@ -12,7 +12,14 @@ export class Shop {
   speaker=false
   get motor(){return this.board.motor}
 
-  constructor(private trip:Trip,private board:Paddleboard){}
+  constructor(private trip:Trip,private board:Paddleboard,private onChange=()=>{}){}
+
+  useWater(){
+    if(!this.water)return false
+    this.water--
+    this.onChange()
+    return true
+  }
 
   canBuy(item:Item){
     return !this.trip.onboard && !this.trip.auto && atStation(this.board) &&
@@ -24,12 +31,12 @@ export class Shop {
     if(item==='water')this.water++
     else if(item==='speaker')this.speaker=true
     else this.board.motor=true
+    this.onChange()
     return true
   }
 }
 
-export function bindShop(dialog:HTMLDialogElement,trip:Trip,board:Paddleboard,onPurchase:(stock:Shop)=>void){
-  const stock=new Shop(trip,board)
+export function bindShop(dialog:HTMLDialogElement,trip:Trip,stock:Shop,saveWarning:HTMLElement){
   const cash=dialog.querySelector('#shopCash')!
   const message=dialog.querySelector('#shopMessage')!
   const buttons=dialog.querySelectorAll<HTMLButtonElement>('[data-buy]')
@@ -48,14 +55,13 @@ export function bindShop(dialog:HTMLDialogElement,trip:Trip,board:Paddleboard,on
     button.onclick=()=>{
       const item=button.dataset.buy as Item
       if(!dialog.open || !stock.buy(item))return
-      onPurchase(stock)
       render()
-      message.textContent={water:'Water added',speaker:'Speaker added',motor:'Motor fitted'}[item]+' · −€'+prices[item]
+      message.textContent=saveWarning.textContent || {water:'Water added',speaker:'Speaker added',motor:'Motor fitted'}[item]+' · −€'+prices[item]
     }
   }
   return ()=>{
     render()
-    message.textContent=trip.earnings<prices.water?'Complete a fare to earn more.':'Purchases last until you reload.'
+    message.textContent=saveWarning.textContent || (trip.earnings<prices.water?'Complete a fare to earn more.':'Progress saves in this browser.')
     dialog.showModal()
   }
 }
