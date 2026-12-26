@@ -8,9 +8,9 @@ vec3 p=localPoint;
     // Woven life jackets and jersey fabric.
     diffuseColor.rgb*=.97+.045*sin(p.y*540.)*sin((p.x+p.z)*400.);
   }
-#else
-  if(p.y>4.49 && p.y<5. && p.z>-46. && diffuseColor.r>.8)diffuseColor.rgb*=vec3(3.,2.8,2.);
-  if(p.z > -46. && p.y<1.27 && diffuseColor.r>diffuseColor.b){
+#elif defined(ON_DECK)
+  if(p.y>4.49 && p.y<5. && diffuseColor.r>.8)diffuseColor.rgb*=vec3(3.,2.8,2.);
+  if(p.y<1.27 && diffuseColor.r>diffuseColor.b){
     float grain=p.y>.99?p.z+p.y:p.x+p.z;
     float wave=sin(grain*90.+3.*sin(p.x*4.+p.y*6.));
     diffuseColor.rgb*=.94+.08*wave+.06*sin(grain*130.+wave*4.);

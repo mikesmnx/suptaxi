@@ -4,6 +4,7 @@ uniform vec3 eye;
 uniform vec2 size;
 uniform sampler2D reflection;
 uniform float time;
+uniform vec4 decks[DECK_COUNT];
 out vec4 color;
 
 float hash(vec2 p){
@@ -77,9 +78,14 @@ void main(){
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));
   water+=.18*exp(-abs(hull-1.06)*20.)*w;
-  float jetty=(1.-smoothstep(-8.,-7.,p.y))*(1.-smoothstep(1.4,2.,abs(p.x-6.)));
-  float landing=(1.-smoothstep(-10.,-9.,p.y))*(1.-smoothstep(.95,1.65,abs(p.x)));
-  water*=1.-.53*max(jetty,landing);
+  float closest=100.;
+  for(int i=0;i<DECK_COUNT;i++){
+    vec2 start=decks[i].xy,delta=decks[i].zw-start;
+    vec2 offset=p-start-vec2(.9,.1);
+    vec2 gap=offset-delta*clamp(dot(offset,delta)/dot(delta,delta),0.,1.);
+    closest=min(closest,dot(gap,gap));
+  }
+  water*=.47+.53*smoothstep(1.7,4.,closest);
   vec2 reflectedUV=clamp(uv+slope*vec2(.07,.24),.001,.999);
   vec4 mirror=texture(reflection,vec2(reflectedUV.x,1.-reflectedUV.y));
   mirror.rgb=pow(max(mirror.rgb,vec3(0.)),vec3(.4545));

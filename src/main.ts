@@ -1,5 +1,6 @@
+import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments } from './route'
 import * as T from 'three'
-import { board, coast } from './models'
+import { board, coast, scenery, walkways } from './models'
 import ocean from './ocean.frag?raw'
 import { surface } from './surface'
 
@@ -11,7 +12,7 @@ renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
 scene.fog=new T.Fog(0xb6a2cc,24,167)
-const land=surface(coast(),false),sup=surface(board(),true)
+const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const sun=new T.DirectionalLight(0xffdd9d,3.55)
 sun.position.set(-14,11,-2)
 sun.target.position.set(1,0,-4)
@@ -21,24 +22,44 @@ sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.mapSize.set(1536,1536)
 sun.shadow.normalBias=.009
 sun.shadow.bias=-.0002
-scene.add(land,sup,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
+const backdrop=surface(scenery(),'land')
+scene.add(surface(walkways(),'deck'),backdrop,land,sup,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
 const camera=new T.PerspectiveCamera(53.13,1,.04,300)
 const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
 mirror.texture.colorSpace=T.SRGBColorSpace
+const shadows=segments.map(({a,b})=>new T.Vector4(a.x,a.z,b.x,b.z))
 const uniforms={
+  decks:{value:shadows},
   eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
   reflection:{value:mirror.texture},size:{value:new T.Vector2()}
 }
 const sea=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
-  uniforms,glslVersion:T.GLSL3,depthWrite:false,depthTest:false,
+  uniforms,defines:{DECK_COUNT:shadows.length},glslVersion:T.GLSL3,depthWrite:false,depthTest:false,
   vertexShader:'in vec3 position; void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:ocean
 }))
 sea.frustumCulled=false
 sea.renderOrder=-1
 scene.add(sea)
+const route=document.querySelector<HTMLElement>('#route')!
+const routeMap=route.querySelector('svg')!
+const survey=new T.OrthographicCamera(-1,1,1,-1,.1,1000)
+const center=scenePoint(mapCenter)
+survey.position.set(center.x,500,center.z)
+survey.up.set(Math.sin(bearing),0,-Math.cos(bearing))
+survey.lookAt(center.x,0,center.z)
+const fog=scene.fog
+const bay=new T.Color(0x137f98)
+let view=0
 function resize(){
+  const scaleMap=mapScale(innerWidth,innerHeight)
+  survey.right=innerWidth/(2*scaleMap)
+  survey.left=-survey.right
+  survey.top=innerHeight/(2*scaleMap)
+  survey.bottom=-survey.top
+  survey.updateProjectionMatrix()
+  if(view>=2)drawRoute(routeMap,view===2)
   const scale=Math.min(devicePixelRatio,1600/innerWidth,1080/innerHeight)
   renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
   renderer.getDrawingBufferSize(uniforms.size.value)
@@ -50,14 +71,18 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 const buttons=document.querySelectorAll('button')
-const views=[[.147,.177,5.82],[-.95,.19,8.4],[.45,1.12,12]]
+const views=[[.147,.177,5.82],[-.95,.19,8.4]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
 function preset(i:number){
-  ;[yaw,pitch,radius]=views[i]
-  buttons.forEach((b,k)=>{if(k<3)b.setAttribute('aria-pressed',String(i===k))})
+  view=i
+  route.hidden=i<2
+  route.classList.toggle('overlay',i===2)
+  if(i<2){ [yaw,pitch,radius]=views[i] }
+  else drawRoute(routeMap,i===2)
+  buttons.forEach((b,k)=>{if(k<4)b.setAttribute('aria-pressed',String(i===k))})
 }
 buttons.forEach((b,i)=>b.onclick=()=>{
-  if(i<3)return preset(i)
+  if(i<4)return preset(i)
   paused=!paused
   b.textContent=paused?'Resume':'Pause'
 })
@@ -79,8 +104,19 @@ for(const type of ['pointermove','wheel','click','resize']){
 }
 function frame(now:number){
   requestAnimationFrame(frame)
-  if(paused&&!dirty){previous=now;return}
+  if(view===3 || ((paused||view===2)&&!dirty)){previous=now;return}
   dirty=false
+  if(view===2){
+    scene.fog=null
+    scene.background=bay
+    sea.visible=backdrop.visible=false
+    renderer.render(scene,survey)
+    sea.visible=backdrop.visible=true
+    scene.background=null
+    scene.fog=fog
+    previous=now
+    return
+  }
   if(!paused)time+=Math.min(.1,(now-previous)/1000)
   previous=now
   const distance=radius*Math.max(1,Math.min(2.4,.82/camera.aspect))

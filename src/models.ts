@@ -1,3 +1,5 @@
+import { ShapeUtils, Vector2 } from 'three'
+import { inland, scenePoint, segments, shore } from './route'
 import { collect, crew, oval, sweep } from './sculpt'
 type V = [number, number, number]
 const {sin,cos,PI}=Math
@@ -49,19 +51,76 @@ function complete(){
   data.length=0
   return {hard,smooth}
 }
+function mappedGround(){
+  const ring=inland.map(scenePoint).map(p=>new Vector2(p.x,p.z))
+  const top=(i:number):V=>[ring[i].x,1.1,ring[i].y]
+  for(const [a,b,c] of ShapeUtils.triangulateShape(ring,[]))tri(top(a),top(b),top(c),0xd6b98a)
+  for(let i=1;i<shore.length;i++){
+    const a=top(i-1),b=top(i)
+    quad(a,b,[b[0],-.4,b[2]],[a[0],-.4,a[2]],0xc68a62)
+  }
+}
+
+function mappedPiers(){
+  const metal=0x283a54
+  for(const {a,b} of segments){
+    const length=Math.hypot(b.x-a.x,b.z-a.z)
+    const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
+    // Build each segment down local +Z, then rotate its vertices onto the way.
+    const start=data.length
+    const steps=Math.ceil(length/2.5)
+    box(0,1.13,length/2,3,.22,length+.06,0xd18c52)
+    for(let i=0;i<steps;i++){
+      const z=length*i/steps
+      box(0,.94,z,3,.18,.18,0x77412c)
+      for(const side of [-1,1]){
+        const x=1.38*side
+        box(x,.49,z,.23,1.16,.23,0xba8058)
+        box(x,1.72,z,.06,1,.06,metal)
+      }
+    }
+    for(const x of [-1.38,1.38]){
+      box(x,1,length/2,.16,.22,length,0x995834)
+      for(const y of [1.52,1.85,2.2])box(x,y,length/2,.05,.05,length,metal)
+      box(x,1.72,length,.06,1,.06,metal)
+      box(x,.49,length,.23,1.16,.23,0xba8058)
+    }
+    for(let i=start;i<data.length;i+=6){
+      const x=data[i],z=data[i+2]
+      data[i]=a.x+x*dz+z*dx
+      data[i+2]=a.z-x*dx+z*dz
+    }
+    if(length>12){
+      const x=b.x+1.38*dz-dx,z=b.z-1.38*dx-dz
+      taper(x,1.2,z,.06,.035,3.3,metal)
+      taper(x,4.5,z,.06,.32,.5,0xffe6a3)
+      taper(x,5,z,.35,.08,.09,metal)
+    }
+  }
+}
+
 export function coast(){
-  box(26,.2,-62,120,1.8,31,0xc18964)
-  for(let i=-34;i<85;i+=.92){
+  mappedGround()
+  return complete()
+}
+export function walkways(){
+  mappedPiers()
+  return complete()
+}
+
+// Bend the illustrative Stage 1 skyline along the mapped seawall.
+export function scenery(){
+  for(let i=-112;i<125;i+=.92){
     oval(i,.45,-46+random(),.73+random()*.45,.45+random()*.48,.86,random()>.5?0xffcd93:0xde9160,10)
   }
-  for(let i=-31;i<86;i+=4+random()*2)palm(i,-47-random(),4.5+random()*3.7)
-  for(let i=-33;i<85;i+=1.55){
+  for(let i=-110;i<125;i+=4+random()*2)palm(i,-47-random(),4.5+random()*3.7)
+  for(let i=-110;i<125;i+=1.55){
     const y=2+random()*1.8,z=-51-random()*2
     for(let k=0;k<4;k++)oval(i+random(),y+random(),z+random(),1.42,1.58,1.42,[0x377c3a,0x598632,0x7d9d2a,0x255e42][k],10)
     oval(i,1.59,-47.6,1.8,.78,.85,random()<.11?0xf44577:0x538531,10)
   }
   // Break up the canopy with small crowns and gaps between trunks.
-  for(let i=-34;i<80;i+=2.8+random()*2.2){
+  for(let i=-110;i<125;i+=2.8+random()*2.2){
     const y=2.6+random()*1.7
     taper(i,1,-46.8,.12,.08,y-1,0x794329)
     for(let j=0;j<6;j++){
@@ -69,7 +128,7 @@ export function coast(){
         .85,.97,.85,j%2?0x71972c:0x3f742c,10)
     }
   }
-  for(let x=-33;x<90;x+=7){
+  for(let x=-110;x<125;x+=7){
     const h=6+random()*8,z=-59-random()*6
     box(x,h/2,z,6.6,h,8,[0xffd5a5,0xf3b282,0xffe6c6,0x88afba][Math.floor(random()*4)])
     if(x<0 && x>-18){
@@ -97,70 +156,23 @@ export function coast(){
   taper(9,8,-54,2.4,2.2,3,0xffdaab)
   for(let i=0;i<8;i++)taper(9,11+2*sin(i*.19),-54,2.2*cos(i*.19),2.2*cos((i+1)*.19),2*(sin((i+1)*.19)-sin(i*.19)),0xd58352)
   for(let x=-21;x<140;x+=7)oval(x,0,-128,30,19+random()*10,14,0x5e63ac,16)
-  for(const x of [-32,-38,-41]){
-    const z=-43+random()*6
+  for(const x of [-58,-68,-78]){
+    const z=-24+random()*6
     taper(x,0,z,1.1,1.4,.36,0x35557a)
     tri([x,4,z],[x,.5,z],[x-1.6,.5,z],0xfff2d5)
     tri([x+.12,3.8,z],[x+.12,.5,z],[x+1,.5,z],0xffc895)
   }
-  // Deck planks, stringers, piles and steel handrails.
-  const metal=0x283a54
-  for(const side of [-1,1])sweep([5+side*1.36,.06,-7],[5-side*1.36,1,-7],[[0,.037],[1,.037]],metal)
-  box(5,1.005,-7,3.08,.25,.19,0xb56a39)
-  for(const z of [-7,-9,-11,-13]){
-    box(5,.94,z,3,.18,.18,0x77412c)
-    for(const dx of [-1.4,1.4])box(5+dx,1.08,z,.27,.12,.32,0xc17a45)
-  }
-  for(const y of [1.52,1.85,2.2])box(5,y,-7,2.82,.05,.05,metal)
-  box(5,1.73,-7,.055,1,.055,metal)
-  for(let i=0;i<200;i++)box(5,1.18,-7-i*.2,3,.12,.195,random()>.5?0xe6a66f:0xd59961)
-  for(const side of [-1,1]){
-    const x=5+side*1.4
-    box(x,1,-27,.16,.26,40,0x995834)
-    for(let z=-7;z>=-46;z-=2){
-      sweep([x,-.1,z],[x,1.16,z],[[0,.127],[.33,.127],[.55,.118],[1,.126]],0xbb8053)
-      taper(x,0,z,.138,.133,.29,0x678420)
-      if(side>0||z!==-15)box(x,1.73,z,.055,1,.055,metal)
-    }
-    for(const y of [1.52,1.85,2.2]){
-      if(side>0)box(x,y,-27,.05,.052,40,metal)
-      else{ box(x,y,-10.38,.05,.052,6.76,metal);box(x,y,-31.62,.05,.052,30.76,metal) }
+  const mesh=complete()
+  const coast=shore.map(scenePoint)
+  for(const vertices of [mesh.hard,mesh.smooth.vertices]){
+    for(let i=0;i<vertices.length;i+=6){
+      const x=vertices[i]
+      const k=coast.findIndex(p=>p.x>x)
+      const a=coast[k-1],b=coast[k]
+      vertices[i+2]+=46.5+a.z+(b.z-a.z)*(x-a.x)/(b.x-a.x)
     }
   }
-  // Short return pier with an open approach between the landings.
-  for(let i=0;i<28;i++)box(-1,1.18,-9.6-i*.15,2.1,.12,.146,i%2?0xffbe85:0xe9a364)
-  for(const x of [-1.96,-.04]){
-    box(x,1,-11.65,.16,.24,4.24,0xb16939)
-    for(const z of [-9.6,-11.6,-13.6]){
-      taper(x,0,z,.116,.107,1.15,0xc48355)
-      box(x,1.73,z,.05,1,.05,metal)
-    }
-    for(const y of [1.52,1.85,2.2])box(x,y,-11.65,.045,.045,4.15,metal)
-  }
-  box(-1,1,-9.6,2.1,.22,.21,0xc47943)
-  for(const y of [1.52,1.85,2.2])box(-1,y,-9.6,1.95,.05,.05,metal)
-  // Cross landing with a cutout in the inner rail
-  for(let i=0;i<36;i++)box(3.41-i*.16,1.18,-15,.158,.12,2.6,i%2?0xfab277:0xe9a364)
-  for(const z of [-13.76,-16.24]){
-    box(.6,1,z,5.8,.22,.21,0x985434)
-    for(const x of [-2.25,-.04,1.54,3.43]){
-      taper(x,0,z,.138,.117,1.1,0x946043)
-      taper(x,0,z,.141,.135,.27,0x72812b)
-      box(x,1.73,z,.05,1,.05,metal)
-    }
-    for(const y of [1.52,1.85,2.2]){
-      if(z===-13.76)box(1.7,y,z,3.55,.049,.049,metal)
-      else box(.6,y,z,5.8,.049,.049,metal)
-    }
-  }
-  for(const y of [1.52,1.85,2.2])box(-2.25,y,-15,.049,.049,2.5,metal)
-  for(let z=-8;z>-46;z-=10){
-    taper(6.33,1.2,z,.06,.035,3.3,metal)
-    taper(6.33,4.5,z,.06,.32,.5,0xffe6a3)
-    for(const k of [-1,1])sweep([6.33,4.46,z],[6.33+.31*k,5,z],[[0,.032],[1,.028]],metal)
-    taper(6.33,5,z,.35,.08,.09,metal)
-  }
-  return complete()
+  return mesh
 }
 export function board(){
   // Rounded inflatable rail, tapered nose, raised traction pad.
