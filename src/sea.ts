@@ -12,7 +12,7 @@ function automaticWind(time:number){
 // travelling waves instead of changing their frequency under the board.
 const waves=[new Vector4(.54,1.06),new Vector4(1.48,-.71),new Vector4(.36,-.59)]
 let sampledAt=NaN
-// Temporary weather preview. Selecting the same preset releases the override.
+// An undefined preset returns control to the automatic weather cycle.
 let preset:number|undefined
 let from=0,changedAt=-1
 export function previewWind(value:number|undefined,time:number,paused=false){

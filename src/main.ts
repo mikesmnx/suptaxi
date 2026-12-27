@@ -150,12 +150,16 @@ const buttons=document.querySelectorAll<HTMLButtonElement>('nav button')
 const views=[[.52,.177,5.82],[1.37,.19,11]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
 const weather=document.querySelector<HTMLElement>('#weather')!
-const presets=weather.querySelectorAll<HTMLButtonElement>('button[value]')
-function chooseWind(button?:HTMLButtonElement){
-  previewWind(button?Number(button.value):undefined,time,paused)
-  presets.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+const windSelect=weather.querySelector<HTMLSelectElement>('#windSelect')!
+const windMode=weather.querySelector<HTMLElement>('#windMode')!
+const liveWind=weather.querySelector<HTMLElement>('#liveWind')!
+function chooseWind(mode='auto'){
+  windSelect.value=mode
+  windMode.textContent=mode==='auto'?'Auto':'Manual'
+  previewWind(mode==='auto'?undefined:Number(mode),time,paused)
+  dirty=true
 }
-presets.forEach(b=>b.onclick=()=>chooseWind(b.getAttribute('aria-pressed')==='true'?undefined:b))
+windSelect.onchange=()=>chooseWind(windSelect.value)
 const coastViews=document.querySelectorAll<HTMLButtonElement>('#coastViews button')
 const coastline=[
   {x:-183,z:-32,orbit:[.94,.4,125]},
@@ -611,6 +615,9 @@ function frame(now:number){
   for(let i=6;i<9;i++)basis[i]*=-1
   uniforms.time.value=time
   uniforms.wind.value=windAt(time)
+  const level=uniforms.wind.value
+  const label=level<.25?'Calm':level<.75?'Light wind':'Strong wind'
+  if(liveWind.textContent!==label)liveWind.textContent=label
   breeze.value.set(time,uniforms.wind.value)
   animateWaterfront(time,camera)
   audio.setWind(uniforms.wind.value)

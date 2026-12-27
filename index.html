@@ -251,7 +251,15 @@ body:has(#arrival[open]) :is(.pad,[data-back],nav,aside,#minimap,#drink,#waypoin
   #arrival div button{min-height:44px}
 }
 #weather{position:fixed;left:12px;top:218px;display:flex;padding:2px;border-radius:26px;background:#08263de8;box-shadow:0 2px 10px #002b4733}
-#weather button{min-width:52px;min-height:44px;padding:0 8px;font-size:12px;touch-action:manipulation}
+#windPicker{position:relative;display:grid;align-content:center;width:88px;height:44px;padding-left:13px;border-radius:22px;font-size:12px;line-height:15px;background:#ffffff12}
+#windPicker::after{content:'';position:absolute;top:17px;right:10px;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#windPicker:focus-within{outline:2px solid #ffca53}
+#windPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+#windMode{color:#ffda80}
+#liveWind{font-size:10px}
+#weather button{width:44px;height:44px;padding:0;display:grid;place-items:center}
+#speakerControls:not([hidden]){display:flex}
+#speakerControls svg{width:19px;height:19px}
 body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display:none}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none),(max-height:500px){
   #weather{left:10px;top:170px}
@@ -267,13 +275,14 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 }
 @media(min-width:540px) and (max-width:629px) and (max-height:345px){
   #weather{left:84px;top:126px}
+  #speakerControls{position:fixed;right:98px;top:158px;border-radius:26px;background:#08263de8}
 }
-#weather #openSound{min-width:44px;display:grid;place-items:center;color:#83f0dc}
+#openSound{color:#83f0dc}
 #openSound svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #openSound.playing{background:#83f0dc;color:#08263d!important}
 #openSound .slash,#openSound.muted .waves{display:none}
 #openSound.muted .slash{display:block}
-@media(max-width:380px){#weather button{min-width:46px;font-size:11px;padding:0 4px}}
+@media(max-width:460px){#weather{flex-wrap:wrap;width:136px}#speakerControls{margin:auto}}
 #sound{width:min(340px,94vw);max-height:96dvh;background:#08263dfc;color:white;border:1px solid #ffffff50;border-radius:22px;padding:12px 18px;box-shadow:0 12px 50px #00213f66}
 #sound::backdrop{background:#02183155}
 #sound h2{margin:0;font-size:19px}
@@ -299,13 +308,20 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg><span id="goal"></span></header>
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <button id="minimap" aria-label="Minimap" aria-expanded="true"></button>
-<div id="weather" role="group" aria-label="Wind preview and sound" title="Select again for automatic weather">
-  <button value="0" aria-pressed="false">Calm</button>
-  <button value="0.5" aria-pressed="false">Light</button>
-  <button value="1" aria-pressed="false">Strong</button>
+<div id="weather" role="group" aria-label="Wind and sound">
+  <label id="windPicker">
+    <span id="windMode" aria-hidden="true">Auto</span><span id="liveWind">Light wind</span>
+    <select id="windSelect" aria-label="Wind mode" aria-describedby="liveWind">
+      <option value="auto">Auto</option>
+      <option value="0">Calm</option>
+      <option value="0.5">Light</option>
+      <option value="1">Strong</option>
+    </select>
+  </label>
   <button id="openSound" title="Sound settings" aria-label="Sound settings" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m0-6-6 6"/></svg>
   </button>
+  <span id="speakerControls" hidden></span>
 </div>
 <dialog id="sound" aria-labelledby="soundTitle">
   <form method="dialog"><h2 id="soundTitle">Sound</h2><button type="button" id="mute">Mute all</button><button aria-label="Close sound settings">×</button></form>
