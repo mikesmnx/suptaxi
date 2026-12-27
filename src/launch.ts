@@ -10,7 +10,6 @@ export function launchMenu(audio:ReturnType<typeof bindAudio>,quality:HTMLSelect
   const fresh=root.querySelector<HTMLButtonElement>('#newGame')!
   const sound=root.querySelector<HTMLButtonElement>('#menuSound')!
   const graphics=root.querySelector<HTMLButtonElement>('#menuGraphics')!
-  const confirm=root.querySelector<HTMLDialogElement>('#replaceGame')!
   const message=root.querySelector<HTMLElement>('#saveStatus')!
   document.body.classList.add('launching')
   root.hidden=false
@@ -41,12 +40,8 @@ export function launchMenu(audio:ReturnType<typeof bindAudio>,quality:HTMLSelect
     root.hidden=true
     document.body.classList.remove('launching','low')
   }
-  fresh.onclick=()=>saved.status==='loaded'?confirm.showModal():play()
+  fresh.onclick=()=>play()
   resume.onclick=()=>{if(saved.status==='loaded')play(saved)}
-  confirm.querySelector<HTMLButtonElement>('#replaceSave')!.onclick=()=>{
-    confirm.close()
-    play()
-  }
   display()
   document.body.classList.remove('loading')
   root.querySelector<HTMLElement>('#launchActions')!.hidden=false

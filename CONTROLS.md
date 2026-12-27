@@ -1,6 +1,6 @@
 # Paddling around Molos
 
-Choose **New Game** to start with €10 and two water bottles. If you have saved progress, confirm to replace it or cancel to keep it. **Continue** restores your balance, completed trips, remaining supplies and upgrades. **Sound** toggles the master mute while keeping your individual volume levels. The game clock starts when you enter the bay.
+Choose **New Game** to start with €10 and two water bottles. This immediately replaces any saved progress. **Continue** restores your balance, completed trips, remaining supplies and upgrades. **Sound** toggles the master mute while keeping your individual volume levels. The game clock starts when you enter the bay.
 
 Use **Board** for a following camera or **Pier** for a side view. Open **?** next to Reset for controls and settings. **Realistic** (default) labels the paddle side, with a curved arrow showing the turn. **Standard** makes A / ← and the left button turn left, and D / → and the right button turn right. The paddler swaps sides to make these turns. The choice is saved on this device when browser storage is available.
 
