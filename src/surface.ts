@@ -16,7 +16,7 @@ export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:'crew'|
       '#include <begin_vertex>','#include <begin_vertex>\nlocalPoint=position;')
     shader.fragmentShader='varying vec3 localPoint;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>','#include <color_fragment>\n'+
-      (kind==='crew'?'#define ON_BOARD\n':kind==='deck'?'#define ON_DECK\n':'')+detail)
+      (kind==='crew'?'#define ON_BOARD\n':kind==='deck'?'#define ON_DECK\n':kind==='land'?'#define ON_LAND\n':'')+detail)
     if(kind==='tower'){
       // Keep the skyline legible through the same warm haze from farther out.
       shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`

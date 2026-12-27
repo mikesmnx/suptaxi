@@ -1717,6 +1717,12 @@ try{
     await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Taxi station'))
     await resetAndContinue(phone)
     await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up'))
+    await phone.waitForFunction(()=>{
+      const marker=document.querySelector('#waypoint')
+      const r=marker.getBoundingClientRect()
+      return marker.style.transform.includes('rotate(0deg)') && r.width>0 &&
+        r.left>0 && r.right<innerWidth && r.top>0 && r.bottom<innerHeight
+    })
     const left=phone.locator('[data-stroke=left]'),right=phone.locator('[data-stroke=right]')
     await phone.evaluate(()=>{
       window.monitor?.disconnect()

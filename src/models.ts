@@ -45,12 +45,12 @@ function palm(x:number,z:number,h:number){
   const start=data.length
   for(let j=0;j<fronds;j++){
     const a=j*2.4+phase,r=spread*(2.25+random()*1.18),lift=2.6+random()*3.25
-    const leaf=lift>4.5?0xc2cb36:lift>3.6?0x93af23:0x476f2d
+    const leaf=lift>4.5?0x96a853:lift>3.6?0x587b35:0x2a5538
     const p=(u:number,v:number):V=>[x+r*u*cos(a)+v*sin(a),h+lift*u-5.3*u*u+.5*u,z+r*u*sin(a)-v*cos(a)]
     for(let i=0;i<10;i++){
-      const t=i/10,s=t+.1,w=.68*sin(t*PI),v=.68*sin(s*PI)
+      const t=i/10,s=t+.1,w=.53*sin(t*PI),v=.53*sin(s*PI)
       for(const k of [-1,1]){
-        const b=p(t,k*w),c=p(s,k*v);b[1]-=w*.66;c[1]-=v*.66
+        const b=p(t+.062,k*w),c=p(s+.025,k*v);b[1]-=w*.85;c[1]-=v*1.16
         quad(p(t,0),b,c,p(s,0),leaf,.86+.22*sin(t*PI*1.6)+k*.13-.16*cos(a))
       }
     }
@@ -89,7 +89,7 @@ function mappedGround(){
   }
 }
 
-const steel=0x293d55
+const steel=0x39464a
 function globe(x:number,z:number){
   taper(x,1.24,z,.095,.055,3.05,steel,8)
   taper(x,4.24,z,.13,.21,.13,steel,8)
@@ -128,27 +128,34 @@ function portEdge(){
 function lamp(x:number,z:number){
   taper(x,1.1,z,.135,.09,.48,steel)
   taper(x,1.5,z,.063,.043,2.77,steel)
-  taper(x,4.27,z,.064,.325,.49,0xffd671)
-  taper(x,4.76,z,.374,.07,.092,steel)
-  for(const s of [-1,1])sweep([x,4.25,z],[x+s*.328,4.77,z],[[0,.03],[1,.03]],steel)
+  taper(x,4.21,z,.065,.185,.12,steel)
+  oval(x,4.53,z,.225,.223,.225,0xf4f3e8,12)
+  taper(x,4.7,z,.18,.065,.054,steel)
+  taper(x,1.54,z,.12,.099,.056,steel)
 }
 
 function platform(x:number,z:number,west:boolean){
   // The central 3 m on the seaward edge stay clear for boarding.
-  for(let i=0;i<22;i++)box(x,1.195,z-2.1+i*.2,8,.13,.197,i%3?0xeeae69:0xffc47a)
+  for(let i=0;i<22;i++)box(x,1.195,z-2.1+i*.2,8,.13,.2,[0xbe966f,0xb38a65,0xc19974,0xb99573,0xbb916c][i%5])
   for(const side of [-1,1]){
     const end=z+side*2.08
-    box(x,1.048,end,8,.195,.2,0xbc6c3e)
-    box(x+side*3.86,1.04,z,.2,.2,4.2,0xb26b42)
+    box(x,1.048,end,8,.195,.2,0x805a41)
+    box(x+side*3.86,1.04,z,.2,.2,4.2,0x795b44)
     for(const offset of [-3.84,-2.69,-1.54,1.54,2.69,3.84]){
       const px=x+offset
-      taper(px,0,end,.143,.124,1.08,0xb37549)
-      taper(px,0,end,.149,.143,.32,0x69782d)
-      taper(px,1.2,end,.042,.034,1.07,steel)
+      taper(px,0,end,.143,.124,1.08,0x795c48)
+      taper(px,0,end,.149,.143,.32,0x495440)
+      taper(px,1.2,end,.037,.031,1.07,steel)
+      taper(px,1.26,end,.081,.072,.054,steel,8)
+      if(side>0){
+        box(px,1.058,end+.112,.14,.16,.025,steel)
+        for(const y of [1.01,1.11])taper(px,y,end+.128,.021,.019,.02,0xb9b7a3,6)
+      }
     }
     for(const y of [1.55,1.83,2.24]){
-      for(const wing of [-1,1])box(x+wing*2.69,y,end,2.31,.048,.048,steel)
-      if(side>0 || !west)box(x+side*3.84,y,z,.048,.048,4.19,steel)
+      const bar=y>2?.054:.029
+      for(const wing of [-1,1])box(x+wing*2.69,y,end,2.31,bar,bar,steel)
+      if(side>0 || !west)box(x+side*3.84,y,z,bar,bar,4.19,steel)
     }
     if(side>0 || !west)taper(x+side*3.84,1.2,z,.04,.034,1.06,steel)
     for(const cross of [-1,1])sweep([x+side*2.69,.06,end],[x+side*(2.69+cross*1.15),1,end],[[0,.037],[1,.037]],steel)
@@ -168,7 +175,7 @@ function mappedPiers(){
     const trim=(p:typeof a)=>p.x===landings[0].x?4:landings.some(l=>l.x===p.x && l.z===p.z)?2.18:1.45
     const from=trim(a),to=length-trim(b)
     const steps=Math.ceil(length/2.5)
-    box(0,1.13,length/2,2*halfWidth,.22,length+.06,0xd18c52)
+    box(0,1.13,length/2,2*halfWidth,.22,length+.06,0xba956f)
     for(let i=0;i<steps;i++){
       const z=length*i/steps
       box(0,.94,z,2*halfWidth,.18,.18,0x77412c)
@@ -510,7 +517,7 @@ export function cathedral(){
     for(const dx of [-.26,.26])box(x+dx,11.1,-51.23,.26,1,.1,0x684040)
     box(x,9,-51.23,.39,1.2,.1,0x976646)
     taper(x,12,-52,.81,.76,.14,0xffdb94)
-    oval(x,12.12,-52,.71,.83,.71,0xe37538,12)
+    oval(x,12.12,-52,.71,.83,.71,0x96857a,12)
     box(x,13.2,-52,.065,.69,.07,0xffdb73)
     box(x,13.32,-52,.37,.075,.075,0xffdb73)
     for(const s of [-1,1]){
@@ -519,7 +526,7 @@ export function cathedral(){
     }
     for(const y of [2,6,9.86])box(x,y,-52,1.52,.12,1.64,0xffedc4)
   }
-  box(9,4,-54,4,8,5.92,0xffcd94)
+  box(9,4,-54,4,8,5.92,0xfff0d7)
   for(const s of [-1,1]){
     quad([9,9.62,-51],[9,9.62,-57],[9+s*2.35,8,-57],[9+s*2.35,8,-51],0xb25132)
     tri([9,9.62,-51],[9+s*2.35,8,-51],[9,8,-51],0xffda99)
@@ -530,7 +537,7 @@ export function cathedral(){
   }
   box(9,5.81,-50.85,3.25,.25,.49,0xffe6bc)
   for(const s of [-1,1]){
-    box(9+s*2.7,3.8,-54,1.8,7.6,4,0xffcc88)
+    box(9+s*2.7,3.8,-54,1.8,7.6,4,0xffedcd)
     box(9+s*2.7,7.65,-54,2,.3,4.2,0xd16226)
     for(let i=0;i<4;i++)box(9+s*3.62,5.4,-55.5+i,.06,2,.47,0x8c4d34)
   }
@@ -559,42 +566,95 @@ export function cathedral(){
   box(9,8.68,-50.8,.46,.052,.052,0xffe7b5)
   box(9,13.3,-54,.09,1,.09,0xffe6ad)
   box(9,13.48,-54,.58,.09,.09,0xffe6ad)
-  taper(9,8,-54,2.4,2.2,3,0xffdaab)
+  taper(9,8,-54,2.4,2.2,3,0xf3e7d0)
   for(const y of [8.8,10.8])taper(9,y,-54,2.39,2.38,.22,0xffe7b6)
-  for(let i=0;i<8;i++)taper(9,11+2*sin(i*.19),-54,2.2*cos(i*.19),2.2*cos((i+1)*.19),2*(sin((i+1)*.19)-sin(i*.19)),0xd58352)
+  for(let i=0;i<8;i++)taper(9,11+2*sin(i*.19),-54,2.2*cos(i*.19),2.2*cos((i+1)*.19),2*(sin((i+1)*.19)-sin(i*.19)),0x9b9790)
   for(let i=0;i<12;i++){
     const a=2*PI*i/12
     taper(9+2.25*cos(a),9.2,-54+2.25*sin(a),.16,.145,1.48,0x784c43)
   }
   const landmark=complete()
-  const x=-31.5,z=seawall(x)-44.5
+  const x=3,z=seawall(x)-49.5
   for(const vertices of [landmark.hard,landmark.smooth.vertices]){
     for(let i=0;i<vertices.length;i+=6){
-      vertices[i]=(vertices[i]-9)*2.1+x
-      vertices[i+1]=vertices[i+1]*1.55+1.66
+      vertices[i]=(vertices[i]-9)*1.88+x
+      vertices[i+1]=vertices[i+1]*1.24+1.66
       vertices[i+2]=(vertices[i+2]+54)*1.8+z
     }
   }
   return landmark
 }
 
+// The two seafront offices have very different silhouettes. The taller
+// concrete grid faces the road, with an open ground floor and recessed glass.
+function boulevardOffices(){
+  const x=-23,z=-49
+  box(x,17,z,22,26,15,0x948f83)
+  box(x,2,z-1,18,4,10,0x263336)
+  box(x,16,z+7.57,21.8,27,.2,0x233440)
+  for(let col=0;col<=8;col++){
+    const u=x-10.8+col*2.7
+    box(u,17,z+8.1,.29,26.8,1.08,0xd4cdb9)
+    if(col%2===0)box(u,2.38,z+7.9,.51,4.76,.64,0xa7a496)
+    if(col===8)break
+    for(let floor=0;floor<8;floor++){
+      const y=5.75+floor*3.18
+      const glass=[0x243b4d,0x304654,0x40596b,0x354554][(floor*7+col*3+Math.floor(floor*col/3))%4]
+      box(u+1.35,y,z+7.72,2.54,2.46,.12,glass)
+      box(u+1.35,y,z+7.82,.08,2.42,.09,0x16252e)
+      box(u+1.35,y+.65,z+7.86,2.52,.092,.13,0x151f26)
+      if((col*17+floor*11)%7===2)box(u+1.35,y+.18,z+7.82,2.4,.74,.08,0x897e6b)
+    }
+  }
+  for(let i=0;i<=8;i++){
+    box(x,4.42+i*3.18,z+7.98,22,.55,.77,0x928e7f)
+    box(x,4.1+i*3.18,z+7.96,22,.14,.76,0x413f3a)
+  }
+  box(x,30.22,z,22.64,.48,17.4,0xeee7d6)
+  box(x-3,31.25,z-3,8,2,6,0xc3bbaa)
+  for(const side of [-1,1]){
+    for(let f=0;f<8;f++)for(let j=0;j<4;j++)
+      box(x+side*11.03,5.7+f*3.18,z-5+j*3.2,.1,1.85,1.53,0x364b59)
+    for(const dx of [0,1.1])box(x+side*(10.9-dx),17,z+8.45,.38,27,1.1,0xc8beac)
+  }
+  // Slim glazed corner and limestone end wall of the western block.
+  box(-63,12,-49,17,24,14,0xd6c4ac)
+  box(-68,12,-41.7,7,24,1,0x25516a)
+  for(let i=0;i<5;i++)box(-71.5+1.75*i,12,-41.12,.13,24,.25,0x7396aa)
+  for(let i=0;i<8;i++){
+    box(-68,2.95+i*3,-41.1,7,.13,.22,0x142d45)
+    for(let j=0;j<3;j++)box(-62+j*2.86,1.7+i*3,-41.98,1.5,1.74,.19,0x435762)
+  }
+  box(-63,24.09,-49,17.6,.33,15.9,0xf6f0de)
+  // Turquoise sign on the west facade, with a sun over the sea.
+  box(-61,15,-41.64,6.6,14,.32,0x344656)
+  box(-61,15,-41.44,6.3,13.7,.1,0x0b99ba)
+  oval(-61,16,-41.36,2,2,.1,0xffcb65,16)
+  for(let i=0;i<3;i++)box(-61,14-i*.63,-41.23,5-i*.84,.32,.1,0xecffff)
+  // Recessed kiosks between the taller buildings.
+  box(-43,2.9,-46,17,5.8,13,0xe8dbc4)
+  for(let i=0;i<6;i++)box(-50+i*2.8,2.7,-39.4,2.53,3.14,.2,0x29414a)
+  box(-43,4.55,-39,17.2,.4,3.4,0xc5bfa8)
+}
+
 export function scenery(){
-  box(-31.5,1.18,-44.5,25,.15,20,0xdac29d)
-  for(let i=0;i<4;i++)box(-31.5,1.3+i*.12,-44.5,18.3-i*.42,.16,16-i*.63,0xffe6be)
+  boulevardOffices()
+  box(3,1.18,-49.5,25,.15,20,0xdac29d)
+  for(let i=0;i<4;i++)box(3,1.3+i*.12,-49.5,18.3-i*.42,.16,16-i*.63,0xffe6be)
   for(const side of [-1,1]){
     for(const z of [-37,-42,-47,-52]){
-      const x=-31.5+side*10.4
+      const x=3+side*10.4
       box(x,1.51,z,2.3,.54,3.45,0xcc9468)
       oval(x,2,z,1.1,.69,1.66,0x598343,8)
       oval(x,5,z,.76,3.7,.76,0x225938,10)
     }
-    for(let j=0;j<5;j++)box(-31.5+side*(4+j*1.1),1.32,-35,.75,.11,1.1,0xc79974)
+    for(let j=0;j<5;j++)box(3+side*(4+j*1.1),1.32,-35,.75,.11,1.1,0xc79974)
   }
   for(let x=-233;x<423;x+=4.5+random()*7){
     const row=-7.55-random()*1.7
     if(Math.abs(x+191)<5 || Math.abs(x-15)<6 || Math.abs(x+14)<6)continue
     if(terrace(x))continue
-    palm(x,row,7.6+random()*5.6)
+    palm(x,row,8+random()*7.8)
     const flowering=random()<.38
     for(let j=0;j<6;j++){
       const px=x+random()*3,pz=row+random()*1.3
@@ -604,10 +664,18 @@ export function scenery(){
   }
   for(let i=-232;i<423;i+=4.6){
     if(terrace(i))continue
-    const y=3+random()*2,z=-10-random()*5
+    const y=3.6+random()*2.2,z=-10-random()*5
     taper(i,1,z,.16,.12,y-1,0x71412c)
-    for(let j=0;j<5;j++)oval(i+cos(j*2.4),y+random()*1.7,z+sin(j*2.4),
-      1.86,2.1,1.86,[0x548637,0x397244,0x7d9d2a,0x255e42,0x91aa29][j],8)
+    for(let j=0;j<5;j++){
+      const a=i+j*2.4,top=y+random()*1.7
+      const x=i+1.67*cos(a),depth=z+1.42*sin(a)
+      sweep([i,y-1.6,z],[x,top,depth],[[0,.113],[1,.054]],0x62563e,5)
+      oval(x,top,depth,2.23,1.39,1.84,[0x405e31,0x354f2f,0x719044,0x244932,0x536c2b][j],8)
+      if(Math.abs(i)<145)for(let k=0;k<4;k++){
+        const t=k*1.57+a
+        oval(x+1.86*cos(t),top+.66*sin(t*5+i),depth+1.5*sin(t),1.04,.98+.4*cos(t),1.1,k%2?0x527039:0x344c25,6)
+      }
+    }
   }
   // Small stepped outdoor theatre between the big lookout and the beach.
   for(let j=0;j<4;j++){
@@ -627,8 +695,8 @@ export function scenery(){
   }
   // Vary the street frontage, leaving cross streets open to the inland roofs.
   for(let x=-220;x<430;x+=13){
-    if(Math.abs(x-361)<43 || Math.abs(x+31.5)<19 || (x+220)%65===26)continue
-    const glass=[-168,-77,27,79,157,222,287].includes(x)
+    if(Math.abs(x-361)<43 || (x>=-78 && x<=14) || (x+220)%65===26)continue
+    const glass=[-168,27,79,157,222,287].includes(x)
     const floors=glass?7+Math.abs(x%2):3+Math.floor(random()*4)
     const h=2+floors*3,z=-42-random()*10
     box(x,h/2,z,12,h,11,[0xfff2d9,0xf3c49e,0xffe6c6,0xe5e4d7][Math.floor(random()*4)])
@@ -698,7 +766,7 @@ export function scenery(){
   // Smaller apartment courts behind the seafront, stepped down near the port.
   for(let row=0;row<2;row++){
     for(let x=-229+row*7;x<430;x+=12+random()*7){
-      if(Math.abs(x-361)<43 || random()<.2)continue
+      if(Math.abs(x-361)<43 || (row===0 && x>-10 && x<16) || random()<.2)continue
       const z=-66-row*20-random()*6
       const h=6+random()*(x<-145?7:row?17:11)
       box(x,h/2,z,10,h,10,random()>.5?0xd39676:0xffe0bc)
@@ -740,10 +808,10 @@ export function horizon(){
   // Stagger the spurs in depth. Baked sunset colours keep distant folds soft
   // even where the low directional light would put a face in full shadow.
   const ranges=[
-    [515,85,0x999aca,0xc0aac6],
-    [395,58,0x797fb1,0xa599b9],
-    [298,36,0x686f9a,0x948eab],
-    [230,21,0x626886,0x8c8398]
+    [515,57,0xa1b7c8,0xc9cad0],
+    [395,39,0x829db1,0x9eaab6],
+    [298,25,0x698090,0x94a2ab],
+    [230,17,0x536e76,0x808d91]
   ]
   for(const [layer,[depth,height,shade,light]] of ranges.entries()){
     let prev:V[]=[]

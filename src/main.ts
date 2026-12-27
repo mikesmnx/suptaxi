@@ -37,7 +37,7 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
-scene.fog=new T.Fog(0xb6a1bf,68,355)
+scene.fog=new T.Fog(0xb6cbd6,78,420)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 const mapButton=document.querySelector<HTMLButtonElement>('#minimap')!
@@ -67,12 +67,12 @@ const dispatch=new Dispatch()
 const animateStation=createStation(scene,dispatch)
 const blade=new T.Vector3()
 let followHeading=startHeading
-const sunlight=new T.Vector3(-.945,.162,-.305).normalize()
-const sun=new T.DirectionalLight(0xffd697,3.25)
+const sunlight=new T.Vector3(-.94,.365,-.16).normalize()
+const sun=new T.DirectionalLight(0xffe6bd,3.55)
 sun.target.position.set(1,0,-6)
 sun.position.copy(sun.target.position).addScaledVector(sunlight,26)
 // Diffuse light bouncing back from the sky keeps the shaded facades legible.
-const bounce=new T.DirectionalLight(0xffe0c3,1.34)
+const bounce=new T.DirectionalLight(0xffedcf,1.14)
 bounce.position.set(-.37,.68,1)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-13,right:13,bottom:-7,top:7,near:.1,far:56})
@@ -82,8 +82,8 @@ const qualityKey='suptaxi.graphics.v1'
 try{
   if(localStorage.getItem(qualityKey)==='light')quality.value='light'
 }catch{ /* Full graphics remain available without browser storage. */ }
-sun.shadow.normalBias=.009
-sun.shadow.bias=-.0002
+sun.shadow.normalBias=.022
+sun.shadow.bias=-.00035
 const backdrop=new T.Group()
 const spray=boardSpray()
 backdrop.add(spray.drops)
@@ -100,7 +100,7 @@ scene.add(cruiser)
 const towers=surface(trilogy(),'tower')
 backdrop.add(towers,distant,surface(harbour(),'land'),...boats.map(b=>b.mesh),...scenery().map(mesh=>surface(mesh,'land')))
 scene.add(surface(promenade(),'land'),surface(timberDecks(),'deck'),surface(breakwaters(),'land'))
-scene.add(surface(walkways(),'deck'),backdrop,land,sup,bounce,sun,sun.target,new T.HemisphereLight(0xfff4ff,0x939be4,1.94))
+scene.add(surface(walkways(),'deck'),backdrop,land,sup,bounce,sun,sun.target,new T.HemisphereLight(0xe5f2ff,0x8496ab,1.85))
 const camera=new T.PerspectiveCamera(53.13,1,.04,740)
 const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
@@ -591,7 +591,7 @@ function frame(now:number){
   const blend=player.travelView**2*(3-2*player.travelView)
   const reveal=docking?T.MathUtils.smoothstep(docking.elapsed,0,1.32):
     1-T.MathUtils.smoothstep(time-dockedAt,1.8,3.1)
-  const distance=(radius+blend*2.35)*(1-.24*reveal)*Math.max(1,Math.min(2.4,.82/camera.aspect))
+  const distance=(radius+T.MathUtils.lerp(.46,2.35,blend))*(1-.24*reveal)*Math.max(1,Math.min(2.4,.82/camera.aspect))
   const tilt=Math.min(1.52,pitch+blend*.135)
   const horizontal=distance*Math.cos(tilt)
   target.set(-.16*Math.min(1,camera.aspect),1.28,-.93)
@@ -599,7 +599,9 @@ function frame(now:number){
   if(blend)target.lerp(lookAhead.set(1.55*Math.sin(followHeading),1.05,-1.55*Math.cos(followHeading)),blend)
   target.x+=x
   target.z+=z
-  let angle=yaw+rotation-blend*(startHeading+boardOrbit[0])
+  // Bring the landing into the narrow portrait frustum until the chase camera takes over.
+  const framing=T.MathUtils.lerp(.045,.4,T.MathUtils.smoothstep(camera.aspect,.42,1.72))
+  let angle=yaw-boardOrbit[0]+rotation+T.MathUtils.lerp(framing,-startHeading,blend)
   // Briefly reveal the front seat without changing the player's orbit.
   angle+=.81*reveal
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)

@@ -30,15 +30,15 @@ float noise(vec2 p){
 uniform vec3 sun;
 vec3 sky(vec3 d){
   float glow=max(0.,dot(d,sun));
-  vec3 s=mix(vec3(1.,.704,.57),vec3(.20,.468,.916),smoothstep(-.075,.326,d.y));
+  vec3 s=mix(vec3(.91,.855,.756),vec3(.16,.446,.769),smoothstep(-.105,.45,d.y));
   // Project the whole dome onto one disk. Clamp below the horizon for
   // downward mist and reflection rays where clouds are already faded out.
-  vec2 p=d.xz*(6./(1.+2.25*max(d.y,0.)))+vec2(time*.013,0.);
-  float cloud=noise(p)*.49+noise(p*2.7)*.29+noise(7.*p)*.15+noise(p*15.)*.07;
-  vec3 cotton=mix(vec3(.72,.585,.795),vec3(1.,.862,.735),smoothstep(.51,.68,cloud));
-  s=mix(s,cotton,smoothstep(.48,.66,cloud)*.82*smoothstep(.025,.16,d.y));
-  vec3 halo=vec3(1.,.49,.18)*(.39*pow(glow,10.)+.66*pow(glow,245.));
-  vec3 dusk=mix(s,vec3(1.,.63,.32),.75*pow(glow,28.));
+  vec2 p=d.xz*(7./(1.+3.*max(d.y,0.)))+vec2(time*.013,0.);
+  float cloud=noise(p)*.46+noise(p*2.7)*.26+noise(7.*p)*.16+noise(p*15.)*.08+noise(p*36.)*.04;
+  vec3 cotton=mix(vec3(.78,.845,.9),vec3(1.,.953,.872),smoothstep(.51,.68,cloud));
+  s=mix(s,cotton,smoothstep(.5,.71,cloud)*.72*smoothstep(.025,.16,d.y));
+  vec3 halo=vec3(1.,.79,.52)*(.21*pow(glow,10.)+.58*pow(glow,245.));
+  vec3 dusk=mix(s,vec3(1.,.82,.59),.48*pow(glow,28.));
   return dusk+halo+vec3(1.,.89,.59)*smoothstep(.99974,.9999,glow);
 }
 float waves(vec2 p){
@@ -109,12 +109,14 @@ void main(){
   float w=waves(p);
   float breeze=min(2.*wind,1.);
   float gust=smoothstep(.5,1.,wind);
-  float chop=.2+1.6*breeze+.65*gust;
+  float chop=.19+1.32*breeze+.65*gust;
   vec2 slope=chop*mix(1.,.32,smoothstep(8.,38.,dist))*(vec2(waves(p+vec2(.014,0)),waves(p+vec2(0,.014)))-w);
   for(int i=0;i<3;i++){
     vec4 wave=swells[i];
     slope-=wave.w*wave.xy*cos(dot(p,wave.xy)+wave.z);
   }
+  vec2 facets=p*vec2(6.,16.)+slope*1.6;
+  slope+=(vec2(noise(facets+time*.8),noise(facets.yx-time*.91))-.5)*(.035+.082*breeze)*(1.-smoothstep(8.,34.,dist));
   vec3 n=normalize(vec3(slope.x,1.,slope.y));
   vec3 r=reflect(d,n);
   float near=1.-smoothstep(6.,35.,dist);
@@ -122,12 +124,12 @@ void main(){
   float rocks=noise(bed*1.35)+.14*noise(bed*4.5)+.055*noise(bed*11.);
   float edge=noise((bed+vec2(.085,.04))*1.35)-noise(bed*1.35);
   float shallow=smoothstep(-4.,5.,p.x+noise(bed*.45)*3.-2.)*near;
-  vec3 deep=mix(vec3(.03,.44,.55),vec3(.09,.49,.73),smoothstep(0.,28.,dist));
-  vec3 floorCol=mix(vec3(.012,.68,.59),vec3(.005,.38,.35),smoothstep(.62,.76,rocks));
+  vec3 deep=mix(vec3(.028,.35,.42),vec3(.064,.31,.456),smoothstep(0.,28.,dist));
+  vec3 floorCol=mix(vec3(.077,.505,.468),vec3(.04,.31,.275),smoothstep(.62,.76,rocks));
   floorCol+=vec3(.84,.59,.22)*max(edge,0.)*smoothstep(.58,.73,rocks);
   if(shallow>.01){
     vec2 warp=bed*(1.22+.16*noise(bed*.85))+noise(bed*1.7)*.28+slope*.68;
-    floorCol+=vec3(1.,.92,.31)*caustic(warp)*(.06+.86*noise(bed*2.))*smoothstep(.15,.55,noise(bed*.75));
+    floorCol+=vec3(1.,.92,.31)*caustic(warp)*(.035+.34*noise(bed*2.))*smoothstep(.15,.55,noise(bed*.75));
   }
   // Refracted boulders: dark contact beneath a warm, sun-facing lip.
   vec2 cell=bed*.71;
@@ -135,7 +137,7 @@ void main(){
   float stone=length(delta*vec2(.87,1.22))+.083*noise(bed*7.);
   float radius=.17+.17*hash(floor(cell));
   float mask=(1.-smoothstep(radius-.04,radius+.01,stone))*step(.6,hash(floor(cell)));
-  floorCol=mix(floorCol,vec3(.02,.29,.29)+vec3(.64,.54,.145)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
+  floorCol=mix(floorCol,vec3(.035,.255,.24)+vec3(.44,.38,.18)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
   vec3 water=mix(deep,floorCol,shallow);
   float cove=smoothstep(261.,282.,p.x)*(1.-smoothstep(402.,426.,p.x))*(1.-smoothstep(-60.,-15.,p.y));
   water=mix(water,vec3(.04,.71,.67),.74*cove);
@@ -153,19 +155,24 @@ void main(){
     vec2 gap=offset-delta*clamp(dot(offset,delta)/dot(delta,delta),0.,1.);
     closest=min(closest,dot(gap,gap));
   }
+  float underDeck=6.;
   for(int i=0;i<LANDING_COUNT;i++){
+    vec2 lip=max(abs(p-landings[i])-vec2(4.,2.2),0.);
+    underDeck=min(underDeck,dot(lip,lip));
     vec2 gap=max(abs(p-landings[i]-shadow)-vec2(3.1,1.),0.);
     closest=min(closest,dot(gap,gap));
   }
+  // Occlusion directly below the landing is independent of the cast shadow.
+  water*=.52+.48*smoothstep(0.,2.4,sqrt(underDeck));
   water*=mix(vec3(.44,.55,.69),vec3(1.),smoothstep(1.2,5.,closest));
-  vec2 reflectedUV=clamp(uv+slope*vec2(.085,.29),.001,.999);
+  vec2 reflectedUV=clamp(uv+slope*vec2(.066,.2),.001,.999);
   vec4 mirror=texture(reflection,vec2(reflectedUV.x,1.-reflectedUV.y));
   mirror.rgb=pow(max(mirror.rgb,vec3(0.)),vec3(.4545));
   float fresnel=pow(1.-clamp(-dot(n,d),0.,1.),3.);
   vec3 c=mix(water,sky(r),.038+.38*fresnel);
   c=mix(c,mirror.rgb,mirror.a*mix(.21+.37*fresnel,.12,1.-smoothstep(1.,2.8,hull)));
   float crest=smoothstep(.04,.082,slope.y)*smoothstep(.75,1.65,w);
-  c+=vec3(.22,.255,.27)*crest;
+  c+=vec3(.105,.135,.15)*crest;
   c+=vec3(.64,.81,.82)*smoothstep(.64,1.,breeze)*smoothstep(.13,.25,length(slope))
     *smoothstep(.92-.19*gust,1.55-.24*gust,w)*smoothstep(.36,.8,noise(p*6.-time*.7));
   float glint=max(0.,dot(r,sun));

@@ -25,14 +25,27 @@ vec3 p=localPoint;
 #elif defined(ON_DECK)
   if(p.y>4.49 && p.y<5. && diffuseColor.r>.8)diffuseColor.rgb*=vec3(3.,2.8,2.);
   if(p.y<1.27 && diffuseColor.r>diffuseColor.b){
-    float grain=p.y>.99?p.z+p.y:p.x+p.z;
-    float wave=sin(grain*45.+3.*sin(p.x*4.+p.y*6.));
-    float plank=floor(p.z/.25);
-    diffuseColor.rgb*=.95+.10*fract(sin(plank*12.32)*731.51);
-    float fade=1.-smoothstep(.006,.055,fwidth(grain));
-    float joint=1.-smoothstep(.005,.025,abs(fract(p.z/.25)-.5));
-    if(p.y>1.23)diffuseColor.rgb*=1.-.24*joint*(1.-smoothstep(.02,.13,fwidth(p.z)));
-    diffuseColor.rgb*=1.+fade*(.065*wave+.035*sin(grain*65.+wave*4.));
+    // Filter the grain and seams independently at grazing angles.
+    float grain=p.y>1.25?p.z:(p.y>.94?p.y:p.x+p.z);
+    float wave=sin(grain*62.+1.8*sin(p.x*3.+p.y*6.));
+    float fade=1.-smoothstep(.012,.065,fwidth(grain));
+    diffuseColor.rgb*=1.+fade*(.085*wave+.045*sin(grain*98.+wave*2.));
     diffuseColor.rgb*=mix(vec3(.39,.58,.34),vec3(1.),smoothstep(.18,.48,p.y+.065*wave));
+    if(p.y>1.25){
+      float board=p.z*5.;
+      float width=max(.02,fwidth(board));
+      float joint=1.-smoothstep(.01,.01+width*.5,abs(fract(board+.5)-.5));
+      diffuseColor.rgb*=1.-.4*joint*min(1.,.07/width);
+    }
+  }
+#elif defined(ON_LAND)
+  // Break up the canopy with small clusters of leaves and shaded lower branches.
+  if(diffuseColor.g>1.22*max(diffuseColor.r,diffuseColor.b) && p.y>1.6){
+    vec3 cell=fract(floor(p*4.)*vec3(.1031,.11369,.13787));
+    cell+=dot(cell,cell.yzx+19.19);
+    float leaves=fract((cell.x+cell.y)*cell.z);
+    float edge=abs(dot(normalize(vNormal),normalize(vViewPosition)));
+    if(edge<.36*leaves)discard;
+    diffuseColor.rgb*=(.55+.78*leaves)*mix(.53,1.22,smoothstep(2.,7.,p.y));
   }
 #endif
