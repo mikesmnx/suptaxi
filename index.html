@@ -48,7 +48,7 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 [data-stroke=right] svg{transform:scaleX(-1)}
 [data-stroke=right] span{text-align:right}
 body:has(#route:not([hidden])) :is(.pad,#telemetry),body.shore :is(.pad,#telemetry){display:none}
-@media(max-width:850px),(pointer:coarse){
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
   header{top:10px;left:10px;padding:10px 12px;font-size:12px;gap:6px}
   #telemetry{top:10px;right:10px;padding-left:9px;font-size:12px;gap:3px}
   .credit{top:58px;left:10px;font-size:10px}
@@ -77,7 +77,7 @@ body:has(#route:not([hidden])) :is(.pad,#telemetry),body.shore :is(.pad,#telemet
   nav button{padding:9px 5px}
 }
 [data-back]{display:none}
-@media(max-width:850px),(pointer:coarse){
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
   [data-back]{display:block;position:fixed;bottom:138px;height:44px;min-width:68px;background:#08263de8;border:1px solid #ffffff59;color:#ffda80;touch-action:none;-webkit-touch-callout:none}
   [data-back=left]{left:10px}[data-back=right]{right:10px}
   [data-back]:active{background:#ffca53;color:#102f45}
@@ -93,7 +93,7 @@ body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 #station{position:fixed;right:22px;top:76px;background:#08263de8;color:#ffda80;border:1px solid #ffca53;min-height:44px;font-size:13px}
 #station[aria-pressed=true]{background:#ffca53;color:#102f45}
 body:has(#route:not([hidden])) #station,body.shore #station{display:none}
-@media(max-width:850px),(pointer:coarse){#station{right:10px;top:58px;font-size:12px;padding:8px 11px}}
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){#station{right:10px;top:58px;font-size:12px;padding:8px 11px}}
 #auto small{font-size:12px;font-weight:600}
 #auto[aria-pressed=true]{color:white;background:#08263de8;border:1px solid #ffca53}
 #auto[aria-pressed=true] strong{color:#ffda80}
@@ -141,10 +141,10 @@ body.shore aside{display:none}
 #minimap span,#minimap[aria-expanded=false] svg,body.shore #minimap,body:has(#route:not([hidden])) #minimap{display:none}
 #minimap[aria-expanded=false]{width:72px;height:44px;background:#08263de8}
 #minimap[aria-expanded=false] span{display:inline}
-@media(max-width:850px),(pointer:coarse),(max-height:500px){
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none),(max-height:500px){
   #minimap{left:10px;top:83px;width:196px;border-radius:12px}
 }
-@media(max-height:500px) and (pointer:fine) and (min-width:851px){.credit{top:58px}}
+@media(max-height:500px) and (min-width:851px){.credit{top:58px}}
 @media(max-width:730px){
   #minimap{width:178px}
   body:has(#minimap[aria-expanded=true]) #fastForward div{top:166px}
@@ -190,7 +190,7 @@ body.shore aside{display:none}
 #openShop{position:fixed;top:128px;right:22px;min-height:44px;background:#08263df5;color:#84f1de;border:1px solid #84f1de}
 #openShop svg{vertical-align:middle;margin-right:6px}
 body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
-@media(max-width:850px),(pointer:coarse){#openShop{right:10px;top:109px}}
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){#openShop{right:10px;top:109px}}
 #shop h2{padding-right:48px}
 #shopCash{float:right;color:#ffce59;font-size:17px}
 #shop article{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;border:1px solid #ffffff26;border-radius:14px;padding:12px;background:#ffffff0c;margin-top:8px}
@@ -222,7 +222,7 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
 #drink.low{--energy:#ff9b54}
 body:has(#route:not([hidden])) #drink,body.shore #drink{display:none}
 #openShop:not([hidden])~#drink{top:180px}
-@media(max-width:850px),(pointer:coarse){
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
   #drink{top:109px;right:10px;width:112px}
   #openShop:not([hidden])~#drink{top:160px}
 }
@@ -253,7 +253,7 @@ body:has(#arrival[open]) :is(.pad,[data-back],nav,aside,#minimap,#drink,#waypoin
 #weather{position:fixed;left:12px;top:218px;display:flex;padding:2px;border-radius:26px;background:#08263de8;box-shadow:0 2px 10px #002b4733}
 #weather button{min-width:52px;min-height:44px;padding:0 8px;font-size:12px;touch-action:manipulation}
 body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display:none}
-@media(max-width:850px),(pointer:coarse),(max-height:500px){
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none),(max-height:500px){
   #weather{left:10px;top:170px}
 }
 @media(max-width:730px){

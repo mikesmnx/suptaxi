@@ -467,7 +467,7 @@ function guide(){
   }
   pickup.hidden=!!pilot || trip.onboard || !!docking || paused || view>=2 || status==='away'
   pickup.disabled=status!=='ready'
-  const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(matchMedia('(pointer:coarse)').matches?'':' · E')
+  const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(matchMedia('(hover:none) and (pointer:coarse) and (any-hover:none)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
   const {x,z}=returning?station:trip.target
   waypoint.set(x,returning?4.2:trip.onboard?1.95:2.65,z).applyMatrix4(camera.matrixWorldInverse)

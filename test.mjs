@@ -1378,6 +1378,19 @@ try{
   phone.setDefaultTimeout(9000)
   phone.on('pageerror',e=>errors.push(e.message))
   await phone.goto(server.resolvedUrls.local[0])
+  // Chromium emulates a touch-only primary pointer. Simulate an additional
+  // hover-capable mouse by making any-hover:none false in the media rules.
+  await phone.setViewportSize({width:1024,height:768})
+  const backPad=phone.locator('[data-back=left]')
+  assert(await backPad.isVisible(),'wide touch-only tablet needs reverse')
+  const style=phone.locator('style').first()
+  const original=await style.textContent()
+  await style.evaluate(el=>el.textContent=el.textContent.replaceAll('(any-hover:none)','(any-hover:hover)'))
+  assert(await backPad.isHidden(),'hybrid tablet with mouse should use desktop controls')
+  assert(await phone.locator('aside').isVisible())
+  await phone.setViewportSize({width:390,height:844})
+  assert(await backPad.isVisible(),'narrow screens always offer touch controls')
+  await style.evaluate((el,text)=>el.textContent=text,original)
   const session=await phone.context().newCDPSession(phone)
   for(const [width,height] of [[390,844],[844,390]]){
     await phone.setViewportSize({width,height})
