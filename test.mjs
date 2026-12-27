@@ -135,19 +135,19 @@ try{
     assert(!shop.useWater())
     b.press('w','both')
     for(let i=0;i<fps*2;i++)b.advance(1/fps)
-    assert.equal(b.stamina,98.5)
+    assert.equal(b.stamina,99.25)
     b.release('w')
     b.advance(0)
-    assert.equal(b.stamina,98.5)
-    b.advance(.8)
-    assert(b.stamina>98.5 && b.stamina<100)
+    assert.equal(b.stamina,99.25)
+    b.advance(.65)
+    assert(b.stamina>99.25 && b.stamina<100)
     b.advance(1)
     assert.equal(b.stamina,100)
     b.reset()
     b.motor=true
     b.press('w','both')
     b.advance(.6)
-    assert.equal(b.stamina,99.625)
+    assert.equal(b.stamina,99.8125)
     b.stamina=0
     assert(shop.useWater())
     assert.equal(b.stamina,40)
@@ -175,9 +175,52 @@ try{
     b.reset()
     b.backstroke('left')
     b.advance(.6)
-    assert.equal(b.stamina,99.5)
+    assert.equal(b.stamina,99.75)
   }
   console.log('Stamina per stroke, recovery, fatigue, Auto, motor and water passed')
+  // Three normal seconds and one fast second must render the same stroke.
+  for(const fps of [10,30,120])for(const motor of [false,true])for(const reverse of [false,true]){
+    const run=fast=>{
+      const b=new Paddleboard(),clock=new AutoClock()
+      b.motor=motor
+      b.manualFast=fast
+      if(reverse)b.holdBack('KeyS','both')
+      else b.press('KeyW','both')
+      const entries=[]
+      b.onBladeEntry=power=>entries.push([b.side,power])
+      for(let i=0;i<fps*(fast?1:3);i++)b.advance(clock.advance(1/fps,b))
+      assert.equal(clock.rate,fast?3:1)
+      assert.equal(entries.length,4)
+      const cost=(fast ? .5 : .25)*(motor && !reverse ? .75 : 1)
+      assert.equal(b.stamina,100-entries.length*cost)
+      const {x,z,heading,speed,strokeAge,side}=b
+      return {x,z,heading,speed,strokeAge,side,entries}
+    }
+    assert.deepEqual(run(true),run(false))
+  }
+  for(const fastAtEntry of [true,false]){
+    const b=new Paddleboard()
+    b.manualFast=!fastAtEntry
+    b.press('KeyA','left')
+    b.advance(.15)
+    assert.equal(b.stamina,100)
+    b.manualFast=fastAtEntry
+    b.advance(.2)
+    assert.equal(b.stamina,fastAtEntry?99.5:99.75)
+    b.manualFast=!fastAtEntry
+    b.advance(.3)
+    assert.equal(b.stamina,fastAtEntry?99.5:99.75)
+    assert(b.turn>0)
+  }
+  {
+    const b=new Paddleboard(),clock=new AutoClock(),pilot=stationPilot()
+    b.manualFast=true
+    assert(clock.advance(.05,b,pilot)<.051)
+    b.clear()
+    assert.equal(clock.advance(.05,b),.05)
+    assert.equal(clock.rate,1)
+  }
+  console.log('Manual 3× timing, forward and reverse stamina, mid-stroke changes and Auto handoff passed')
   // Compare movement and stroke timing at equal game time. Fast-forwarding
   // must never change physical speed, even at the top of the ramp.
   for(const fps of [10,30,120])for(const empty of [true,false]){
@@ -835,7 +878,7 @@ try{
     b.holdBack('KeyS','both')
     b.advance(2)
     assert.deepEqual(entries,[['left',-1],['right',-1],['left',-1]])
-    assert.equal(b.stamina,98.5)
+    assert.equal(b.stamina,99.25)
     assert(b.speed<0 && b.turn===0)
     b.release('KeyS')
     b.advance(2)
@@ -1486,6 +1529,48 @@ try{
   const shot=async name=>page.screenshot({path:name+'.png'})
   assert.equal(await page.locator('#balance').textContent(),balanceAfter(0))
   const start=await shot('board')
+  {
+    const keys=page.keyboard,badge=page.locator('#fastForward')
+    const fast=()=>page.waitForFunction(()=>!document.querySelector('#fastForward').hidden &&
+      document.querySelector('#fastForward span').textContent==='3×')
+    await keys.down('ShiftLeft')
+    await keys.down('KeyW')
+    await fast()
+    await keys.down('ShiftRight')
+    await keys.up('ShiftLeft')
+    await page.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>0)
+    assert(await badge.isVisible())
+    await keys.up('ShiftRight')
+    await badge.waitFor({state:'hidden'})
+    await page.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>1.7)
+    await keys.down('ShiftLeft')
+    await fast()
+    await keys.press('p')
+    await badge.waitFor({state:'hidden'})
+    await keys.press('p')
+    await keys.up('KeyW')
+    await keys.up('ShiftLeft')
+    await page.locator('#reset').click()
+    await keys.down('KeyS')
+    await keys.down('ShiftRight')
+    await fast()
+    await page.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)<0)
+    await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    await badge.waitFor({state:'hidden'})
+    await keys.up('ShiftRight')
+    await keys.up('KeyS')
+    await keys.down('ShiftLeft')
+    await keys.down('KeyS')
+    await fast()
+    await page.locator('#station').click()
+    await page.waitForFunction(()=>document.querySelector('#station').textContent==='Take over')
+    assert.notEqual(await badge.locator('span').textContent(),'3×')
+    await page.locator('#station').click()
+    await badge.waitFor({state:'hidden'})
+    await keys.up('KeyS')
+    await keys.up('ShiftLeft')
+    await page.locator('#reset').click()
+  }
   await page.keyboard.down('p')
   await page.keyboard.down('p')
   assert(await page.locator('#pausePanel').isVisible())

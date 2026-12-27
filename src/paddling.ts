@@ -74,6 +74,7 @@ export class Paddleboard {
   windDrag=0
   onBladeEntry?:(power:number)=>void
   motor=false
+  manualFast=false
   stamina=100
   private resting=0
   private strength=1
@@ -171,6 +172,7 @@ export class Paddleboard {
     if(!this.held.size)this.straightIndex=0
   }
   clear(){
+    this.manualFast=false
     this.held.clear()
     this.pending.length=0
     this.straightIndex=0
@@ -228,7 +230,8 @@ export class Paddleboard {
       const power=this.guided?.power ?? (this.reverse ? -1 : this.strength)
       this.onBladeEntry?.(Math.min(power,this.strength))
       const assisted=this.motor && !this.guided && !this.reverse
-      this.stamina=Math.max(0,this.stamina-.5*(assisted ? .75 : 1))
+      const cost=this.guided || this.manualFast ? .5 : .25
+      this.stamina=Math.max(0,this.stamina-cost*(assisted ? .75 : 1))
     }
     // Keep the tap threshold independent of the side-change animation.
     const threshold=catchTime-(this.side===this.previousSide?0:switchTime)

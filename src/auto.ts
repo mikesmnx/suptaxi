@@ -15,13 +15,16 @@ export class AutoClock {
   private pilot?:ReturnType<typeof autoPilot>
   private elapsed=0
   rate=1
-  advance(seconds:number,board:Point,pilot?:ReturnType<typeof autoPilot>){
+  advance(seconds:number,board:Pick<Paddleboard,'x'|'z'|'manualFast'>,pilot?:ReturnType<typeof autoPilot>){
     if(this.pilot!==pilot){
       this.pilot=pilot
       this.elapsed=0
       this.rate=1
     }
-    if(!pilot)return seconds
+    if(!pilot){
+      this.rate=board.manualFast?3:1
+      return seconds*this.rate
+    }
     if(seconds===0)return 0
     const ramp=Math.min(seconds,rampSeconds-this.elapsed)
     const start=this.elapsed/rampSeconds

@@ -13,7 +13,10 @@ The table describes Realistic steering. In both modes a backstroke turns the nos
 | Go straight | Hold both buttons | Hold W |
 | Brake and reverse | Hold both **↓ Back** buttons | Hold S |
 | Directional backstroke | Tap **↓ Back** on one side, or hold to repeat | Hold S and tap A or D for each stroke |
+| Manual fast-forward | — | Hold Shift with W or S |
 | Coast | Lift both thumbs | Release the keys |
+
+Hold either Shift key with W or S to run game time at **3×**. You can press the keys in either order. Release Shift to keep paddling at normal time. The speedometer always shows metres per game second. Auto has its own playback speed.
 
 Hold S to slow down and then back away from a pier with alternating strokes. Pressing A or D while holding S makes a single directional backstroke. Release the side key to resume alternating, or release S first to coast after that stroke.
 
@@ -23,7 +26,7 @@ Passengers wait at five shore landings and on **Yacht**, anchored offshore betwe
 
 From west to east the shore landings are West, Palm, East, Bay and Beach. You start near the east pier. When the board is empty, the yellow marker points to your reserved pickup or the closest waiting passenger. Slow to 0.5 m/s or less within 3.25 metres of the passenger. The pale dashed arc on the water marks the approach. Short amber dashes mean slow down. A solid green arc means the board is in position for pickup or drop-off. The pickup button shows the destination, distance and fare. Tap it or press **E** to accept the order. The bow lines up and the passenger steps down and turns into the front seat. Paddling resumes when the marker switches to the destination. **Pause** freezes boarding and **Reset** cancels the order and returns you to the start.
 
-**Stamina** starts at 100%. The lightning meter shows what remains. Each stroke costs half a point, including Auto and backstrokes. Below 20%, the meter turns orange and forward power gradually falls to 60% at zero. You can still steer and brake. Stop paddling to recover four points per game second after a half-second rest. Boarding and unloading count as rest. Pause, maps and station menus freeze recovery. Reset and reload restore full stamina.
+**Stamina** starts at 100%. The lightning meter shows what remains. Manual strokes, including turns and backstrokes, cost 0.25 points at normal speed and 0.5 points at 3×. Auto strokes cost 0.5 points. The game charges once when the blade enters the water. Below 20%, the meter turns orange and forward power gradually falls to 60% at zero. You can still steer and brake. Stop paddling to recover four points per game second after a half-second rest. Boarding and unloading count as rest. Pause, maps and station menus freeze recovery. Reset and reload restore full stamina.
 
 Tap the **stamina meter** or press **F** to drink one bottle and regain up to 40 points. The droplet shows how many bottles you have. Drinking works during Auto and manual paddling. At full stamina the control is disabled. Used bottles disappear from inventory and the change saves immediately.
 
@@ -51,7 +54,7 @@ Each browser profile and site address has its own save. Opening the offline file
 - **Wireless speaker (€20)** unlocks music on board. Use **Play/Pause** and **Next track** beside Sound. Skipping starts the next song immediately. The playlist cycles through Molos, Sunbeds, Citrus and Drift. Tap **Pause** in Sound to stop the music and **Play** to resume it.
 - **Cooler (€35)** increases water capacity from four to eight. Four bottles remain visible on deck.
 - **Taxi license (€85)** permanently lowers the passenger Auto fee from 30% to 15%.
-- **SUP motor (€50)** fits automatically and adds 20% thrust to manual forward strokes while reducing their cost to 0.375 stamina. Steering, reverse and Auto are unchanged.
+- **SUP motor (€50)** fits automatically and adds 20% thrust to manual forward strokes while reducing their cost to 0.1875 stamina at normal speed or 0.375 at 3×. Steering direction, reverse and Auto are unchanged.
 
 The **Effects** slider controls paddle strokes, drinking, purchases, fare payouts and soft bumps. Sea, wind and paddle sounds start on the first tap, click or keypress and work without a wireless speaker. Stronger wind brings louder chop. Open **Sound** to adjust sea and wind, paddle and music separately or mute everything. Opening Sound holds the board in place while you listen. Pausing the game or switching away suspends audio. Volume and mute settings save in this browser. Playback stays off after a reload.
 

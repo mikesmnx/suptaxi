@@ -503,7 +503,7 @@ function guide(){
   if(view<2)updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1,
     dispatch.phase==='waiting'?undefined:dispatch.board)
   const returning=!!pilot && !trip.auto
-  fastForward.hidden=!pilot || paused || view>=2
+  fastForward.hidden=(!pilot && !player.manualFast) || paused || view>=2
   if(!fastForward.hidden){
     const rate=Number(playback.rate.toFixed(1))
     if(rateLabel.textContent!==rate+'×')rateLabel.textContent=rate+'×'

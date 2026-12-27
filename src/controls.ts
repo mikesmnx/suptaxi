@@ -29,14 +29,20 @@ export function bindStrokes(board:Paddleboard){
     try{localStorage.setItem(storageKey,steering.value)}catch{ /* Keep the session setting. */ }
   }
   showMode()
-  let enabled=true,reverse=false
+  let enabled=true
+  // Track physical keys so either Shift can be released independently.
+  const held=new Set<string>()
+  function updatePlayback(){
+    board.manualFast=(held.has('ShiftLeft') || held.has('ShiftRight')) &&
+      (held.has('KeyW') || held.has('KeyS'))
+  }
   function highlight(){
     for(const pad of pads)pad.classList.toggle('held',[...active.values()].includes(pad.dataset.stroke as Side))
   }
   function press(id:string,side:Side){
     if(!enabled)return
     active.set(id,side)
-    if(reverse){
+    if(held.has('KeyS')){
       board.release('KeyS')
       board.backstroke(side)
     }
@@ -47,11 +53,11 @@ export function bindStrokes(board:Paddleboard){
   function release(id:string){
     const wasSide=active.delete(id)
     board.release(id)
-    if(wasSide && reverse && !active.size)board.holdBack('KeyS','both')
+    if(wasSide && held.has('KeyS') && !active.size)board.holdBack('KeyS','both')
     highlight()
   }
   function clear(){
-    reverse=false
+    held.clear()
     active.clear()
     board.clear()
     highlight()
@@ -83,19 +89,21 @@ export function bindStrokes(board:Paddleboard){
     pad.oncontextmenu=e=>e.preventDefault()
   }
   window.addEventListener('keydown',e=>{
-    if(enabled && e.code==='KeyS' && !e.ctrlKey && !e.altKey && !e.metaKey){
+    if(!enabled||e.ctrlKey||e.altKey||e.metaKey)return
+    if(e.code==='KeyW'||e.code==='KeyS'||e.code==='ShiftLeft'||e.code==='ShiftRight'){
+      if(e.repeat)return
+      held.add(e.code)
+      updatePlayback()
+    }
+    if(e.code==='KeyS'){
       e.preventDefault()
-      if(!e.repeat){
-        reverse=true
-        if(!active.size)board.holdBack(e.code,'both')
-        for(const [id,side] of active)board.reverseHeld(id,side)
-      }
+      if(!active.size)board.holdBack(e.code,'both')
+      for(const [id,side] of active)board.reverseHeld(id,side)
       return
     }
-    if(!enabled||e.ctrlKey||e.altKey||e.metaKey)return
     if(e.code==='KeyW'){
       e.preventDefault()
-      if(!e.repeat)board.press(e.code,'both')
+      board.press(e.code,'both')
       return
     }
     if(!keys[e.code])return
@@ -108,7 +116,7 @@ export function bindStrokes(board:Paddleboard){
     press(e.code,keys[e.code])
   })
   window.addEventListener('keyup',e=>{
-    if(e.code==='KeyS')reverse=false
+    if(held.delete(e.code))updatePlayback()
     release(e.code)
   })
   window.addEventListener('blur',clear)
