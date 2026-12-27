@@ -90,9 +90,9 @@ try{
   const hits=await page.evaluate(()=>splashes)
   assert.equal(hits.length,2)
   assert(Math.abs(hits[0]-.65)<.03 && Math.abs(hits[1]-.54)<.03,'forward and reverse must use their own clips')
-  await page.locator('#weather [value="0"]').tap()
+  await page.locator('#windSelect').selectOption('0')
   await page.waitForFunction(()=>gains[4].value>.84 && gains[5].value<.01 && gains[6].value<.01)
-  await page.locator('#weather [value="1"]').tap()
+  await page.locator('#windSelect').selectOption('1')
   await page.waitForFunction(()=>gains[4].value<.42 && gains[5].value>.77 && gains[6].value>.72)
   await page.locator('#pause').tap()
   await page.waitForFunction(()=>loops[0].context.state==='suspended')
@@ -107,6 +107,17 @@ try{
   const quick=page.locator('#quickPlay')
   const next=page.locator('#nextSong')
   assert(await quick.isVisible() && await next.isVisible())
+  for(const [width,height] of [[320,568],[480,320],[568,320],[844,390],[390,844]]){
+    await page.setViewportSize({width,height})
+    assert(await page.locator('#speakerControls').evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width>=88 && r.height>=44 && r.left>=0 && r.right<=innerWidth &&
+        [...document.querySelectorAll('.pad,[data-back],#drink,#station')].every(button=>{
+          const b=button.getBoundingClientRect()
+          return b.left>=r.right || b.right<=r.left || b.top>=r.bottom || b.bottom<=r.top
+        })
+    }),'Speaker controls overlap at '+width)
+  }
   assert.equal(await page.locator('#sound input').first().inputValue(),'28')
   assert.equal(await page.locator('#mute').textContent(),'Unmute')
   await settings.tap()
