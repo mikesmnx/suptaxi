@@ -17,7 +17,8 @@ import { trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walk
 import ocean from './ocean.frag?raw'
 import { windAt, wavesAt, swell, previewWind } from './sea'
 import { bindAudio } from './audio'
-import { surface } from './surface'
+import { breeze, surface } from './surface'
+import { waterfrontLife } from './activity'
 
 const canvas=document.querySelector('canvas')!
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
@@ -70,6 +71,7 @@ sun.shadow.mapSize.set(1536,1536)
 sun.shadow.normalBias=.009
 sun.shadow.bias=-.0002
 const backdrop=new T.Group()
+const animateWaterfront=waterfrontLife(backdrop)
 const distant=surface(horizon(),'terrain')
 const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
   const mesh=surface(sailboat(),'land')
@@ -576,6 +578,8 @@ function frame(now:number){
   for(let i=6;i<9;i++)basis[i]*=-1
   uniforms.time.value=time
   uniforms.wind.value=windAt(time)
+  breeze.value.set(time,uniforms.wind.value)
+  animateWaterfront(time,camera)
   audio.setWind(uniforms.wind.value)
   uniforms.swells.value=wavesAt(time)
   const rocking=.2+1.6*Math.min(2*uniforms.wind.value,1)+.65*T.MathUtils.smoothstep(uniforms.wind.value,.5,1)

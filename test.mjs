@@ -620,6 +620,24 @@ try{
   console.log('Stroke, coasting, 30/120 Hz and collision checks passed')
   const {walkways,cathedral,trilogy,horizon}=await vite.ssrLoadModule('/src/models.ts')
   const {landings,reefs,lookouts,beach,seawall}=await vite.ssrLoadModule('/src/route.ts')
+  const {walks,circuit,sailing}=await vite.ssrLoadModule('/src/activity.ts')
+  for(const [a,b] of walks){
+    for(let d=0;d<250;d+=.1){
+      const p=circuit(a,b,d,.79),next=circuit(a,b,d+.1,.79)
+      assert(Math.hypot(next.x-p.x,next.side-p.side)<=.10001,'pedestrian jumped at a turn')
+      assert([-191,-110,-12,0,14,158].every(x=>Math.abs(p.x-x)>4),'pier exit blocked')
+    }
+  }
+  for(let d=0;d<1400;d+=.5){
+    const road=circuit(-235,435,d,3.48)
+    assert(road.side-25<-19 && road.side-25>-29)
+    assert(Math.abs(circuit(-235,435,d,.48).side)<1)
+    for(let i=0;i<3;i++){
+      const {x,z}=sailing(i,d)
+      assert(x<westLimit-20 || z>offshoreLimit+20,'sailboat in the taxi area')
+    }
+  }
+  console.log('Ambient paths and offshore clearance passed')
   const terrain=horizon().hard
   assert(terrain.length/18<6000,'excessive terrain triangle count')
   const ridges=new Set()

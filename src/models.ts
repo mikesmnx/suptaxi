@@ -26,6 +26,8 @@ function taper(x:number,y:number,z:number,r:number,R:number,h:number,col:number,
     tri(a,b,[x,y+h,z],col,1.1)
   }
 }
+// Signed flexibility on hard vertices only. Frond roots and flag hoists stay fixed.
+const flexible:{start:number,end:number,x:number,z:number,flag:boolean}[]=[]
 function palm(x:number,z:number,h:number){
   const lean=(random()-.5)*1.95
   const spread=.88+.48*random(),phase=random()*PI,fronds=13+Math.floor(random()*6)
@@ -40,6 +42,7 @@ function palm(x:number,z:number,h:number){
     const a=i*2.4
     sweep([x,h-.1,z],[x+.95*cos(a),h+.88,z+.95*sin(a)],[[0,.15],[.53,.39],[.83,.24],[1,0]],0xa0bc27)
   }
+  const start=data.length
   for(let j=0;j<fronds;j++){
     const a=j*2.4+phase,r=spread*(2.25+random()*1.18),lift=2.6+random()*3.25
     const leaf=lift>4.5?0xc2cb36:lift>3.6?0x93af23:0x476f2d
@@ -52,12 +55,21 @@ function palm(x:number,z:number,h:number){
       }
     }
   }
+  flexible.push({start,end:data.length,x,z,flag:false})
 }
-function complete(){
+function complete():{hard:Float32Array,smooth:ReturnType<typeof collect>,flex?:Float32Array}{
   const smooth=collect()
   const hard=new Float32Array(data)
   data.length=0
-  return {hard,smooth}
+  if(!flexible.length)return {hard,smooth}
+  const flex=new Float32Array(hard.length/6)
+  for(const {start,end,x,z,flag} of flexible){
+    for(let i=start;i<end;i+=6){
+      flex[i/6]=flag?-(hard[i]-x):Math.hypot(hard[i]-x,hard[i+2]-z)/3
+    }
+  }
+  flexible.length=0
+  return {hard,smooth,flex}
 }
 function mappedGround(){
   const ring=inland.map(scenePoint).map(p=>new Vector2(p.x,p.z))
@@ -355,10 +367,10 @@ export function promenade(){
     for(const z of [-15.98,-18.02])box(i,1.157,z,2,.024,.065,0xfff0ce)
     // Boulevard behind the cycle path, with a planted median.
     box(i,1.12,-26,2,.035,16,0x535760)
-    if(crossings.every(x=>Math.abs(x-i)>2))box(i,1.18,-25,2,.17,1.4,0x719045)
+    if(i>-234 && i<434 && crossings.every(x=>Math.abs(x-i)>2))box(i,1.18,-25,2,.17,1.4,0x719045)
     if(i%6===1 || i%6===-5){
       for(const row of [-22,-28])box(i,1.15,row,1.8,.024,.093,0xfff5df)
-      if(random()>.31 && crossings.every(x=>Math.abs(i-x)>3)){
+      if(random()>.31 && i>-233 && i<433 && crossings.every(x=>Math.abs(i-x)>3)){
         box(i,1.62,-31.6,1.86,.8,3.8,random()>.5?0x456685:0xffe6c6)
         box(i,2.2,-31.6,1.67,.51,2.4,0x354757)
         box(i,2.48,-31.6,1.61,.12,1.72,0xd1dad9)
@@ -860,7 +872,13 @@ export function taxiPontoon(){
   box(0,3.38,-.26,4.75,.072,.076,navy)
   // Roof pennant and a chilled drinks chest beside the counter.
   taper(-1.78,3.33,-.26,.033,.026,1.28,navy)
-  tri([-1.78,4.58,-.26],[-1.78,4.01,-.26],[-.65,4.31,-.2],0xff511e)
+  const start=data.length
+  const pennant=(u:number,side:number):V=>[-1.78+1.13*u,4.295+side*.285*(1-u),-.26]
+  for(let i=0;i<10;i++){
+    const a=i/10,b=(i+1)/10
+    quad(pennant(a,1),pennant(a,-1),pennant(b,-1),pennant(b,1),0xff511e)
+  }
+  flexible.push({start,end:data.length,x:-1.78,z:-.26,flag:true})
   box(2.4,.702,.49,.79,.51,.66,0xe75037)
   box(2.4,.99,.49,.82,.1,.69,cream)
   box(2.4,.868,.838,.16,.13,.033,navy)

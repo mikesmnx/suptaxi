@@ -2,8 +2,10 @@ import * as T from 'three'
 import type { board } from './models'
 import detail from './detail.glsl?raw'
 
+export const breeze={value:new T.Vector2()}
+
 // Keep flat faces separate from the shared rings of the sculpted surfaces.
-export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'|'tower'|'terrain'){
+export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'|'tower'|'terrain'){
   const group=new T.Group()
   const material=new T.MeshStandardMaterial({
     side:T.DoubleSide,vertexColors:true,roughness:.78,shadowSide:T.DoubleSide
@@ -41,6 +43,30 @@ export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck
     }
   }
   const terrain=kind==='terrain'?new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false}):null
+  // Only the two palm batches and the station pennant need a wind shader.
+  const moving=flex?material.clone():null
+  if(moving){
+    moving.customProgramCacheKey=()=>kind+'-wind'
+    moving.onBeforeCompile=(shader,renderer)=>{
+      material.onBeforeCompile(shader,renderer)
+      shader.uniforms.breeze=breeze
+      shader.vertexShader='attribute float flex; uniform vec2 breeze;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`
+        #include <begin_vertex>
+        float t=breeze.x, wind=breeze.y;
+        if(flex>0.){
+          float gust=sin(1.7*t+.19*position.x+.32*position.z)+.42*sin(3.3*t+.57*position.x);
+          float bend=flex*flex*(.03+.34*wind);
+          transformed.x+=bend*(.83+.45*gust);
+          transformed.y+=bend*gust*.58;
+          transformed.z+=bend*.36*sin(2.2*t+position.z);
+        }else if(flex<0.){
+          float u=-flex;
+          transformed.y+=u*(.29*(wind-1.)+.05*sin(5.*t-6.*u));
+          transformed.z+=u*(.04+wind*.14)*sin(7.*t-8.*u+.45*sin(3.*t));
+        }`)
+    }
+  }
   for(const vertices of [hard,smooth.vertices]){
     if(!vertices.length)continue
     const geometry=new T.BufferGeometry()
@@ -54,7 +80,9 @@ export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck
     geometry.setAttribute('color',new T.InterleavedBufferAttribute(data,3,3))
     if(vertices===smooth.vertices)geometry.setIndex(smooth.indices)
     if(!terrain)geometry.computeVertexNormals()
-    const mesh=new T.Mesh(geometry,terrain??material)
+    const sway=vertices===hard && flex && moving
+    if(sway)geometry.setAttribute('flex',new T.BufferAttribute(flex,1))
+    const mesh=new T.Mesh(geometry,sway||terrain||material)
     mesh.castShadow=mesh.receiveShadow=!terrain
     group.add(mesh)
   }
