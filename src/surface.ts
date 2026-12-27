@@ -3,7 +3,7 @@ import type { board } from './models'
 import detail from './detail.glsl?raw'
 
 // Keep flat faces separate from the shared rings of the sculpted surfaces.
-export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'|'tower'){
+export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'|'tower'|'terrain'){
   const group=new T.Group()
   const material=new T.MeshStandardMaterial({
     side:T.DoubleSide,vertexColors:true,roughness:.78,shadowSide:T.DoubleSide
@@ -40,6 +40,7 @@ export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck
         #include <opaque_fragment>`)
     }
   }
+  const terrain=kind==='terrain'?new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false}):null
   for(const vertices of [hard,smooth.vertices]){
     if(!vertices.length)continue
     const geometry=new T.BufferGeometry()
@@ -52,9 +53,9 @@ export function surface({hard,smooth}:ReturnType<typeof board>,kind:'crew'|'deck
     geometry.setAttribute('position',new T.InterleavedBufferAttribute(data,3,0))
     geometry.setAttribute('color',new T.InterleavedBufferAttribute(data,3,3))
     if(vertices===smooth.vertices)geometry.setIndex(smooth.indices)
-    geometry.computeVertexNormals()
-    const mesh=new T.Mesh(geometry,material)
-    mesh.castShadow=mesh.receiveShadow=true
+    if(!terrain)geometry.computeVertexNormals()
+    const mesh=new T.Mesh(geometry,terrain??material)
+    mesh.castShadow=mesh.receiveShadow=!terrain
     group.add(mesh)
   }
   return group

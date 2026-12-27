@@ -26,7 +26,7 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
-scene.fog=new T.Fog(0xb59ac6,58,312)
+scene.fog=new T.Fog(0xb6a1bf,68,355)
 const land=surface(coast(),'land'),sup=surface(board(),'crew')
 const trip=new Trip()
 const mapButton=document.querySelector<HTMLButtonElement>('#minimap')!
@@ -70,10 +70,7 @@ sun.shadow.mapSize.set(1536,1536)
 sun.shadow.normalBias=.009
 sun.shadow.bias=-.0002
 const backdrop=new T.Group()
-const distant=surface(horizon(),'land')
-distant.traverse(obj=>{
-  if(obj instanceof T.Mesh)obj.material.fog=false
-})
+const distant=surface(horizon(),'terrain')
 const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
   const mesh=surface(sailboat(),'land')
   mesh.scale.setScalar(.78+i*.06)
@@ -167,7 +164,7 @@ function preset(i:number){
   view=i
   // Use a wider shadow frustum for the aerial camera only.
   const aerial=i===4
-  fog.far=aerial?(coastView===1?650:450):312
+  fog.far=aerial?(coastView===1?650:450):355
   const w=aerial?142:13,h=aerial?88:7
   Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
   sun.shadow.camera.updateProjectionMatrix()

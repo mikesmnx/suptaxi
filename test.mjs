@@ -618,8 +618,17 @@ try{
     assert(board.contact && board.z>limit && board.z<z && !blocked(board.x,board.z),JSON.stringify(board))
   }
   console.log('Stroke, coasting, 30/120 Hz and collision checks passed')
-  const {walkways,cathedral,trilogy}=await vite.ssrLoadModule('/src/models.ts')
+  const {walkways,cathedral,trilogy,horizon}=await vite.ssrLoadModule('/src/models.ts')
   const {landings,reefs,lookouts,beach,seawall}=await vite.ssrLoadModule('/src/route.ts')
+  const terrain=horizon().hard
+  assert(terrain.length/18<6000,'excessive terrain triangle count')
+  const ridges=new Set()
+  for(let i=0;i<terrain.length;i+=6){
+    const x=terrain[i],y=terrain[i+1],z=terrain[i+2]
+    assert(Number.isFinite(x+y+z) && z<-130 && y>=0)
+    if(Math.abs(x)<100 && y>15)ridges.add(z<-460?'far':z<-345?'middle':z<-260?'near':'foothill')
+  }
+  assert.equal(ridges.size,4,'missing terrain behind the station')
   for(const mesh of [cathedral(),trilogy()]){
     assert(mesh.hard.length>0)
     for(const vertices of [mesh.hard,mesh.smooth.vertices]){
