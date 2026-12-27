@@ -28,6 +28,21 @@ aside{top:auto;bottom:22px;right:50%;transform:translateX(50%);white-space:nowra
 #telemetry,.pad{position:fixed;display:flex;align-items:center;background:#08263de8;border:1px solid #ffffff59;box-shadow:0 3px 14px #002b4733;border-radius:32px}
 #telemetry{top:22px;right:22px;gap:8px;padding:3px 4px 3px 15px}
 output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
+#openControls{width:44px;height:44px;padding:0;margin-block:-3px;font-size:18px;color:#87e2ff}
+#controlsHelp{width:min(415px,94vw);max-height:94dvh;padding:18px 22px;background:#08263dfc;color:white;border:1px solid #ffffff59;border-radius:22px}
+#controlsHelp::backdrop{background:#02183180}
+#controlsHelp form,#controlsHelp label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#controlsHelp h2{margin:0;font-size:19px}
+#controlsHelp button{min-height:44px;font-size:14px;color:#08263d;background:#ffca53;padding-inline:16px}
+#controlsHelp label{margin-top:10px}
+#controlsHelp select{min-height:44px;width:58%;border-radius:12px;background:#103854;color:white;border:1px solid #ffffff59;font:600 16px system-ui;padding:0 10px}
+#controlsHelp p{line-height:1.45;font-weight:400;margin:12px 0 0}
+#controlsHelp strong,#steerHint{color:#ffda80}
+@media(max-height:400px) and (min-width:500px){
+  #controlsHelp{width:min(660px,96vw);padding:10px 18px;font-size:13px}
+  #controlsHelp section{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+  #controlsHelp p{margin-top:7px}
+}
 #reset{background:#ffffff1a;color:#ffda80}
 #pausePanel:not([hidden]){position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:16px;padding:6px 6px 6px 22px;letter-spacing:2px;background:#08263df5;border-radius:32px;border:1px solid #ffffff59;box-shadow:0 6px 24px #00213f55}
 #resume,#confirmReset{min-height:44px;background:#ffca53;color:#102f45;font-size:14px;font-weight:700}
@@ -372,15 +387,31 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
   <form method="dialog"><button autofocus>Cancel</button><button id="confirmReset" value="reset">Reset</button></form>
 </dialog>
 <div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>
-<aside>W forward · A / D to steer · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
+<aside>W forward · <span id="steerHint"></span> · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
 <div id="receipt" role="status" hidden></div>
-<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output><small id="saveWarning" role="status"></small></div><button id="reset">Reset</button></div>
+<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output><small id="saveWarning" role="status"></small></div><button id="openControls" title="Controls and settings" aria-label="Controls and settings" aria-haspopup="dialog">?</button><button id="reset">Reset</button></div>
+<dialog id="controlsHelp" aria-labelledby="controlsTitle">
+  <form method="dialog"><h2 id="controlsTitle">Controls &amp; settings</h2><button autofocus>Done</button></form>
+  <section>
+    <div>
+      <label>Steering <select id="steering" aria-describedby="steerGuide"><option value="realistic">Realistic</option><option value="standard">Standard</option></select></label>
+      <p id="steerGuide"></p>
+      <label>Graphics <select id="quality"><option value="full">Full</option><option value="light">Light</option></select></label>
+    </div>
+    <div>
+      <p><strong>Turn</strong> Tap for a sharp turn. Hold one side for gentler, repeated strokes.</p>
+      <p><strong>Forward</strong> Hold W or both paddle buttons.</p>
+      <p><strong>Brake and reverse</strong> Hold S or both Back buttons. Tap Back on one side or hold S and tap A or D to turn the nose left or right.</p>
+      <p><strong>Pause</strong> Press P or tap Pause.</p>
+    </div>
+  </section>
+</dialog>
 <button class="pad" data-stroke="left" aria-label="Left stroke" aria-keyshortcuts="A ArrowLeft">
 <svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
-<span>Left<small>A  /  ←</small></span></button>
+<span><b>Left</b><small>A  /  ←</small></span></button>
 <button class="pad" data-stroke="right" aria-label="Right stroke" aria-keyshortcuts="D ArrowRight">
 <svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
-<span>Right<small>D  /  →</small></span></button>
+<span><b>Right</b><small>D  /  →</small></span></button>
 <button data-back="left" aria-label="Left backstroke">↓ Back</button>
 <button data-back="right" aria-label="Right backstroke">↓ Back</button>
 <script type="module" src="/src/main.ts"></script></body></html>

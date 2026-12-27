@@ -72,7 +72,11 @@ bounce.position.set(-.37,.68,1)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-13,right:13,bottom:-7,top:7,near:.1,far:56})
 sun.shadow.camera.updateProjectionMatrix()
-sun.shadow.mapSize.set(1536,1536)
+const quality=document.querySelector<HTMLSelectElement>('#quality')!
+const qualityKey='suptaxi.graphics.v1'
+try{
+  if(localStorage.getItem(qualityKey)==='light')quality.value='light'
+}catch{ /* Full graphics remain available without browser storage. */ }
 sun.shadow.normalBias=.009
 sun.shadow.bias=-.0002
 const backdrop=new T.Group()
@@ -129,7 +133,7 @@ survey.up.set(Math.sin(bearing),0,-Math.cos(bearing))
 survey.lookAt(center.x,0,center.z)
 const fog=scene.fog
 const bay=new T.Color(0x137f98)
-let view=0
+let view=0,dirty=true
 function resize(){
   const scaleMap=mapScale(innerWidth,innerHeight)
   survey.right=innerWidth/(2*scaleMap)
@@ -138,16 +142,29 @@ function resize(){
   survey.bottom=-survey.top
   survey.updateProjectionMatrix()
   if(view===2||view===3)drawRoute(routeMap,view===2,player,trip.origin,trip.destination)
-  const scale=Math.min(devicePixelRatio,1600/innerWidth,1080/innerHeight)
+  dirty=true
+  const light=quality.value==='light'
+  const shadowSize=light?768:1536
+  if(sun.shadow.mapSize.x!==shadowSize){
+    sun.shadow.map?.dispose()
+    sun.shadow.map=null
+    sun.shadow.mapSize.setScalar(shadowSize)
+  }
+  const scale=Math.min(devicePixelRatio,light?1:Infinity,1600/innerWidth,1080/innerHeight)
   renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
   renderer.getDrawingBufferSize(uniforms.size.value)
-  mirror.setSize(Math.round(canvas.width*.75),Math.round(canvas.height*.75))
+  const reflectionScale=light?.5:.75
+  mirror.setSize(Math.max(1,Math.round(canvas.width*reflectionScale)),Math.max(1,Math.round(canvas.height*reflectionScale)))
   camera.aspect=canvas.width/canvas.height
   camera.updateProjectionMatrix()
   reflected.copy(camera)
 }
 resize()
 window.addEventListener('resize',resize)
+quality.onchange=()=>{
+  resize()
+  try{localStorage.setItem(qualityKey,quality.value)}catch{ /* Session only. */ }
+}
 const buttons=document.querySelectorAll<HTMLButtonElement>('nav button')
 const views=[[.52,.177,5.82],[1.37,.19,11]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
@@ -202,6 +219,11 @@ function togglePause(){
 }
 buttons.forEach((b,i)=>b.onclick=()=>i<5?preset(i):togglePause())
 document.querySelector<HTMLButtonElement>('#resume')!.onclick=togglePause
+const controlsHelp=document.querySelector<HTMLDialogElement>('#controlsHelp')!
+document.querySelector<HTMLButtonElement>('#openControls')!.onclick=()=>{
+  enableStrokes(false)
+  controlsHelp.showModal()
+}
 const resetPrompt=document.querySelector<HTMLDialogElement>('#resetPrompt')!
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   if(!trip.reserved && !trip.onboard && !docking)return resetGame()
@@ -230,10 +252,12 @@ function resetGame(){
 canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
 canvas.onpointermove=e=>{
   if(!canvas.hasPointerCapture(e.pointerId))return
+  dirty=true
   yaw-=e.movementX*.006
   pitch=Math.max(.025,Math.min(1.52,pitch+e.movementY*.005))
 }
 canvas.onwheel=e=>{
+  dirty=true
   e.preventDefault()
   radius=Math.max(3,Math.min(view===4?186:14,radius*Math.exp(e.deltaY*.001)))
 }
@@ -262,7 +286,7 @@ const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
 const arrival=document.querySelector<HTMLDialogElement>('#arrival')!
 let greeted=false
 const sound=document.querySelector<HTMLDialogElement>('#sound')!
-const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open || resetPrompt.open
+const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open || resetPrompt.open || controlsHelp.open
 function checkArrival(){
   // Require a real departure before showing the choice again. A small
   // speed change or switching between station menus isn't a new visit.
@@ -344,7 +368,7 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+controlsHelp.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
 // Confirmation already restored input in preset(). A delayed close event
 // must not clear the first stroke pressed immediately after a reset.
 resetPrompt.onclose=()=>{
@@ -495,13 +519,11 @@ function guide(){
 }
 const target=new T.Vector3(),mirrorTarget=new T.Vector3(),lookAhead=new T.Vector3()
 // A paused scene only needs redrawing after camera or viewport changes.
-let previous=performance.now(),dirty=true
-for(const type of ['pointermove','wheel','click','resize']){
-  window.addEventListener(type,()=>{dirty=true})
-}
+let previous=performance.now()
+window.addEventListener('click',()=>{dirty=true})
 function frame(now:number){
   requestAnimationFrame(frame)
-  const frozen=paused||orders.open||shop.open||sound.open||resetPrompt.open
+  const frozen=paused||orders.open||shop.open||sound.open||resetPrompt.open||controlsHelp.open
   if(view===3 || ((frozen||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){

@@ -828,6 +828,7 @@ try{
     name:'west-pier-fixture',
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
+        window.graphics=()=>[mirror.width,sun.shadow.map?.width,renderer.info.render.frame]
         window.hullAligned=()=>{
           // The depth mask must follow the actual deck through pitch and roll.
           const inverse=uniforms.worldToBoard.value
@@ -926,6 +927,16 @@ try{
     touch.on('pageerror',err=>console.error(err))
     await touch.goto(west.resolvedUrls.local[0])
     await touch.waitForFunction(()=>window.approachWest)
+    await touch.locator('#openControls').tap()
+    await touch.locator('#quality').selectOption('light')
+    await touch.waitForFunction(()=>graphics()[0]===422 && graphics()[1]===768)
+    const idleFrame=await touch.evaluate(()=>graphics()[2])
+    await touch.mouse.move(100,50)
+    await touch.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
+    assert.equal(await touch.evaluate(()=>graphics()[2]),idleFrame,'idle hover rendered a frozen scene')
+    await touch.locator('#quality').selectOption('full')
+    await touch.waitForFunction(()=>graphics()[0]===633 && graphics()[1]===1536)
+    await touch.keyboard.press('Escape')
     const strong=touch.locator('#weather button[value="1"]')
     await strong.tap()
     await touch.waitForFunction(()=>window.windLevel()===1)
@@ -1461,6 +1472,24 @@ try{
     await phone.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>0)
     await phone.locator('#reset').tap()
     assert.deepEqual(await phone.evaluate(()=>window.hits),['left','right'])
+    const help=phone.locator('#controlsHelp')
+    const steering=phone.locator('#steering')
+    await phone.locator('#openControls').tap()
+    assert.equal(await steering.inputValue(),'realistic')
+    assert(await left.isDisabled())
+    await steering.selectOption('standard')
+    await help.getByText('Done').tap()
+    await phone.getByRole('button',{name:'Turn left'}).tap()
+    await phone.waitForFunction(()=>window.hits.length===3)
+    await phone.locator('#reset').tap()
+    await phone.keyboard.press('d')
+    await phone.waitForFunction(()=>window.hits.length===4)
+    assert.deepEqual(await phone.evaluate(()=>window.hits.splice(2)),['right','left'])
+    await phone.locator('#reset').tap()
+    await phone.locator('#openControls').tap()
+    await steering.selectOption('realistic')
+    await phone.keyboard.press('Escape')
+    await phone.waitForFunction(()=>!document.querySelector('.pad').disabled)
     const touchPoints=await phone.locator('.pad').evaluateAll(pads=>pads.map((p,id)=>{
       const r=p.getBoundingClientRect()
       return {id,x:r.x+r.width/2,y:r.y+r.height/2}

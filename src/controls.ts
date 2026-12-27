@@ -5,6 +5,30 @@ export function bindStrokes(board:Paddleboard){
   const keys:Record<string,Side>={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'}
   const active=new Map<string,Side>()
   const backPads=document.querySelectorAll<HTMLButtonElement>('[data-back]')
+  const steering=document.querySelector<HTMLSelectElement>('#steering')!
+  const storageKey='suptaxi.steering'
+  try{
+    if(localStorage.getItem(storageKey)==='standard')steering.value='standard'
+  }catch{ /* Storage is optional. */ }
+  function showMode(){
+    const standard=steering.value==='standard'
+    document.querySelector('#steerHint')!.textContent=standard?'A turns left · D turns right':'A turns right · D turns left'
+    document.querySelector('#steerGuide')!.textContent=standard
+      ? 'A or ← turns left. D or → turns right. The paddle moves to the opposite side to turn the board.'
+      : 'A or ← paddles on the left and turns right. D or → paddles on the right and turns left.'
+    for(const pad of pads){
+      const left=pad.dataset.stroke==='left'
+      const turn=left===standard?'left':'right'
+      const side=left?'Left':'Right'
+      pad.querySelector('b')!.textContent=standard?'Turn '+turn:side+(left?' ↷':' ↶')
+      pad.setAttribute('aria-label',standard?'Turn '+turn:side+' stroke, turn '+turn)
+    }
+  }
+  steering.onchange=()=>{
+    showMode()
+    try{localStorage.setItem(storageKey,steering.value)}catch{ /* Keep the session setting. */ }
+  }
+  showMode()
   let enabled=true,reverse=false
   function highlight(){
     for(const pad of pads)pad.classList.toggle('held',[...active.values()].includes(pad.dataset.stroke as Side))
@@ -16,7 +40,8 @@ export function bindStrokes(board:Paddleboard){
       board.release('KeyS')
       board.backstroke(side)
     }
-    else board.press(id,side)
+    // Backstrokes already turn toward their paddle side in both modes.
+    else board.press(id,steering.value==='standard'?(side==='left'?'right':'left'):side)
     highlight()
   }
   function release(id:string){
@@ -63,7 +88,7 @@ export function bindStrokes(board:Paddleboard){
       if(!e.repeat){
         reverse=true
         if(!active.size)board.holdBack(e.code,'both')
-        for(const id of active.keys())board.reverseHeld(id)
+        for(const [id,side] of active)board.reverseHeld(id,side)
       }
       return
     }
