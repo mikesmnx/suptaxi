@@ -9,6 +9,7 @@ uniform vec4 swells[3];
 uniform vec2 clipRange;
 uniform vec3 blade;
 uniform vec2 boardPosition;
+uniform mat4 worldToBoard;
 uniform vec2 pressure[9];
 uniform vec2 landings[LANDING_COUNT];
 uniform vec4 decks[DECK_COUNT];
@@ -86,7 +87,21 @@ void main(){
       p=eye.xz+dist*d.xz;
     }
   }
-  float depth=dist/length(ray);
+  // At grazing angles the approximate wave intersection can land above
+  // the pad. Limit depth only for rays through the tilted hull interior.
+  float waterDist=dist;
+  vec2 nearby=p-boardPosition;
+  if(wind>.5 && dot(nearby,nearby)<9.){
+    vec3 localEye=(worldToBoard*vec4(eye,1.)).xyz;
+    vec3 localRay=mat3(worldToBoard)*d;
+    if(localRay.y<-.001){
+      float deckDist=(.162-localEye.y)/localRay.y;
+      vec2 deck=localEye.xz+deckDist*localRay.xz;
+      vec2 footprint=deck/vec2(.46*(1.+.06*deck.y),1.90);
+      if(dot(footprint,footprint)<1.)waterDist=max(dist,deckDist);
+    }
+  }
+  float depth=waterDist/length(ray);
   gl_FragDepth=clipRange.y*(1.-clipRange.x/depth)/(clipRange.y-clipRange.x);
   float w=waves(p);
   float breeze=min(2.*wind,1.);
