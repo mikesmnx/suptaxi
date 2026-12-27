@@ -2,6 +2,7 @@ import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
 import { Dispatch } from './dispatch'
 import { Trip, berths, autoPercent } from './trip'
+import { updateBerth } from './berth'
 import { atStation, bindShop, Shop } from './shop'
 import { loadProgress, saveProgress } from './progress'
 import { boardEquipment } from './equipment'
@@ -104,6 +105,7 @@ const uniforms={
   boardPosition:{value:new T.Vector2()},
   worldToBoard:{value:new T.Matrix4()},
   pressure:{value:spray.pressure},
+  berth:{value:new T.Vector4()},
   heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
   wall:{value:new T.Vector4(seawall(-190),seawall(-40),seawall(177),seawall(260))},
@@ -451,6 +453,7 @@ function guide(){
   const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):destination+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
+  updateBerth(uniforms.berth.value,trip.target,status,view<2 && !returning)
   receipt.hidden=time>=paidUntil || view>=2
   const offerPickup=trip.reserved && (trip.auto || status==='away')
   autoButton.hidden=(!trip.onboard && !offerPickup) || !!docking || paused || view>=2

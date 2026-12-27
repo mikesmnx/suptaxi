@@ -1,7 +1,7 @@
 import {writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import {preview,createServer} from 'vite'
-import {Box3,Triangle,Vector3,Group} from 'three'
+import {Box3,Triangle,Vector3,Vector4,Group} from 'three'
 import assert from 'node:assert/strict'
 // Intersect the actual deck triangles with a 2.5 m boarding gap and a
 // 10 m run of unobstructed water beyond the front edge of each landing.
@@ -364,6 +364,27 @@ try{
   assert.equal(sorted.length,6)
   sorted.slice(1).forEach(([,fare],i)=>assert(fare>sorted[i][1]))
   console.log('All 12 Auto routes passed',sorted)
+  {
+    const {updateBerth}=await vite.ssrLoadModule('/src/berth.ts')
+    const job=new Trip(),marker=new Vector4()
+    job.reserve(2)
+    for(const target of [berths[2].pickup,berths[job.destination].arrival]){
+      const check=(dz,speed,cue,visible=true)=>{
+        const board={x:target.x,z:target.z+dz,speed}
+        updateBerth(marker,job.target,job.status(board),visible)
+        assert.deepEqual(marker.toArray(),[target.x,target.z,3.25,cue])
+      }
+      check(3.26,0,1)
+      check(-1,0,1)
+      check(3.25,.51,2)
+      check(3.25,-.51,2)
+      check(3.25,-.5,3)
+      check(3.25,.5,3)
+      check(2.5,0,0,false)
+      if(!job.onboard)assert(job.board({...target,z:target.z+2.5,speed:0}))
+    }
+    console.log('Berth position and approach, braking and ready cues passed')
+  }
   const trip=new Trip(),taxi=new Paddleboard()
   assert(!trip.board(taxi))
   taxi.press('KeyW','both')

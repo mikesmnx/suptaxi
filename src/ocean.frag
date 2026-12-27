@@ -9,6 +9,7 @@ uniform vec4 swells[3];
 uniform vec2 clipRange;
 uniform vec3 blade;
 uniform vec2 boardPosition;
+uniform vec4 berth; // centre xz, radius, cue (hidden / approach / brake / ready)
 uniform mat4 worldToBoard;
 uniform vec2 pressure[9];
 uniform vec2 landings[LANDING_COUNT];
@@ -205,6 +206,23 @@ void main(){
   c+=vec3(.21,.32,.35)*wake;
   c+=vec3(.81,.94,1.)*smoothstep(.16,.66,spray*foam);
   c+=vec3(.16,.29,.34)*max(0.,cos(paddle*34.-time*3.))*exp(-paddle*5.)*blade.z;
+  // Paint directly on the wave intersection so crests never bury the cue.
+  vec2 offset=p-berth.xy;
+  if(berth.w>0. && offset.y>0. && dot(offset,offset)<16.){
+    float edge=length(offset)-berth.z;
+    float width=.065+smoothstep(6.,24.,dist)*.065;
+    float band=1.-smoothstep(.42*width,width,abs(edge));
+    float glow=1.-smoothstep(0.,.32,abs(edge));
+    float fill=1.-smoothstep(-.1,.1,edge);
+    // Dashes when approaching, short warning ticks when braking, solid once ready.
+    bool ready=berth.w>2.5;
+    bool brake=berth.w>1.5 && !ready;
+    vec3 ink=ready?vec3(.22,1.,.51):brake?vec3(1.,.66,.08):vec3(.64,.94,1.);
+    float pattern=ready?1.:smoothstep(-.5,-.05,cos(atan(offset.x,offset.y)*(brake?48.:24.)));
+    float alpha=(.08*fill+.24*glow+.72*band*pattern)*(1.-smoothstep(23.,38.,dist));
+    c=mix(c,min(c,vec3(1.)),smoothstep(0.,.08,alpha));
+    c=mix(c,ink,alpha);
+  }
   // In the high west-facing view the marina is hundreds of metres away.
   // Keep the basin blue below the horizon, fading into the city's haze.
   vec3 mist=mix(sky(d),vec3(.55,.65,.78),aerial*smoothstep(.04,.17,-d.y));

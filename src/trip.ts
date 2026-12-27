@@ -3,6 +3,7 @@ import { exitTime, type Paddleboard } from './paddling'
 
 export const startingBalance=100
 export const autoPercent=30
+export const berthRadius=3.25
 // Leave the centre of each gap free for the passenger getting off.
 export const berths=landings.map(({x,z,name})=>({
   name,
@@ -75,7 +76,7 @@ export class Trip {
     return Math.hypot(board.x-this.target.x,board.z-this.target.z)
   }
   status(board:Pick<Paddleboard,'x'|'z'|'speed'>){
-    if(this.distance(board)>3.25 || board.z<this.target.z)return 'away'
+    if(this.distance(board)>berthRadius || board.z<this.target.z)return 'away'
     return Math.abs(board.speed)>.5?'slow':'ready'
   }
   board(player:Paddleboard){
