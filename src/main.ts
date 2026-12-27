@@ -11,7 +11,7 @@ import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
-import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings, station, stationDistance } from './route'
+import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings, station, stationDistance, seawall } from './route'
 import * as T from 'three'
 import { trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
@@ -99,6 +99,7 @@ const uniforms={
   boardPosition:{value:new T.Vector2()},
   heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
+  wall:{value:new T.Vector4(seawall(-190),seawall(-40),seawall(177),seawall(260))},
   eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
   reflection:{value:mirror.texture},size:{value:new T.Vector2()}
 }
@@ -150,8 +151,8 @@ function chooseWind(button?:HTMLButtonElement){
 presets.forEach(b=>b.onclick=()=>chooseWind(b.getAttribute('aria-pressed')==='true'?undefined:b))
 const coastViews=document.querySelectorAll<HTMLButtonElement>('#coastViews button')
 const coastline=[
-  {x:-170,z:-46,orbit:[.83,.38,115]},
-  {x:82,z:-75,orbit:[.94,.43,94]},
+  {x:-183,z:-32,orbit:[.94,.4,125]},
+  {x:83,z:-48,orbit:[1.49,.57,205]},
   {x:310,z:-61,y:34,orbit:[-.54,.30,180]},
   {x:355,z:-107,y:40,orbit:[-.32,.096,167]},
   {x:-32,z:-117,y:9,orbit:[.31,.45,62]}
@@ -166,7 +167,7 @@ function preset(i:number){
   view=i
   // Use a wider shadow frustum for the aerial camera only.
   const aerial=i===4
-  fog.far=aerial?450:312
+  fog.far=aerial?(coastView===1?650:450):312
   const w=aerial?142:13,h=aerial?88:7
   Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
   sun.shadow.camera.updateProjectionMatrix()
@@ -548,8 +549,12 @@ function frame(now:number){
   const horizontal=distance*Math.cos(tilt)
   target.set(-.16*Math.min(1,camera.aspect),1.28,-.93)
   let angle=yaw
-  if(view===4)target.set(coastline[coastView].x,coastline[coastView].y??1,coastline[coastView].z)
-  else{
+  if(view===4){
+    const focus=coastline[coastView]
+    target.set(focus.x,focus.y??1,focus.z)
+    // Keep the harbour light and the first buoys in the portrait crop.
+    if(coastView===0 && camera.aspect<1)target.set(landings[0].x,1,9)
+  }else{
     target.applyAxisAngle(camera.up,rotation)
     if(blend)target.lerp(lookAhead.set(1.55*Math.sin(followHeading),1.05,-1.55*Math.cos(followHeading)),blend)
     target.x+=x

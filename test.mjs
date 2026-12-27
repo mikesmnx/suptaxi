@@ -11,7 +11,24 @@ const balanceAfter=amount=>'€'+(startingBalance+amount).toFixed(2)
 try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
   const {AutoClock,autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
-  const {station,stationBerth,stationDistance,waitingBoards}=await vite.ssrLoadModule('/src/route.ts')
+  const {station,stationBerth,stationDistance,waitingBoards,westLimit,offshoreLimit,shortJetty,belvedere,pierAxis}=await vite.ssrLoadModule('/src/route.ts')
+  {
+    assert.equal(westLimit,berths[0].arrival.x-4)
+    for(let z=-80;z<=offshoreLimit;z++){
+      assert(blocked(westLimit-.01,z))
+      if(z<20)assert(blocked(pierAxis(z)-1,z))
+      if(z>27)assert(!blocked(westLimit+.01,z))
+    }
+    const manual=new Paddleboard()
+    Object.assign(manual,{x:westLimit+3,z:35,heading:-Math.PI/2})
+    manual.press('w','both')
+    manual.advance(4)
+    assert(manual.contact && manual.x>=westLimit && manual.x<westLimit+.05)
+    assert(!blocked(421,0) && blocked(421.01,0))
+    assert(blocked(-218,-6))
+    assert(blocked(shortJetty[1].x,-44) && !blocked(166,-44))
+    assert(blocked(belvedere[16].x,belvedere[16].z+1))
+  }
   const {Shop}=await vite.ssrLoadModule('/src/shop.ts')
   const {Dispatch}=await vite.ssrLoadModule('/src/dispatch.ts')
   for(const dt of [.1,.6]){
@@ -174,7 +191,7 @@ try{
   console.log('Auto eases into short and long approaches at 10, 30 and 120 fps')
   assert(blocked(station.x,station.z))
   for(const p of waitingBoards)assert(blocked(p.x,p.z))
-  for(const {x,z} of [{x:0,z:0},...berths.map(b=>({x:b.arrival.x,z:b.arrival.z+2.06})),
+  for(const {x,z} of [{x:0,z:0},{x:westLimit+.3,z:38},{x:166,z:-44},...berths.map(b=>({x:b.arrival.x,z:b.arrival.z+2.06})),
     {x:station.x,z:station.z-7},{x:station.x+22,z:station.z+19},{x:311,z:-46}]){
     const board=new Paddleboard(),pilot=stationPilot(),clock=new AutoClock()
     Object.assign(board,{x,z})
@@ -186,7 +203,7 @@ try{
   }
   console.log('Free station Auto from spawn, all piers, open water and breakwaters passed')
   for(const [x,z,heading,dt] of [[1,-6.74,0,1/30],[1,-6.74,0,.1],[-72,-21,2.4,.05],
-    [-218,-6,4,.1],[311,-46,-2,.1],[-183,47,-.6,.1]]){
+    [-191,-6,4,.1],[westLimit+.2,32,4,.1],[311,-46,-2,.1],[-183,47,-.6,.1]]){
     const order=new Trip(),board=new Paddleboard()
     order.toggleAuto()
     assert(!order.auto)
@@ -1172,7 +1189,8 @@ try{
   await page.getByText('Route',{exact:true}).click()
   assert(await page.locator('#route').isVisible())
   assert(await page.locator('#minimap').isHidden())
-  assert.equal(await page.locator('#route polyline').count(),10)
+  assert.equal(await page.locator('#route .boardwalks polyline').count(),10)
+  assert(await page.locator('#route .harbour-limit').isVisible())
   for(const name of ['Palm pier','Bay pier','West pier','East pier'])assert(await page.locator('#route').getByText(name,{exact:true}).isVisible())
   assert(await page.locator('#route').getByText('Taxi station',{exact:true}).isVisible())
   await shot('molos-route')
@@ -1190,6 +1208,7 @@ try{
   await page.getByText('Overhead').click()
   await page.mouse.move(0,0)
   const overhead=await shot('overhead')
+  assert(await page.locator('#route .harbour-limit').isVisible())
   // Sample the rendered mesh independently of the SVG pins and route line.
   const samples=await page.evaluate(async png=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob())
@@ -1250,6 +1269,13 @@ try{
       }),'minimap overlaps controls at '+width)
     }
     await checkMap()
+    // The mini-map line is vertical, so its geometric bounding box has
+    // zero width even when the browser paints the dashed stroke.
+    assert(await map.locator('.harbour-limit').evaluate(line=>{
+      const style=getComputedStyle(line),r=line.getBoundingClientRect()
+      return style.visibility==='visible' && style.stroke!=='none' && parseFloat(style.strokeWidth)>0 &&
+        r.height>12 && r.top>=0 && r.bottom<=innerHeight && r.left>0 && r.left<innerWidth
+    }))
     assert.deepEqual(await map.locator('text').allTextContents(),['West','East','Palm','Bay','Taxi station'])
     const arrow=map.locator('.player')
     const startMarker=await arrow.getAttribute('transform')

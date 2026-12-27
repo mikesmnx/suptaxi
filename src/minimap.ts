@@ -1,4 +1,4 @@
-import { beach, landings, lookouts, reefs, scenePoint, segments, shore, station } from './route'
+import { beach, harbourLine, landings, lookouts, quay, reefs, scenePoint, segments, shore, station } from './route'
 import type { Paddleboard } from './paddling'
 
 // Keep the coastline horizontal and show the whole playable bay at one scale.
@@ -12,12 +12,13 @@ export function minimap(button:HTMLButtonElement){
     <svg viewBox="0 0 262 108" aria-hidden="true">
       <g fill="#458982" stroke="#90d5bb" stroke-width="1.5">
         <polygon points="-100,-100 ${points(shore.map(scenePoint))} 300,-100"/>
-        ${[...lookouts,beach].map(p=>`<polygon points="${points(p)}"/>`).join('')}
+        ${[...lookouts,beach,quay].map(p=>`<polygon points="${points(p)}"/>`).join('')}
       </g>
       <g stroke="#c6e4da" stroke-width="2" fill="none" stroke-linecap="round">
         ${segments.map(({a,b})=>`<polyline points="${points([a,b])}"/>`).join('')}
         ${reefs.map(path=>`<polyline stroke="#709faa" points="${points(path)}"/>`).join('')}
       </g>
+      <polyline class="harbour-limit" points="${points(harbourLine)}" stroke="#ffbf43" stroke-width="2" stroke-dasharray="2 2"/>
       <line stroke="#ffce42" stroke-width="2" stroke-dasharray="3 4" visibility="hidden"/>
       ${landings.map((p,i)=>`<g class="pier" transform="translate(${px(p)} 0)">
         <circle cy="${py(p)}" r="5" stroke="#08263d" stroke-width="2"/>

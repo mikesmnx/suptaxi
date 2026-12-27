@@ -35,6 +35,18 @@ Beyond the pickup pier the model compresses the eastward spacing to roughly a th
 
 
 
+## Old Port boundary and western promenade · #35 and #36
+
+The [Main Pier satellite view](https://www.google.com/maps/@34.67125,33.04411,17z/data=!3m1!1e3) and [OSM way 166682381](https://www.openstreetmap.org/way/166682381) identify the harbour end. The old X = −232 m cutoff let the board circle the landing into the harbour. The new offshore limit follows the west face of the eight-metre landing at X = −198.91 m (landing centre minus four metres), from the tip to Z = 96 m. Inshore the mapped pier axis closes the harbour side and the deck collision envelope keeps the board clear of the piles. Orange floats sit 1.6 m beyond the centre limit. The marina, finger pontoons and quay are scenery. The eastern limit stays at X = 421 m.
+
+In **Shore → Molos**, look west along the [promenade](https://www.google.com/maps/@34.6739147,33.0478973,706m/data=!3m1!1e3). The paired lamp-lined jetties lead past the triangular lookout to the mapped branches and Main Pier. The existing Bay stop forms the long arm. Its shorter neighbour is 2.2 m wide and carries no passengers. The extra jetty, lookout, turquoise paving, beacon and café terraces are schematic. Their layout uses the game's compressed distances. All four landing coordinates and fare distances are unchanged.
+
+| Looking west from the paired jetties | Harbour limit | Final approach from the bay |
+| --- | --- | --- |
+| ![Molos promenade](docs/west-promenade.png) | ![Quay and beacon](docs/west-harbour.png) | ![West pier from the board](docs/west-approach.png) |
+
+The portrait view follows the reference with the sea on the left and the paved walk on the right. The triangular lookout sits between the paired jetties and the branching walk. The shorter jetty ends closer to shore. From board height, the striped light stands behind the landing and the line of buoys extends out to sea.
+
 ### Architectural landmarks
 
 The cathedral sits on a stepped courtyard inland of the boulevard. Its position is illustrative. The game checks every vertex of the cathedral and Trilogy against the inland road edge, 34 metres behind the seawall.

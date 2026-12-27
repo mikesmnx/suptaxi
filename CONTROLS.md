@@ -24,6 +24,8 @@ The **minimap** keeps the coast at the top, with west on the left. The white arr
 
 All Auto modes **fast-forward game time** from 1× to 6× over five real seconds. Playback eases back toward 1× within eight metres of the stop. Short trips may never reach 6×. Restarting Auto begins a fresh ramp. The speedometer still reports metres per in-game second. Pause freezes the ramp. Taking over, docking or reaching the station restores normal playback.
 
+The striped beacon beside **West pier** marks the Old Port end of the route. Stay on the bay side of the orange buoys. The amber dashed line on all three maps shows this limit. At **Bay pier**, use the longer of the two jetties for pickups.
+
 **Auto to station** is free when the board is empty. Follow the taxi station marker on the route map or tap the button to return automatically. The paddler stops between the two moorings. Tap **Take over** to interrupt the return and regain pickup controls.
 
 The other two **station paddlers** take turns carrying their own passengers. A turquoise dot on the minimap tracks the active taxi. The first paddler gets up after 18 game seconds. The next waits 35 game seconds after the previous paddler sits down. Trips continue offscreen and speed up with Auto. Pause, maps and station menus stop them. Your orders and earnings stay separate. **Reset** returns both paddlers to their seats.

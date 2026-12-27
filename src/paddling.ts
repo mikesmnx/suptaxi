@@ -1,4 +1,4 @@
-import { beach, reefs, lookouts, landings, scenePoint, segments, shore, station, waitingBoards } from './route'
+import { beach, reefs, lookouts, landings, scenePoint, segments, shore, station, waitingBoards, pierAxis, westLimit, offshoreLimit } from './route'
 
 export type Side='left'|'right'
 export type AutoStroke={side:Side,yaw:number,power:number}
@@ -12,13 +12,14 @@ const shoreEdges=[beach,...lookouts]
 const obstacles=[
   ...shoreEdges.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b,width:0}))),
   ...reefs.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b,width:2.1}))),
-  ...segments.map(({a,b})=>({a,b,width:1.55})),
+  ...segments.map(({a,b,halfWidth})=>({a,b,width:halfWidth+.05})),
   ...coast.slice(1).map((b,i)=>({a:coast[i],b,width:2.2}))
 ]
 
 // The 2 m turning radius encloses the 4 m board even while pivoting at a pier.
 export function blocked(x:number,z:number){
-  if(x < -232 || x > 421 || z > 96)return true
+  if(x<westLimit || x>421 || z>offshoreLimit)return true
+  if(z<landings[0].z && x<pierAxis(z))return true
   if(Math.abs(x-station.x)<8 && Math.abs(z-station.z)<8){
     if(Math.hypot(Math.max(0,Math.abs(x-station.x)-3.2),Math.max(0,Math.abs(z-station.z)-2))<2)return true
     for(const p of waitingBoards){

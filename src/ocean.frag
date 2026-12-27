@@ -11,6 +11,7 @@ uniform vec3 blade;
 uniform vec2 boardPosition;
 uniform vec2 landings[LANDING_COUNT];
 uniform vec4 decks[DECK_COUNT];
+uniform vec4 wall;
 out vec4 color;
 
 float hash(vec2 p){
@@ -147,6 +148,13 @@ void main(){
   c+=vec3(.24,.16,.065)*pow(glint,12.)*crest;
   float paddle=length(p-blade.xy);
   float foam=noise(b*32.-time*1.4);
+  // Thin patches of wash at the foot of the rock apron.
+  if(p.x>-190. && p.x<260. && p.y< -66.){
+    float shore=p.x< -40.?mix(wall.x,wall.y,(p.x+190.)/150.):
+      p.x<177.?mix(wall.y,wall.z,(p.x+40.)/217.):mix(wall.z,wall.w,(p.x-177.)/83.);
+    float wash=p.y-shore-1.95-.4*sin(time*1.8+p.x*.78)-.42*(w-.6);
+    c+=vec3(.62,.85,.85)*exp(-abs(wash)*1.75)*smoothstep(.42,.78,foam)*(.28+.7*wind);
+  }
   float rail=length(b/vec2(.5*(1.+.06*b.y),2.));
   float ring=abs(rail-1.009-.052*sin(b.y*13.+time*2.)-.035*w);
   float drive=smoothstep(.02,4.5,abs(speed));
@@ -158,5 +166,8 @@ void main(){
   c+=vec3(.21,.32,.35)*wake;
   c+=vec3(.81,.94,1.)*smoothstep(.16,.66,spray*foam);
   c+=vec3(.16,.29,.34)*max(0.,cos(paddle*34.-time*3.))*exp(-paddle*5.)*blade.z;
-  color=vec4(mix(c,sky(d),smoothstep(90.,650.,dist)),1);
+  // In the high west-facing view the marina is hundreds of metres away.
+  // Keep the basin blue below the horizon, fading into the city's haze.
+  vec3 mist=mix(sky(d),vec3(.55,.65,.78),aerial*smoothstep(.04,.17,-d.y));
+  color=vec4(mix(c,mist,smoothstep(90.,650.,dist)),1);
 }

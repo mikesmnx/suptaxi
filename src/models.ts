@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three'
-import { beach, cafes, lookouts, reefs, seawall, inland, scenePoint, segments, shore, landings } from './route'
+import { basin as marina, beach, belvedere, cafes, harbourLine, lookouts, pierAxis, quay, reefs, seawall, inland, scenePoint, segments, shore, landings, shortJetty } from './route'
 import { collect, oval, sweep } from './sculpt'
 type V = [number, number, number]
 const {sin,cos,PI}=Math
@@ -63,7 +63,7 @@ function mappedGround(){
   const ring=inland.map(scenePoint).map(p=>new Vector2(p.x,p.z))
   const top=(i:number):V=>[ring[i].x,1.1,ring[i].y]
   // The mapped outer harbour wall encloses a schematic marina basin.
-  const basin=[[-397,-84],[-268,-84],[-332,31],[-397,24]].map(([x,z])=>new Vector2(x,z))
+  const basin=marina.map(({x,z})=>new Vector2(x,z))
   const faces=ShapeUtils.triangulateShape(ring,[basin])
   ring.push(...basin)
   for(const [a,b,c] of faces)tri(top(a),top(b),top(c),0xd6b98a)
@@ -78,6 +78,41 @@ function mappedGround(){
 }
 
 const steel=0x293d55
+function globe(x:number,z:number){
+  taper(x,1.24,z,.095,.055,3.05,steel,8)
+  taper(x,4.24,z,.13,.21,.13,steel,8)
+  oval(x,4.58,z,.24,.25,.24,0xfff6d0,8)
+}
+
+function portEdge(){
+  const [a,b,c,d]=quay
+  const top=(p:typeof a):V=>[p.x,1.21,p.z]
+  quad(top(a),top(b),top(c),top(d),0xeac895)
+  for(const [p,q] of [[b,c],[c,d]]){
+    quad(top(p),top(q),[q.x,-.4,q.z],[p.x,-.4,p.z],0x835844)
+  }
+  // Mooring bollards, fenders and a short striped light at the quay head.
+  for(let z=-74;z<12;z+=7){
+    const x=pierAxis(z)-9+3*(z+82)/96
+    box(x,.49,z,.55,1.36,.74,0x243849)
+    taper(x+.72,1.2,z,.2,.17,.42,steel)
+    box(x+.72,1.65,z,.65,.13,.33,0xf5a435)
+  }
+  const x=b.x-4
+  box(x,1.51,11,2.4,.62,2.4,0xe9cc9d)
+  for(let i=0;i<5;i++)taper(x,1.82+i*.83,11,1-i*.1,.9-i*.1,.83,i%2?0xd33c22:0xfff3d9)
+  taper(x,5.97,11,.88,.86,.21,steel)
+  taper(x,6.18,11,.45,.4,.73,0xffc550)
+  taper(x,6.91,11,.66,.05,.44,0xd33c22)
+  const [start,end]=harbourLine
+  for(let z=start.z+8;z<=end.z;z+=11){
+    const bx=start.x-1.6
+    taper(bx,-.27,z,.38,.63,.58,0xdf4d20)
+    taper(bx,.31,z,.63,.37,.45,0xffae21)
+    taper(bx,.76,z,.15,.12,.43,0xfff4de)
+    taper(bx,1.19,z,.2,.18,.23,0xee5722)
+  }
+}
 function lamp(x:number,z:number){
   taper(x,1.1,z,.135,.09,.48,steel)
   taper(x,1.5,z,.063,.043,2.77,steel)
@@ -110,8 +145,10 @@ function platform(x:number,z:number,west:boolean){
 }
 
 function mappedPiers(){
+  portEdge()
   landings.forEach((p,i)=>platform(p.x,p.z,i===0))
-  for(const {a,b} of segments){
+  for(const {a,b,halfWidth} of segments){
+    const rail=halfWidth-.12
     const length=Math.hypot(b.x-a.x,b.z-a.z)
     const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
     // Build each segment down local +Z, then rotate its vertices onto the way.
@@ -119,17 +156,22 @@ function mappedPiers(){
     const trim=(p:typeof a)=>p.x===landings[0].x?4:landings.some(l=>l.x===p.x && l.z===p.z)?2.18:1.45
     const from=trim(a),to=length-trim(b)
     const steps=Math.ceil(length/2.5)
-    box(0,1.13,length/2,3,.22,length+.06,0xd18c52)
+    box(0,1.13,length/2,2*halfWidth,.22,length+.06,0xd18c52)
     for(let i=0;i<steps;i++){
       const z=length*i/steps
-      box(0,.94,z,3,.18,.18,0x77412c)
+      box(0,.94,z,2*halfWidth,.18,.18,0x77412c)
       for(const side of [-1,1]){
-        const x=1.38*side
-        box(x,.49,z,.23,1.16,.23,0xba8058)
+        const x=rail*side
+        box(x,.35,z,.25,1.5,.25,0xba8058)
+        if(i%3===0 && i+1<steps){
+          const end=length*(i+1)/steps
+          const pile=(d:number,y:number):V=>[a.x+x*dz+d*dx,y,a.z-x*dx+d*dz]
+          for(const y of [.12,.94])sweep(pile(z,y),pile(end,1.06-y),[[0,.07],[1,.07]],0x684431,5)
+        }
         if(z>=from && z<=to)box(x,1.72,z,.06,1,.06,steel)
       }
     }
-    for(const x of [-1.38,1.38]){
+    for(const x of [-rail,rail]){
       box(x,1,length/2,.16,.22,length,0x995834)
       if(to>from){
         for(const y of [1.52,1.85,2.2])box(x,y,(from+to)/2,.05,.05,to-from,steel)
@@ -142,7 +184,11 @@ function mappedPiers(){
       data[i]=a.x+x*dz+z*dx
       data[i+2]=a.z-x*dx+z*dz
     }
-    for(let d=8;d<length-4;d+=14)lamp(a.x+1.38*dz+d*dx,a.z-1.38*dx+d*dz)
+    for(let d=6;d<length-3;d+=12)globe(a.x+rail*dz+d*dx,a.z-rail*dx+d*dz)
+    if(b===shortJetty[1]){
+      for(const y of [1.52,1.85,2.2])box(b.x,y,b.z,2*rail,.05,.05,steel)
+      for(const s of [-1,1])box(b.x+s*rail,1.72,b.z,.06,1,.06,steel)
+    }
   }
 }
 
@@ -213,8 +259,8 @@ function cafe(x:number,accent:number){
   }
 }
 
-function boulder(x:number,z:number,r:number,h:number){
-  const color=[0xb68c71,0xe3c09d,0x96857b,0xf5d8b7,0x887771][Math.floor(random()*5)]
+function boulder(x:number,z:number,r:number,h:number,stone?:number){
+  const color=stone??[0xb68c71,0xe3c09d,0x96857b,0xf5d8b7,0x887771][Math.floor(random()*5)]
   const phase=random()*PI
   const rim:V[]=[],top:V[]=[]
   for(let j=0;j<6;j++){
@@ -242,6 +288,7 @@ export function breakwaters(){
   }
   // Old Port's west arm already forms part of the mapped coastline.
   for(let j=0;j<116;j++)boulder(-246-j*.62,-79+j*1.1,1.48,1.1+random()*.78)
+  for(let j=0;j<105;j++)boulder(-323-j*1.8,55-j*.215,1.56,1.1+random()*.78)
   for(let i=1;i<beach.length;i++){
     const a=beach[i-1],b=beach[i]
     quad([a.x,1.24,seawall(a.x)-.4],[b.x,1.24,seawall(b.x)-.4],[b.x,-.02,b.z],[a.x,-.02,a.z],0xedc891)
@@ -263,12 +310,18 @@ export function timberDecks(){
       const a=edge[i-1],b=edge[i]
       quad([a.x,1.25,seawall(a.x)-.46],[b.x,1.25,seawall(b.x)-.46],[b.x,1.25,b.z],[a.x,1.25,a.z],0xc08d60)
       quad([a.x,1.25,a.z],[b.x,1.25,b.z],[b.x,.91,b.z],[a.x,.91,a.z],0x835338)
-      for(let z=b.z-.38;z>seawall(b.x);z-=4.2)taper(b.x,0,z,.17,.16,1.18,0x63442e,7)
-      if(i%3===0 && i<24){
-        for(let z=b.z-1;z>seawall(b.x);z-=6){
-          taper(b.x,1.24,z,.071,.047,3.1,steel,7)
-          oval(b.x,4.54,z,.265,.265,.265,0xfff6d0,10)
+      for(let z=b.z-.38;z>seawall(b.x);z-=4.2)taper(b.x,-.4,z,.18,.16,1.56,0x63442e,7)
+      if(edge===belvedere){
+        const rim=(p:typeof a,y:number):V=>[p.x,y,p.z-.14]
+        for(const y of [1.59,2.24])sweep(rim(a,y),rim(b,y),[[0,.044],[1,.044]],steel,6)
+        taper(b.x,1.23,b.z-.14,.052,.045,1.06,steel,6)
+        if(i%4===0 && i<edge.length-1)globe(b.x,b.z-1.1)
+        if(i>10 && i<22 && i%4===0){
+          box(b.x,1.53,b.z-3.5,2,.56,.58,0x754533)
+          box(b.x,1.86,b.z-3.5,2.2,.12,.72,0xeab776)
         }
+      }else if(i%3===0 && i<edge.length-1){
+        for(let z=b.z-1;z>seawall(b.x);z-=6)globe(b.x,z)
       }
     }
   }
@@ -276,9 +329,24 @@ export function timberDecks(){
 }
 
 const crossings=[-192,-32,14,66,182,302,361]
-const terrace=(x:number)=>Math.abs(x-232)<8 || cafes.some(c=>Math.abs(x-c)<12)
+const plaza=(x:number)=>x>=132 && x<=193
+const terrace=(x:number)=>plaza(x) || Math.abs(x-232)<8 || cafes.some(c=>Math.abs(x-c)<12)
 export function promenade(){
   cafes.forEach((x,i)=>cafe(x,[0x277f86,0xc8482d,0x098485,0xf3a723,0xd13631,0x25566b,0xdd6a35][i]))
+  // Two turquoise paving bands frame the broad walk behind the paired piers.
+  for(let i=0;i<30;i++){
+    const x=133+i*2
+    for(const z of [-2.4,-12]){
+      box(x,1.165,z,1.99,.04,3.6,i%2?0x20bbbe:0x39caca)
+      if(i%4===1 && Math.abs(x-158)>3 && Math.abs(x-174)>3){
+        box(x,1.27,z,2.4,.22,2.5,0xf8dba6)
+        box(x,1.39,z,2.1,.04,2.19,0x558745)
+        palm(x,z,7+2*random())
+      }
+    }
+    box(x,1.16,-7.2,1.99,.055,6,i%3?0xeabc8f:0xf3cc9d)
+    if(Math.abs(x-158)<2 || Math.abs(x-174)<2)box(x,1.2,-2.4,2,.04,3.8,0xf6d8b0)
+  }
   for(let i=-239;i<440;i+=2){
     box(i,1.116,-3,1.988,.03,6,i%4===1?0xf4ddba:0xe6ccaa)
     box(i,1.13,-.25,2,.14,.5,0xffedd2)
@@ -299,7 +367,10 @@ export function promenade(){
     }
     if((i>259 && i<421) || lookouts.some(edge=>i>edge[0].x && i<edge.at(-1)!.x))continue
     for(const offset of [-.5,.5]){
-      boulder(i+offset,.42+random()*.94,.73+random()*.46,.67+random()*.59)
+      boulder(i+offset,.38+random()*.48,.81+random()*.42,.89+random()*.45,
+        [0xe3c8aa,0xf1d8ae,0xc5a488,0xedc291][Math.floor(random()*4)])
+      boulder(i+offset+random()*.42,1.32+random()*.42,.55+random()*.48,.26+random()*.64,
+        random()<.5?0x8e7667:0xad9580)
     }
   }
   for(const x of crossings){
@@ -645,8 +716,34 @@ export function horizon(){
 }
 
 export function harbour(){
+  // The waterfront sheds face the basin, below the city blocks inland.
+  for(let i=0;i<9;i++){
+    const x=-381+16*i,z=-94-i%3,h=6+(i%3)*1.3
+    box(x,h/2,z,15.4,h,15,0xf2d2a4)
+    box(x,3.2,z+7.5,13.8,4,.3,0x235268)
+    for(let j=-2;j<=2;j++)box(x+j*3,3.2,z+7.8,.26,4.2,.35,0xffefd7)
+    for(const side of [-1,1]){
+      const roof=x+side*8.15
+      quad([roof,h,z-8],[roof,h,z+8],[x,h+3,z+8],[x,h+3,z-8],i%3?0xba5536:0x53727d)
+    }
+    tri([x-8,h,z+7.5],[x+8,h,z+7.5],[x,h+3,z+7.5],0xffe6bc)
+    box(x,5.4,z+8.8,15.8,.27,2.7,0xfdf6e8)
+  }
+  // Finger pontoons and moored launches on the protected side of the quay.
+  for(let row=0;row<4;row++){
+    const z=-60+row*18,x=pierAxis(z)-6
+    box(x-12,.53,z,24,.82,1.8,0xc68954)
+    for(let j=0;j<3;j++){
+      const cx=x-6-j*6
+      sweep([cx,.56,z+1.6],[cx,.56,z+12],[[0,1.64,.7],[.52,1.92,.88],[.84,1.22,.84],[1,.05,.32]],0xfff0d7,10)
+      box(cx,1.6,z+6.6,2.95,1.26,4.8,0xf3ecd9)
+      box(cx,2.26,z+6.7,2.68,.74,4.26,0x276276)
+      box(cx,2.72,z+6.7,3,.2,4.61,j===1?0x249698:0xfff7dc)
+      taper(cx,2.74,z+5.7,.1,.036,3.1+(row+j)%3,steel,6)
+    }
+  }
   for(let x=-431;x<-235;x+=13){
-    for(const z of [-96,-121,-146]){
+    for(const z of [-121,-146]){
       const h=7+random()*11
       box(x,h/2,z,12,h,14,random()>.5?0xffd5a5:0xe9a486)
       box(x,h,z,12.4,.65,14.4,0xba6746)
