@@ -2,16 +2,12 @@ import * as T from 'three'
 import { switchTime, catchTime, cycle, exitTime, type Paddleboard } from './paddling'
 import { limbParts, paddlerParts, paddleLength } from './sculpt'
 import { surface } from './surface'
+import { swell } from './sea'
 
 const down=new T.Vector3(0,-1,0)
 const {sin,cos,sqrt,PI}=Math
 const smooth=(t:number)=>t*t*(3-2*t)
 
-// These long waves are shared with the water shader. Short ripples affect
-// highlights but do not kick a four-metre board around.
-export function swell(x:number,z:number,t:number){
-  return .045*sin(.54*x+1.06*z-1.7*t)+.024*sin(1.48*x-.71*z+2.1*t)
-}
 export function floatBoard(group:T.Group,board:Paddleboard,time:number){
   const {x,z,heading}=board
   const s=sin(heading),c=cos(heading)

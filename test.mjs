@@ -358,6 +358,31 @@ try{
   }
   console.log('Two fares, wrong pier, arrival speed and lingering checks passed')
   const {rig,floatBoard}=await vite.ssrLoadModule('/src/stroke.ts')
+  {
+    const {windAt,swell,wavesAt}=await vite.ssrLoadModule('/src/sea.ts')
+    assert.deepEqual([0,30,60,90,120].map(windAt),[.5,1,.5,0,.5])
+    const rms=t=>Math.sqrt(Array.from({length:400},(_,i)=>swell(i*.53,i*.29,t)**2)
+      .reduce((a,b)=>a+b)/400)
+    // Light keeps all three amplitudes of the former Strong preset.
+    assert.deepEqual(wavesAt(0).map(w=>Math.round(w.w*1000)),[64,33,109])
+    assert(rms(0)>2*rms(90) && rms(30)>1.7*rms(0))
+    const board=new Paddleboard(),mesh=new Group()
+    board.x=station.x
+    board.z=station.z
+    let previous=swell(board.x,board.z,0)
+    for(let i=1;i<=121*60;i++){
+      const t=i/60
+      board.heading=t*.23
+      floatBoard(mesh,board,t)
+      const height=swell(board.x,board.z,t)
+      // Bound the change by the three peak vertical speeds plus the wind ramp.
+      assert(Math.abs(height-previous)<(.064*1.7+.033*2.1+.214*1.46+.04)/60,'discontinuous water height')
+      assert(Math.abs(height-mesh.position.y)<.085,'board lost wave contact')
+      assert(Math.abs(mesh.rotation.z)<.2 && Math.abs(mesh.rotation.x)<.16)
+      previous=height
+    }
+    console.log('Calm, light and strong wind, continuous swell and board alignment passed')
+  }
   const passenger=passengerRig(),sup=new Group()
   const dock=new Trip().target
   for(const heading of [0,Math.PI,12.4,-7]){
@@ -659,6 +684,7 @@ try{
     name:'west-pier-fixture',
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
+        window.windLevel=()=>uniforms.wind.value
         window.skipToFare=()=>{
           for(let i=0;i<3500 && dispatch.phase!=='fare';i++)dispatch.advance(.1,trip)
           return dispatch.phase
@@ -747,6 +773,11 @@ try{
     touch.on('pageerror',err=>console.error(err))
     await touch.goto(west.resolvedUrls.local[0])
     await touch.waitForFunction(()=>window.approachWest)
+    const strong=touch.locator('#weather button[value="1"]')
+    await strong.tap()
+    await touch.waitForFunction(()=>window.windLevel()===1)
+    await strong.tap()
+    await touch.waitForFunction(()=>window.windLevel()<1)
     const stationButton=touch.locator('#station')
     for(const [width,height] of [[390,844],[844,390]]){
       await touch.setViewportSize({width,height})

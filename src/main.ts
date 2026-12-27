@@ -15,6 +15,7 @@ import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings
 import * as T from 'three'
 import { trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
+import { windAt, wavesAt, swell, previewWind } from './sea'
 import { surface } from './surface'
 
 const canvas=document.querySelector('canvas')!
@@ -91,6 +92,8 @@ const player=new Paddleboard()
 const enableStrokes=bindStrokes(player)
 const speed=document.querySelector('output')!
 const uniforms={
+  wind:{value:windAt(0)},swells:{value:wavesAt(0)},
+  clipRange:{value:new T.Vector2(camera.near,camera.far)},
   sun:{value:sunlight},blade:{value:blade},speed:{value:0},
   boardPosition:{value:new T.Vector2()},
   heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
@@ -99,7 +102,7 @@ const uniforms={
   reflection:{value:mirror.texture},size:{value:new T.Vector2()}
 }
 const sea=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
-  uniforms,defines:{DECK_COUNT:shadows.length,LANDING_COUNT:landings.length},glslVersion:T.GLSL3,depthWrite:false,depthTest:false,
+  uniforms,defines:{DECK_COUNT:shadows.length,LANDING_COUNT:landings.length},glslVersion:T.GLSL3,
   vertexShader:'in vec3 position; void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:ocean
 }))
@@ -137,6 +140,13 @@ window.addEventListener('resize',resize)
 const buttons=document.querySelectorAll<HTMLButtonElement>('nav button')
 const views=[[.52,.177,5.82],[1.37,.19,11]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
+const weather=document.querySelector<HTMLElement>('#weather')!
+const presets=weather.querySelectorAll('button')
+function chooseWind(button?:HTMLButtonElement){
+  previewWind(button?Number(button.value):undefined,time,paused)
+  presets.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+}
+presets.forEach(b=>b.onclick=()=>chooseWind(b.getAttribute('aria-pressed')==='true'?undefined:b))
 const coastViews=document.querySelectorAll<HTMLButtonElement>('#coastViews button')
 const coastline=[
   {x:-170,z:-46,orbit:[.83,.38,115]},
@@ -179,6 +189,7 @@ document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
   trip.reset()
   dispatch.reset()
+  chooseWind()
   greeted=false
   pilot=undefined
   dockedAt=-10
@@ -428,9 +439,11 @@ function guide(){
   const left=offscreen?(side<0?inset:innerWidth-inset):(waypoint.x+1)*innerWidth/2
   // A turn indicator can land behind the map even when the target is offscreen.
   const map=mapButton.getBoundingClientRect()
+  const wind=weather.getBoundingClientRect()
   const meter=drink.getBoundingClientRect()
   const badge=fastForward.hidden?null:rateLabel.parentElement!.getBoundingClientRect()
   const minTop=Math.max(80,left<map.right+18?map.bottom+22:0,
+    left>wind.left-18 && left<wind.right+18?wind.bottom+22:0,
     left>meter.left-18?meter.bottom+22:0,
     badge && left>badge.left-18 && left<badge.right+18?badge.bottom+22:0)
   const top=T.MathUtils.clamp(offscreen?innerHeight*.42:(1-waypoint.y)*innerHeight/2,minTop,innerHeight-88)
@@ -550,11 +563,15 @@ function frame(now:number){
   const basis=uniforms.basis.value.elements
   for(let i=6;i<9;i++)basis[i]*=-1
   uniforms.time.value=time
+  uniforms.wind.value=windAt(time)
+  uniforms.swells.value=wavesAt(time)
+  const rocking=.2+1.6*Math.min(2*uniforms.wind.value,1)+.65*T.MathUtils.smoothstep(uniforms.wind.value,.5,1)
   // Both render passes see the same pose, driven by the pausable scene clock.
   boats.forEach(({mesh,x,z},i)=>{
     const phase=time*(.94+.08*i)+2.4*i
-    mesh.position.set(x+2.7*Math.sin(time*.057+i),.085*Math.sin(phase),z+.86*Math.sin(time*.09+2*i))
-    mesh.rotation.set(.065*Math.cos(phase),.92+.19*i+.12*Math.sin(time*.16+i),.043*Math.sin(phase*.83),'YXZ')
+    mesh.position.set(x+2.7*Math.sin(time*.057+i),0,z+.86*Math.sin(time*.09+2*i))
+    mesh.position.y=swell(mesh.position.x,mesh.position.z,time)
+    mesh.rotation.set(.065*rocking*Math.cos(phase),.92+.19*i+.12*Math.sin(time*.16+i),.043*rocking*Math.sin(phase*.83),'YXZ')
   })
 
 

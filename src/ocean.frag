@@ -4,6 +4,9 @@ uniform vec3 eye;
 uniform vec2 size;
 uniform sampler2D reflection;
 uniform float time,heading,speed;
+uniform float wind;
+uniform vec4 swells[3];
+uniform vec2 clipRange;
 uniform vec3 blade;
 uniform vec2 boardPosition;
 uniform vec2 landings[LANDING_COUNT];
@@ -51,15 +54,37 @@ float caustic(vec2 p){
 }
 void main(){
   vec2 uv=gl_FragCoord.xy/size;
-  vec3 d=normalize(basis*vec3((uv-.5)*size/size.y,1.));
+  vec3 ray=basis*vec3((uv-.5)*size/size.y,1.);
+  vec3 d=normalize(ray);
+  gl_FragDepth=1.;
   if(d.y>=-.0005){color=vec4(sky(d),1);return;}
   float dist=-eye.y/d.y;
   vec2 p=eye.xz+dist*d.xz;
+  // Intersect nearby waves, fading to the mean plane at grazing angles.
+  // Write camera-space depth so a crest can cover the lower hull or blade.
+  float weight=smoothstep(.04,.31,-d.y)*(1.-smoothstep(25.,70.,dist));
+  if(weight>0.){
+    for(int pass=0;pass<2;pass++){
+      float height=0.;
+      for(int i=0;i<3;i++){
+        vec4 wave=swells[i];
+        height+=wave.w*sin(dot(wave.xy,p)+wave.z);
+      }
+      dist=(weight*height-eye.y)/d.y;
+      p=eye.xz+dist*d.xz;
+    }
+  }
+  float depth=dist/length(ray);
+  gl_FragDepth=clipRange.y*(1.-clipRange.x/depth)/(clipRange.y-clipRange.x);
   float w=waves(p);
-  vec2 slope=mix(1.,.32,smoothstep(8.,38.,dist))*(vec2(waves(p+vec2(.014,0)),waves(p+vec2(0,.014)))-w);
-  // Analytic derivatives of the two swells in stroke.ts.
-  slope-=.045*vec2(.54,1.06)*cos(dot(p,vec2(.54,1.06))-1.7*time)
-        +.024*vec2(1.48,-.71)*cos(dot(p,vec2(1.48,-.71))+2.1*time);
+  float breeze=min(2.*wind,1.);
+  float gust=smoothstep(.5,1.,wind);
+  float chop=.2+1.6*breeze+.65*gust;
+  vec2 slope=chop*mix(1.,.32,smoothstep(8.,38.,dist))*(vec2(waves(p+vec2(.014,0)),waves(p+vec2(0,.014)))-w);
+  for(int i=0;i<3;i++){
+    vec4 wave=swells[i];
+    slope-=wave.w*wave.xy*cos(dot(p,wave.xy)+wave.z);
+  }
   // Soften the repeating swell pattern in the drone view.
   float aerial=smoothstep(12.,58.,eye.y);
   slope*=1.-.58*aerial;
@@ -87,7 +112,7 @@ void main(){
   vec3 water=mix(deep,floorCol,shallow);
   float cove=smoothstep(261.,282.,p.x)*(1.-smoothstep(402.,426.,p.x))*(1.-smoothstep(-60.,-15.,p.y));
   water=mix(water,vec3(.04,.71,.67),.74*cove);
-  water+=vec3(.055,.108,.138)*mix(w-.73,noise(p*.058)-.56,.68*aerial);
+  water+=vec3(.055,.108,.138)*mix(chop*(w-.73),noise(p*.058)-.56,.68*aerial);
   vec2 b=mat2(cos(heading),-sin(heading),sin(heading),cos(heading))*(p-boardPosition);
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));
@@ -114,6 +139,8 @@ void main(){
   c=mix(c,mirror.rgb,mirror.a*mix(.21+.37*fresnel,.12,1.-smoothstep(1.,2.8,hull)));
   float crest=smoothstep(.04,.082,slope.y)*smoothstep(.75,1.65,w);
   c+=vec3(.22,.255,.27)*crest;
+  c+=vec3(.64,.81,.82)*smoothstep(.64,1.,breeze)*smoothstep(.13,.25,length(slope))
+    *smoothstep(.92-.19*gust,1.55-.24*gust,w)*smoothstep(.36,.8,noise(p*6.-time*.7))*(1.-aerial);
   float glint=max(0.,dot(r,sun));
   float spark=pow(glint,480.)*(.44+1.54*smoothstep(.35,1.3,w));
   c+=(vec3(1.,.49,.16)*pow(glint,38.)*.36+vec3(1.,.62,.29)*spark)*(1.-mirror.a);
