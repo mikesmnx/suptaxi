@@ -29,6 +29,32 @@ try{
     assert(blocked(shortJetty[1].x,-44) && !blocked(166,-44))
     assert(blocked(belvedere[16].x,belvedere[16].z+1))
   }
+  // Graze the East pier front in both directions, including stern first.
+  for(const direction of [1,-1]){
+    const board=new Paddleboard()
+    Object.assign(board,{x:1,z:-6.799,heading:Math.PI/2-direction*.25,speed:direction*3})
+    for(let i=0;i<60;i++){
+      const {x,z,speed}=board
+      board.advance(1/120)
+      assert(board.contact && !blocked(board.x,board.z))
+      assert(Math.abs(board.speed)<=Math.abs(speed))
+      assert(Math.hypot(board.x-x,board.z-z)<=Math.abs(speed)/120)
+    }
+    assert((board.x-1)*direction>1 && board.speed*direction>1.9)
+    assert(Math.abs(board.z+6.799)<1e-8)
+  }
+  {
+    const board=new Paddleboard()
+    Object.assign(board,{x:1,z:-6.799,heading:0,speed:3})
+    board.advance(.5)
+    assert(board.contact && board.speed===0 && !blocked(board.x,board.z))
+    board.backstroke('left')
+    board.advance(1)
+    assert(!board.contact && board.speed<0 && board.z>-6.5)
+    Object.assign(board,{x:420.999,z:offshoreLimit-.001,heading:Math.PI-.25,speed:3})
+    board.advance(1)
+    assert(board.contact && board.speed===0 && !blocked(board.x,board.z))
+  }
   const {Shop}=await vite.ssrLoadModule('/src/shop.ts')
   const {Dispatch}=await vite.ssrLoadModule('/src/dispatch.ts')
   for(const dt of [.1,.6]){

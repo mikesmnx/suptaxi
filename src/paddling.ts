@@ -16,14 +16,25 @@ const obstacles=[
   ...coast.slice(1).map((b,i)=>({a:coast[i],b,width:2.2}))
 ]
 
+// Vector from a box's nearest point to the board centre, within its clearance.
+function boxContact(x:number,z:number,halfX:number,halfZ:number,radius:number){
+  const dx=x-Math.max(-halfX,Math.min(halfX,x))
+  const dz=z-Math.max(-halfZ,Math.min(halfZ,z))
+  if(dx*dx+dz*dz<radius*radius)return {dx,dz}
+}
+
 // The 2 m turning radius encloses the 4 m board even while pivoting at a pier.
-export function blocked(x:number,z:number){
-  if(x<westLimit || x>421 || z>offshoreLimit)return true
-  if(z<landings[0].z && x<pierAxis(z))return true
+function contactNormal(x:number,z:number){
+  if(x<westLimit)return {dx:1,dz:0}
+  if(x>421)return {dx:-1,dz:0}
+  if(z>offshoreLimit)return {dx:0,dz:-1}
+  if(z<landings[0].z && x<pierAxis(z))return {dx:1,dz:pierAxis(0)-pierAxis(1)}
   if(Math.abs(x-station.x)<8 && Math.abs(z-station.z)<8){
-    if(Math.hypot(Math.max(0,Math.abs(x-station.x)-3.2),Math.max(0,Math.abs(z-station.z)-2))<2)return true
+    const hit=boxContact(x-station.x,z-station.z,3.2,2,2)
+    if(hit)return hit
     for(const p of waitingBoards){
-      if(Math.hypot(x-p.x,Math.max(0,Math.abs(z-p.z)-2))<2.8)return true
+      const board=boxContact(x-p.x,z-p.z,0,2,2.8)
+      if(board)return board
     }
   }
   for(const edge of shoreEdges){
@@ -32,19 +43,23 @@ export function blocked(x:number,z:number){
       const a=edge[i-1],b=edge[i]
       if(x<a.x || x>b.x)continue
       const t=(x-a.x)/(b.x-a.x)
-      if(z<a.z+t*(b.z-a.z))return true
+      if(z<a.z+t*(b.z-a.z))return {dx:a.z-b.z,dz:b.x-a.x}
     }
   }
   for(const p of landings){
-    const dx=Math.max(0,Math.abs(p.x-x)-4),dz=Math.max(0,Math.abs(p.z-z)-2.2)
-    if(dx*dx+dz*dz<4)return true
+    const hit=boxContact(x-p.x,z-p.z,4,2.2,2)
+    if(hit)return hit
   }
   for(const {a,b,width} of obstacles){
     const dx=b.x-a.x,dz=b.z-a.z
     const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)))
-    if((x-a.x-dx*t)**2+(z-a.z-dz*t)**2<(2+width)**2)return true
+    const nx=x-a.x-dx*t,nz=z-a.z-dz*t
+    if(nx*nx+nz*nz<(2+width)**2)return {dx:nx,dz:nz}
   }
-  return false
+}
+
+export function blocked(x:number,z:number){
+  return !!contactNormal(x,z)
 }
 
 export class Paddleboard {
@@ -209,11 +224,24 @@ export class Paddleboard {
     this.turn*=Math.exp(-4.4*step)
     this.speed*=Math.exp(-drag*step)
     if(Math.abs(this.speed)<.015){this.speed=0;return}
-    const x=this.x+Math.sin(this.heading)*this.speed*step
-    const z=this.z-Math.cos(this.heading)*this.speed*step
-    this.contact=blocked(x,z)
-    if(this.contact){this.speed=0;return}
-    this.x=x
-    this.z=z
+    let vx=Math.sin(this.heading)*this.speed,vz=-Math.cos(this.heading)*this.speed
+    const hit=contactNormal(this.x+vx*step,this.z+vz*step)
+    this.contact=!!hit
+    if(hit){
+      // Project this step onto the tangent. Repeatedly projecting scalar
+      // speed would drain momentum on every tick of a sustained brush.
+      const {dx,dz}=hit
+      const normal=(vx*dx+vz*dz)/(dx*dx+dz*dz)
+      if(!Number.isFinite(normal) || normal>=0){this.speed=0;return}
+      vx-=normal*dx
+      vz-=normal*dz
+      // Stop on steep impacts or when a second face blocks the slide.
+      if(vx*vx+vz*vz < .5*this.speed*this.speed || blocked(this.x+vx*step,this.z+vz*step)){
+        this.speed=0
+        return
+      }
+    }
+    this.x+=vx*step
+    this.z+=vz*step
   }
 }
