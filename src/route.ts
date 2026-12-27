@@ -25,10 +25,12 @@ export function scenePoint(p:typeof east){
 export const decks=piers.map(path=>path.map(scenePoint))
 // Fictional extensions connect to the mapped seawall between the lookouts.
 const coastline=shore.map(scenePoint)
-export const extensions=[-110,158].map(x=>[{x,z:seawall(x)-1},{x,z:-13}])
+// The Beach jetty ends inside the reef, with space to turn behind the rocks.
+export const extensions=[[-110,-13],[158,-13],[361,-44]].map(([x,z])=>[{x,z:seawall(x)-1},{x,z}])
 export const landings=[
   {...scenePoint(west),name:'West pier'}, {...scenePoint(east),name:'East pier'},
-  {...extensions[0][1],name:'Palm pier'}, {...extensions[1][1],name:'Bay pier'}
+  {...extensions[0][1],name:'Palm pier'}, {...extensions[1][1],name:'Bay pier'},
+  {...extensions[2][1],name:'Beach'}
 ]
 export function routeDistance(from:number,to:number){
   const a=landings[from],b=landings[to]

@@ -60,7 +60,7 @@ try{
   for(const dt of [.1,.6]){
     const jobs=new Dispatch(),trip=new Trip()
     const routes=new Set()
-    for(let n=0;n<12;n++){
+    for(let n=0;n<20;n++){
       const phases=[]
       do{
         const before=jobs.phase
@@ -75,7 +75,7 @@ try{
       assert.equal(jobs.board.z,waitingBoards[jobs.driver].z)
       routes.add(jobs.origin+'-'+jobs.destination)
     }
-    assert.equal(routes.size,12)
+    assert.equal(routes.size,20)
     jobs.reset()
     trip.reserve(0)
     const offers=trip.orders(station)
@@ -296,9 +296,24 @@ try{
     assert.equal(trip.earnings,startingBalance+(paidAuto?fare*70/100:fare))
   }
   console.log('Free Auto to all pickups, takeover, full manual and 70% assisted payouts passed')
+  // A manual crossing through the eastern gap, coasting to the Beach dock.
+  {
+    const board=new Paddleboard(),job=new Trip()
+    const {x,z}=berths[4].pickup
+    Object.assign(board,{x:388,z:-1,heading:Math.atan2(x-388,-1-(z+2.6))})
+    board.press('w','both')
+    for(let i=0;i<165;i++){
+      board.advance(.1)
+      assert(!board.contact,'manual approach hit a breakwater')
+    }
+    board.release('w')
+    board.advance(7)
+    assert(job.board(board),'could not board at Beach')
+    assert.equal(job.origin,4)
+  }
   const reserved=new Trip(),candidate=new Paddleboard()
   const offers=reserved.orders(candidate)
-  assert.equal(offers.length,4)
+  assert.equal(offers.length,5)
   assert(offers.every((o,i)=>!i || o.approach>=offers[i-1].approach))
   const dockAt=i=>Object.assign(candidate,{...berths[i].pickup,z:berths[i].pickup.z+2.06})
   reserved.reserve(3)
@@ -361,9 +376,9 @@ try{
     }
   }
   const sorted=[...prices.entries()].sort(([a],[b])=>a-b)
-  assert.equal(sorted.length,6)
+  assert.equal(sorted.length,10)
   sorted.slice(1).forEach(([,fare],i)=>assert(fare>sorted[i][1]))
-  console.log('All 12 Auto routes passed',sorted)
+  console.log('All 20 Auto routes passed',sorted)
   {
     const {updateBerth}=await vite.ssrLoadModule('/src/berth.ts')
     const job=new Trip(),marker=new Vector4()
@@ -755,7 +770,7 @@ try{
       }
     }
   }
-  assert.equal(landings.length,4)
+  assert.equal(landings.length,5)
   for(const path of [...reefs,...lookouts,beach]){
     for(const {x,z} of path)assert(blocked(x,z),'board passed through a waterfront landmark')
   }
@@ -792,7 +807,7 @@ try{
         assert(planks.some(tri=>tri.closestPointToPoint(contact,nearest).distanceTo(contact)<.16),'walk off deck at '+t+' '+index+' '+contact.toArray())
       }
       if(!walking){
-        assert(t>50 && p.z<landings[index].z-55)
+        assert(index===4 ? t>25 && p.z<seawall(landings[index].x)+2 : t>50 && p.z<landings[index].z-55)
         break
       }
       assert(i<1299)
@@ -1022,24 +1037,24 @@ try{
       await touch.setViewportSize({width,height})
       await stationButton.tap()
       await touch.locator('#orders').waitFor()
-      assert.equal(await list.count(),4)
+      assert.equal(await list.count(),5)
       assert(await list.evaluateAll(rows=>rows.every(r=>{
         const b=r.getBoundingClientRect()
         return b.left>=0 && b.right<=innerWidth && b.bottom<=innerHeight && b.height>=44 && r.scrollWidth<=r.clientWidth
       })))
-      const bay=list.filter({hasText:'Bay pier → West pier'})
-      assert.match(await bay.textContent(),/m to pickup.*354 m trip\s*€39/)
+      const beachOrder=list.filter({hasText:'Beach → West pier'})
+      assert.match(await beachOrder.textContent(),/m to pickup.*560 m trip\s*€60/)
       await touch.screenshot({path:'orders-'+width+'.png'})
-      await bay.tap()
-      await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up · Bay'))
-      assert.equal(await touch.locator('#minimap .destination text').textContent(),'Bay')
+      await beachOrder.tap()
+      await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up · Beach'))
+      assert.equal(await touch.locator('#minimap .destination text').textContent(),'Beach')
       assert.equal(await stationButton.textContent(),'Change order')
       await stationButton.tap()
       await touch.locator('#cancelOrder').tap()
       await touch.waitForFunction(()=>document.querySelector('#station').textContent==='View orders')
     }
     await stationButton.tap()
-    await list.filter({hasText:'Bay pier → West pier'}).tap()
+    await list.filter({hasText:'Beach → West pier'}).tap()
     await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Change order')
     await stationButton.tap()
     await list.filter({hasText:'West pier → East pier'}).tap()
@@ -1115,7 +1130,7 @@ try{
     const pickup=touch.locator('#pickup')
     assert.match(await pickup.textContent(),/East pier/)
     const beforeReturn=await touch.evaluate(()=>window.faces())
-    assert.equal(new Set(beforeReturn.visible).size,5)
+    assert.equal(new Set(beforeReturn.visible).size,6)
     await pickup.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
     assert(await stationButton.isHidden())
@@ -1140,7 +1155,7 @@ try{
     await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(79.8))
     assert.match(await pickup.textContent(),/Bay pier.*268 m.*€31/)
     assert.equal(await touch.locator('#minimap .destination').count(),0)
-    assert.equal(await touch.locator('#minimap .pier').count(),4)
+    assert.equal(await touch.locator('#minimap .pier').count(),5)
     await touch.screenshot({path:'palm-arrival.png'})
     await touch.locator('#reset').tap()
     await touch.evaluate(()=>window.nearStation())
@@ -1363,9 +1378,9 @@ try{
   await page.getByText('Route',{exact:true}).click()
   assert(await page.locator('#route').isVisible())
   assert(await page.locator('#minimap').isHidden())
-  assert.equal(await page.locator('#route .boardwalks polyline').count(),10)
+  assert.equal(await page.locator('#route .boardwalks polyline').count(),11)
   assert(await page.locator('#route .harbour-limit').isVisible())
-  for(const name of ['Palm pier','Bay pier','West pier','East pier'])assert(await page.locator('#route').getByText(name,{exact:true}).isVisible())
+  for(const name of ['Palm pier','Bay pier','West pier','East pier','Beach'])assert(await page.locator('#route').getByText(name,{exact:true}).isVisible())
   assert(await page.locator('#route').getByText('Taxi station',{exact:true}).isVisible())
   await shot('molos-route')
   await page.getByText('Board',{exact:true}).click()
@@ -1463,7 +1478,7 @@ try{
       return style.visibility==='visible' && style.stroke!=='none' && parseFloat(style.strokeWidth)>0 &&
         r.height>12 && r.top>=0 && r.bottom<=innerHeight && r.left>0 && r.left<innerWidth
     }))
-    assert.deepEqual(await map.locator('text').allTextContents(),['West','East','Palm','Bay','Taxi station'])
+    assert.deepEqual(await map.locator('text').allTextContents(),['West','East','Palm','Bay','Beach','Taxi station'])
     const arrow=map.locator('.player')
     const startMarker=await arrow.getAttribute('transform')
     await map.tap()
