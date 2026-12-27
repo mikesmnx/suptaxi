@@ -1,6 +1,5 @@
-// Inline the same MP3s in the downloadable game. Only decode the current
-// song so phones don't keep the entire playlist in uncompressed memory.
-const files=import.meta.glob<string>('./audio/*.mp3',{eager:true,query:'?inline',import:'default'})
+// Hosted builds bundle URLs only. Fetch each MP3 when its channel starts.
+const files=import.meta.glob<string>('./audio/*.mp3',{eager:true,query:'?no-inline',import:'default'})
 const playlist=['Molos','Sunbeds','Citrus','Drift']
 const loops=['Sea','Chop','Wind']
 

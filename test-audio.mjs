@@ -1,3 +1,4 @@
+import {preview} from 'vite'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright-core'
@@ -27,6 +28,38 @@ try{
       else window.splashes.push(this.buffer.duration)
     }
   })
+  // Delay the first song to exercise pause/resume during a real HTTP fetch.
+  const server=await preview({preview:{host:'127.0.0.1',port:0}})
+  try{
+    const requests=[]
+    const record=request=>{
+      if(request.url().endsWith('.mp3'))requests.push(new URL(request.url()).pathname.split('/').pop().split('-')[0])
+    }
+    page.on('request',record)
+    await page.goto(server.resolvedUrls.local[0])
+    assert.deepEqual(requests,[])
+    await page.evaluate(()=>localStorage.setItem('suptaxi.progress.v1',JSON.stringify({cents:8000,water:2,speaker:true,motor:false})))
+    await page.reload()
+    await page.locator('#openSound').tap()
+    await page.waitForFunction(()=>loops.length===3)
+    assert.deepEqual([...requests].sort(),['Backward','Chop','Forward','Sea','Wind'])
+    let release
+    const gate=new Promise(resolve=>{release=resolve})
+    await page.route('**/Molos-*.mp3',async route=>{await gate;await route.continue()})
+    const requested=page.waitForRequest('**/Molos-*.mp3')
+    const button=page.locator('#playMusic')
+    await button.tap()
+    await requested
+    await button.tap()
+    assert.equal(await button.textContent(),'Play')
+    await button.tap()
+    release()
+    await page.waitForFunction(()=>songs.length===1)
+    assert.deepEqual(requests.slice(5),['Molos'])
+    page.off('request',record)
+    console.log('Hosted audio deferred until interaction and speaker playback passed')
+  }finally{await server.close()}
+  await page.context().setOffline(true)
   await page.goto(pathToFileURL('SUP-Taxi.html').href)
   const settings=page.locator('#openSound'),play=page.locator('#playMusic')
   const close=page.locator('#sound form button:last-child')
