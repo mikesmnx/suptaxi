@@ -200,6 +200,11 @@ function togglePause(){
 }
 buttons.forEach((b,i)=>b.onclick=()=>i<5?preset(i):togglePause())
 document.querySelector<HTMLButtonElement>('#resume')!.onclick=togglePause
+const controlsHelp=document.querySelector<HTMLDialogElement>('#controlsHelp')!
+document.querySelector<HTMLButtonElement>('#openControls')!.onclick=()=>{
+  enableStrokes(false)
+  controlsHelp.showModal()
+}
 const resetPrompt=document.querySelector<HTMLDialogElement>('#resetPrompt')!
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   if(!trip.reserved && !trip.onboard && !docking)return resetGame()
@@ -260,7 +265,7 @@ const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
 const arrival=document.querySelector<HTMLDialogElement>('#arrival')!
 let greeted=false
 const sound=document.querySelector<HTMLDialogElement>('#sound')!
-const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open || resetPrompt.open
+const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open || resetPrompt.open || controlsHelp.open
 function checkArrival(){
   // Require a real departure before showing the choice again. A small
   // speed change or switching between station menus isn't a new visit.
@@ -341,7 +346,7 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+controlsHelp.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
 // Confirmation already restored input in preset(). A delayed close event
 // must not clear the first stroke pressed immediately after a reset.
 resetPrompt.onclose=()=>{
@@ -497,7 +502,7 @@ for(const type of ['pointermove','wheel','click','resize']){
 }
 function frame(now:number){
   requestAnimationFrame(frame)
-  const frozen=paused||orders.open||shop.open||sound.open||resetPrompt.open
+  const frozen=paused||orders.open||shop.open||sound.open||resetPrompt.open||controlsHelp.open
   if(view===3 || ((frozen||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){

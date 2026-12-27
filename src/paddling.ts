@@ -123,13 +123,18 @@ export class Paddleboard {
     }
     if(this.pending.length<3)this.pending.push({side,released:true,reverse:true})
   }
-  reverseHeld(id:string){
+  reverseHeld(id:string,side?:Side){
     const press=this.held.get(id)
     if(!press || press.side==='both')return
     this.held.delete(id)
-    if(this.pending.includes(press))press.reverse=true
-    else if(this.strokeAge<catchTime && this.side===press.side && !this.straight)this.reverse=true
-    else this.backstroke(press.side)
+    const back=side??press.side
+    if(this.pending.includes(press)){
+      press.side=back
+      press.reverse=true
+    }else if(this.strokeAge<catchTime && this.side===press.side && !this.straight){
+      this.side=back
+      this.reverse=true
+    }else this.backstroke(back)
   }
   press(id:string,side:Press['side']){
     if(this.held.has(id))return

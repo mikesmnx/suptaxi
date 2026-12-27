@@ -1,6 +1,8 @@
 # Paddling around Molos
 
-Use **Board** for a following camera or **Pier** for a side view. Each button names the side of the board where you paddle.
+Use **Board** for a following camera or **Pier** for a side view. Open **?** next to Reset for controls and settings. **Realistic** (default) labels the paddle side, with a curved arrow showing the turn. **Standard** makes A / ← and the left button turn left, and D / → and the right button turn right. The paddler swaps sides to make these turns. The choice is saved on this device when browser storage is available.
+
+The table describes Realistic steering. In both modes a backstroke turns the nose toward the paddle side.
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
