@@ -807,6 +807,7 @@ try{
     name:'west-pier-fixture',
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
+        window.graphics=()=>[mirror.width,sun.shadow.map?.width,renderer.info.render.frame]
         window.hullAligned=()=>{
           // The depth mask must follow the actual deck through pitch and roll.
           const inverse=uniforms.worldToBoard.value
@@ -905,6 +906,16 @@ try{
     touch.on('pageerror',err=>console.error(err))
     await touch.goto(west.resolvedUrls.local[0])
     await touch.waitForFunction(()=>window.approachWest)
+    await touch.locator('#openControls').tap()
+    await touch.locator('#quality').selectOption('light')
+    await touch.waitForFunction(()=>graphics()[0]===422 && graphics()[1]===768)
+    const idleFrame=await touch.evaluate(()=>graphics()[2])
+    await touch.mouse.move(100,50)
+    await touch.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
+    assert.equal(await touch.evaluate(()=>graphics()[2]),idleFrame,'idle hover rendered a frozen scene')
+    await touch.locator('#quality').selectOption('full')
+    await touch.waitForFunction(()=>graphics()[0]===633 && graphics()[1]===1536)
+    await touch.keyboard.press('Escape')
     const strong=touch.locator('#weather button[value="1"]')
     await strong.tap()
     await touch.waitForFunction(()=>window.windLevel()===1)
