@@ -102,6 +102,7 @@ const uniforms={
   clipRange:{value:new T.Vector2(camera.near,camera.far)},
   sun:{value:sunlight},blade:{value:blade},speed:{value:0},
   boardPosition:{value:new T.Vector2()},
+  worldToBoard:{value:new T.Matrix4()},
   pressure:{value:spray.pressure},
   heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
@@ -540,6 +541,8 @@ function frame(now:number){
   if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
+  sup.updateMatrix()
+  uniforms.worldToBoard.value.copy(sup.matrix).invert()
   spray.update(sup,player.speed,time,dt)
   animateStation(time)
   passengers.forEach((passenger,i)=>{

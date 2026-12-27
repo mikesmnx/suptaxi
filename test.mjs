@@ -807,6 +807,15 @@ try{
     name:'west-pier-fixture',
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
+        window.hullAligned=()=>{
+          // The depth mask must follow the actual deck through pitch and roll.
+          const inverse=uniforms.worldToBoard.value
+          return [-1.4,-.875,0,1.4].every(z=>{
+            const pad=new T.Vector3(.12,.162,z)
+            const world=sup.localToWorld(pad.clone())
+            return world.y>swell(world.x,world.z,time) && world.applyMatrix4(inverse).distanceTo(pad)<1e-5
+          })
+        }
         window.windLevel=()=>uniforms.wind.value
         window.skipToFare=()=>{
           for(let i=0;i<3500 && dispatch.phase!=='fare';i++)dispatch.advance(.1,trip)
@@ -899,6 +908,7 @@ try{
     const strong=touch.locator('#weather button[value="1"]')
     await strong.tap()
     await touch.waitForFunction(()=>window.windLevel()===1)
+    assert(await touch.evaluate(()=>window.hullAligned()),'Strong wind deck mask lost the board')
     await strong.tap()
     await touch.waitForFunction(()=>window.windLevel()<1)
     const stationButton=touch.locator('#station')
