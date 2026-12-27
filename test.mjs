@@ -1089,6 +1089,7 @@ try{
       }
     })
     await touch.goto(west.resolvedUrls.local[0])
+    await touch.locator('#newGame').tap()
     await touch.waitForFunction(()=>window.approachWest)
     await touch.locator('#openControls').tap()
     await touch.locator('#quality').selectOption('light')
@@ -1375,6 +1376,7 @@ try{
     console.log('Free pickup, cancellation, portrait and landscape takeover and full manual fare passed')
     const reloadAndCheck=async amount=>{
       await touch.reload()
+      await touch.locator('#continueGame').tap()
       await touch.waitForFunction(()=>window.equipment && document.querySelector('#goal').textContent.includes('Pick up'))
       assert.equal(await touch.locator('#balance').textContent(),balanceAfter(amount))
       assert(await touch.locator('#saveWarning').isHidden())
@@ -1481,6 +1483,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.goto(server.resolvedUrls.local[0])
+  await page.locator('#newGame').click()
   await page.waitForTimeout(1000)
   assert.deepEqual(errors,[])
   const shot=async name=>page.screenshot({path:name+'.png'})
@@ -1590,6 +1593,7 @@ try{
   await page.setViewportSize({width:1600,height:900})
   await page.context().setOffline(true)
   await page.goto(new URL('./SUP-Taxi.html',import.meta.url).href)
+  await page.locator('#newGame').click()
   await page.locator('#pause').click()
   await shot('Molos-Stage-2')
   await page.getByText('Overhead').click()
@@ -1601,6 +1605,7 @@ try{
   phone.setDefaultTimeout(9000)
   phone.on('pageerror',e=>errors.push(e.message))
   await phone.goto(server.resolvedUrls.local[0])
+  await phone.locator('#newGame').tap({timeout:30000})
   // Chromium emulates a touch-only primary pointer. Simulate an additional
   // hover-capable mouse by making any-hover:none false in the media rules.
   await phone.setViewportSize({width:1024,height:768})

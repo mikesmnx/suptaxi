@@ -4,7 +4,8 @@ import { Dispatch } from './dispatch'
 import { Trip, berths } from './trip'
 import { updateBerth } from './berth'
 import { atStation, bindShop, Shop } from './shop'
-import { loadProgress, saveProgress } from './progress'
+import { launchMenu } from './launch'
+import { saveProgress } from './progress'
 import { boardEquipment } from './equipment'
 import { minimap } from './minimap'
 import { riders, riderQueue } from './riders'
@@ -22,8 +23,12 @@ import { bindAudio } from './audio'
 import { breeze, surface } from './surface'
 import { waterfrontLife } from './activity'
 
+let launching=true
 const canvas=document.querySelector('canvas')!
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
+  throw Error([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].join('\n'))
+}
 // Keep one plane in both passes so Three can reuse the same shader programs.
 // In the main view it sits below even the deepest trough and submerged motor.
 const waterClip=new T.Plane(new T.Vector3(0,1,0),1)
@@ -321,20 +326,8 @@ document.querySelector<HTMLButtonElement>('#arrivalShop')!.onclick=()=>{
 const syncEquipment=boardEquipment(sup)
 const saveWarning=document.querySelector<HTMLElement>('#saveWarning')!
 const stock=new Shop(trip,player,commitProgress)
-const saved=loadProgress()
-if(saved.status==='loaded'){
-  trip.earnings=saved.cents/100
-  stock.water=saved.water
-  stock.cooler=saved.cooler
-  trip.license=saved.license
-  trip.completed=saved.completed
-  stock.speaker=saved.speaker
-  player.motor=saved.motor
-}else if(saved.status!=='new'){
-  saveWarning.textContent=saved.status==='invalid'?'Unreadable save':'Session only'
-}
-syncEquipment(stock)
 const audio=bindAudio(()=>stock.speaker)
+audio.setPaused(true)
 player.onBladeEntry=audio.stroke
 player.onBump=()=>{
   trip.recordImpact()
@@ -492,7 +485,7 @@ function boardPassenger(){
 }
 pickup.onclick=boardPassenger
 window.addEventListener('keydown',e=>{
-  if(e.repeat || e.metaKey || e.ctrlKey || e.altKey || stationMenuOpen())return
+  if(launching || e.repeat || e.metaKey || e.ctrlKey || e.altKey || stationMenuOpen())return
   if(e.code==='KeyP')togglePause()
   if(e.code==='KeyE')boardPassenger()
   if(e.code==='KeyF')drink.click()
@@ -557,10 +550,10 @@ function guide(){
 const target=new T.Vector3(),mirrorTarget=new T.Vector3(),lookAhead=new T.Vector3()
 // A paused scene only needs redrawing after camera or viewport changes.
 let previous=performance.now()
-window.addEventListener('click',()=>{dirty=true})
+window.addEventListener('click',()=>{if(!launching)dirty=true})
 function frame(now:number){
   requestAnimationFrame(frame)
-  const frozen=paused||orders.open||shop.open||sound.open||resetPrompt.open||controlsHelp.open
+  const frozen=launching||paused||orders.open||shop.open||sound.open||resetPrompt.open||controlsHelp.open
   if(view===3 || ((frozen||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){
@@ -641,7 +634,7 @@ function frame(now:number){
   if(canvas.dataset.blade!==wet)canvas.dataset.blade=wet
   uniforms.boardPosition.value.set(x,z)
   uniforms.heading.value=heading
-  if(view===4)sun.target.position.set(coastline[coastView].x,13,-95)
+  if(view===4)sun.target.position.set(launching?0:coastline[coastView].x,13,-95)
   else sun.target.position.set(x,0,z-6)
   sun.position.copy(sun.target.position).addScaledVector(sunlight,view===4?280:26)
   previous=now
@@ -669,6 +662,11 @@ function frame(now:number){
   // Briefly reveal the front seat without changing the player's orbit.
   angle+=.81*reveal
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
+  if(launching){
+    // The title sits over open water on wide screens. Centre the piers on phones.
+    camera.position.set(135,54,38)
+    target.set(-42,10,camera.aspect<1?-39:-25)
+  }
   // Lift the orbit when the yacht would come between the eye and the SUP.
   // Test the whole sight line so a zoomed-out camera also clears the cabin.
   if(view<2 && Math.abs(x-yacht.x)<48 && Math.abs(z-yacht.z+12)<56){
@@ -694,7 +692,7 @@ function frame(now:number){
   }
   camera.lookAt(target)
   camera.updateMatrixWorld()
-  guide()
+  if(!launching)guide()
   uniforms.basis.value.setFromMatrix4(camera.matrixWorld)
   // Ocean rays use positive forward, while Three cameras look down -Z.
   const basis=uniforms.basis.value.elements
@@ -734,4 +732,26 @@ function frame(now:number){
   sea.visible=true
   renderer.render(scene,camera)
 }
-requestAnimationFrame(frame)
+
+preset(4)
+requestAnimationFrame(now=>{
+  frame(now)
+  requestAnimationFrame(()=>launchMenu(audio,quality,saved=>{
+    if(saved){
+      trip.earnings=saved.cents/100
+      stock.water=saved.water
+      stock.cooler=saved.cooler
+      trip.license=saved.license
+      trip.completed=saved.completed
+      stock.speaker=saved.speaker
+      player.motor=saved.motor
+      refreshBalance()
+      syncEquipment(stock)
+      audio.display()
+    }else commitProgress()
+    launching=false
+    previous=performance.now()
+    preset(0)
+    dirty=true
+  }))
+})

@@ -1,8 +1,10 @@
 # Paddling around Molos
 
+Choose **New Game** to start with €10 and two water bottles. If you have saved progress, confirm to replace it or cancel to keep it. **Continue** restores your balance, completed trips, remaining supplies and upgrades. **Sound** toggles the master mute while keeping your individual volume levels. The game clock starts when you enter the bay.
+
 Use **Board** for a following camera or **Pier** for a side view. Open **?** next to Reset for controls and settings. **Realistic** (default) labels the paddle side, with a curved arrow showing the turn. **Standard** makes A / ← and the left button turn left, and D / → and the right button turn right. The paddler swaps sides to make these turns. The choice is saved on this device when browser storage is available.
 
-Open **? → Graphics** and choose **Light** to reduce phone GPU load. Light caps rendering at one pixel per CSS pixel, uses half-resolution reflections and smaller shadows. **Full** restores the original detail. The browser remembers this setting.
+Choose **Graphics → Low** on the main menu or in **? → Graphics** to reduce phone GPU load. Low caps rendering at one pixel per CSS pixel, uses half-resolution reflections and smaller shadows. **High** restores the original detail. The browser remembers this setting.
 
 The table describes Realistic steering. In both modes a backstroke turns the nose toward the paddle side.
 
@@ -43,9 +45,9 @@ The other two **station paddlers** take turns carrying their own passengers. A t
 
 On arrival, choose **Orders** or **Shop**. The popup also opens when you paddle in with an empty board and slow to 0.5 m/s or less within 3.25 metres of the berth. Tap **×** or press **Escape** to keep paddling. The station shortcuts stay available while you're stopped. The popup appears once per visit.
 
-You start with €10 and two bottles of water. **Shop** opens at the station when the empty board is within 3.25 metres of the berth and moving at 0.5 m/s or less. Shopping pauses travel. Tap a price to buy, then close with × or Escape. The shop disappears when you leave. Purchased gear appears behind your feet. The deck holds up to four visible bottles alongside the speaker, and the motor mounts on the tail. The shop tracks the full bottle count. Purchases, remaining water and your balance save automatically in this browser after each sale, completed fare or item use. Reloading at the same address restores your gear and money at the starting pier. Active trips, reservations and position reset. **Reset** keeps your progress.
+You start with €10 and two bottles of water. **Shop** opens at the station when the empty board is within 3.25 metres of the berth and moving at 0.5 m/s or less. Shopping pauses travel. Tap a price to buy, then close with × or Escape. The shop disappears when you leave. Purchased gear appears behind your feet. The deck holds up to four visible bottles alongside the speaker, and the motor mounts on the tail. The shop tracks the full bottle count. Purchases, remaining water and your balance save automatically in this browser after each sale, completed fare or item use. Choosing **Continue** at the same address restores your gear and money at the starting pier. Active trips, reservations and position reset. **Reset** keeps your progress.
 
-Each browser profile and site address has its own save. Opening the offline file separately or changing the server address can start a different save. **Session only** means the browser blocked saving. **Unreadable save** means the game loaded defaults and the next successful save will replace the damaged data.
+Each browser profile and site address has its own save. Opening the offline file separately or changing the server address can start a different save. **Session only** means the browser blocked saving. **Unreadable save** means the save could not be restored. Starting a new game will replace the damaged data.
 
 - **Water (€2)** adds one bottle per purchase up to your capacity of four, or eight with a cooler. Each bottle restores up to 40 stamina.
 - **Wireless speaker (€20)** unlocks music on board. Use **Play/Pause** and **Next track** beside Sound. Skipping starts the next song immediately. The playlist cycles through Molos, Sunbeds, Citrus and Drift. Tap **Pause** in Sound to stop the music and **Play** to resume it.
@@ -53,7 +55,7 @@ Each browser profile and site address has its own save. Opening the offline file
 - **Taxi license (€85)** permanently lowers the passenger Auto fee from 30% to 15%.
 - **SUP motor (€50)** fits automatically and adds 20% thrust to manual forward strokes while reducing their cost to 0.375 stamina. Steering, reverse and Auto are unchanged.
 
-The **Effects** slider controls paddle strokes, drinking, purchases, fare payouts and soft bumps. Sea, wind and paddle sounds start on the first tap, click or keypress and work without a wireless speaker. Stronger wind brings louder chop. Open **Sound** to adjust sea and wind, paddle and music separately or mute everything. Opening Sound holds the board in place while you listen. Pausing the game or switching away suspends audio. Volume and mute settings save in this browser. Playback stays off after a reload.
+The **Effects** slider controls paddle strokes, drinking, purchases, fare payouts and soft bumps. Sea, wind and paddle sounds start when you enter the game and work without a wireless speaker. Stronger wind brings louder chop. Open **Sound** to adjust sea and wind, paddle and music separately or mute everything. Opening Sound holds the board in place while you listen. Pausing the game or switching away suspends audio. Volume and mute settings save in this browser. Playback stays off after a reload.
 
 **View orders** appears when you slow to 0.5 m/s or less within 3.25 metres of the station berth. The list pauses paddling and sorts offers by distance to pickup. Each row shows the pickup and destination, the distance to the passenger, the trip length and the full fare. Tap a row to reserve it. Close the list with × or Escape to keep your current selection.
 

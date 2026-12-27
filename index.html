@@ -335,8 +335,110 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 #playMusic:disabled{opacity:.5}
 #speakerControls svg{width:19px;height:19px;fill:currentColor}
 #soundError{color:#ffce85}
+body.launching>:not(canvas,#launch,script){display:none!important}
+/* Stills from the first aerial frame keep the coast in place during shader setup. */
+body.loading{background:url(/coast.jpg) center/cover no-repeat,linear-gradient(#fdaf85,#508fa7 48%,#054b6a)}
+body.loading #launchPanel{position:relative}
+body.loading #launchActions[hidden]{display:block;visibility:hidden}
+body.loading #loadState{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);margin:0}
+@media (orientation:portrait){body.loading{background-image:url(/coast-portrait.jpg),linear-gradient(#fdaf85,#508fa7 48%,#054b6a)}}
+body.loading canvas{visibility:hidden}
+#launch{position:fixed;inset:0;overflow:auto;background:linear-gradient(90deg,#04223877,transparent 58%),linear-gradient(transparent 55%,#03243a77);touch-action:manipulation}
+#launch:not([hidden]){display:flex;align-items:center;padding:22px max(5vw,16px)}
+#launchPanel{width:min(360px,39vw,57dvh);text-align:center;filter:drop-shadow(0 6px 12px #06223f42)}
+#launch h1{margin:0 0 clamp(16px,5dvh,42px);line-height:1}
+#launch h1 svg{display:block;width:100%}
+#launch h1 span{display:inline-block;font-size:clamp(11px,1.3vw,15px);letter-spacing:.28em;font-weight:800;text-transform:uppercase;text-shadow:0 1px 5px #03192c,0 1px 2px #03192c;margin-top:8px}
+#launch a{position:absolute;bottom:5px;right:9px;color:white;font-size:11px;text-shadow:0 1px 3px #001c32}
+#launch button{background:#072940ee;color:white;border:1px solid #ffffff68;min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:750;border-radius:16px;box-shadow:0 3px 0 #03192c88;touch-action:manipulation}
+#launch button[hidden]{display:none}
+#launch button svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round}
+#launch button:focus-visible{outline:3px solid white;outline-offset:3px}
+#launch button:enabled:hover{filter:brightness(1.12)}
+#launch button:enabled:active{transform:translateY(2px);box-shadow:none}
+#launchActions>button{width:100%;font-size:clamp(18px,3.2dvh,22px);min-height:clamp(48px,8dvh,64px)}
+#launch #newGame,#launch #replaceSave{background:linear-gradient(#ffdc68,#ffba33);border-color:#ffe8a6;color:#082a43;box-shadow:0 4px 0 #ac5a13}
+#launch #continueGame{margin-top:14px}
+#launch button:disabled{background:#0b3149bf;color:#e0e9edb8;border-color:#ffffff30;cursor:default}
+#saveStatus{font-size:14px;margin-top:10px;text-shadow:0 1px 3px #012032}
+#saveStatus:empty{display:none}
+#launchOptions{display:flex;gap:8px;margin-top:16px}
+#launchOptions button{flex:auto;font-size:14px;padding:8px 4px;gap:6px;border-radius:25px;font-weight:600}
+#launchOptions strong{color:#ffda74}
+#menuSound[aria-pressed=true] .off,#menuSound[aria-pressed=false] .on{display:none}
+#replaceGame{background:#072940;color:white;border:1px solid #ffffff50;border-radius:20px;max-width:min(360px,92vw);padding:22px;text-align:left}
+#replaceGame::backdrop{background:#021729ab}
+#replaceGame h2{margin:0;font-size:21px}
+#replaceGame p{font-size:15px;line-height:1.5;font-weight:400}
+#replaceGame form{display:flex;justify-content:flex-end;gap:12px}
+#loadState{width:max-content;margin:auto;display:flex;align-items:center;gap:14px;background:#08263de0;border-radius:32px;padding:10px 18px;font-size:16px}
+#loadState[hidden]{display:none}
+#loadState:has(button[hidden])::before{content:'';width:18px;height:18px;border:3px solid #ffffff55;border-top-color:#ffca53;border-radius:50%;animation:loading 1s linear infinite}
+@keyframes loading{to{transform:rotate(360deg)}}
+@media (orientation:portrait){
+  #launch:not([hidden]){justify-content:center;padding-block:6dvh max(32px,7dvh);background:linear-gradient(#07213d55,transparent 35%,transparent 52%,#031d35bb)}
+  #launchPanel{width:min(360px,86vw);min-height:100%;display:flex;flex-direction:column;justify-content:space-between}
+  #loadState{margin:0 auto 10dvh}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #launchPanel{width:clamp(256px,36vw,300px)}
+  #launch h1{margin-bottom:17px}
+  #launch h1 svg{max-height:20dvh;margin:auto;width:min(100%,65dvh)}
+  #launch h1 span{margin-top:2px}
+  #launchOptions,#launch #continueGame,#saveStatus{margin-top:9px}
+}
+@media(max-width:720px){
+  #launchOptions button{font-size:13px;gap:4px}
+}
 </style></head>
-<body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
+<body class="launching loading">
+<section id="launch" aria-label="SUP Taxi main menu">
+  <div id="launchPanel">
+    <h1 aria-label="SUP Taxi">
+      <svg viewBox="0 0 380 112" aria-hidden="true">
+        <defs>
+          <linearGradient id="sunGold" x2="0" y2="1"><stop stop-color="#fff28a"/><stop offset="1" stop-color="#ffac27"/></linearGradient>
+          <g id="titleLetters" transform="translate(22 11) skewX(-11)" fill-rule="evenodd">
+            <path fill="white" d="M47 4V19Q36 15 26 15Q19 15 19 19Q19 22 31 25Q50 29 50 44Q50 64 23 64Q11 64 1 60V44Q13 49 24 49Q32 49 32 45Q32 42 21 39Q1 35 1 20Q1 0 28 0Q39 0 47 4ZM54 1H73V39Q73 48 81 48Q90 48 90 39V1H109V39Q109 64 81 64Q54 64 54 39ZM116 1H144Q169 1 169 23T144 46H135V63H116ZM135 16V31H142Q150 31 150 23Q150 16 142 16Z"/>
+            <path fill="url(#sunGold)" d="M181 1H232V17H216V63H197V17H181ZM219 63L241 1H262L281 63H262L259 53H241L238 63ZM245 40H256L251 20ZM269 1H290L299 19L308 1H328L311 31L329 63H308L298 44L288 63H268L287 31ZM332 1H350V63H332Z"/>
+          </g>
+        </defs>
+        <g stroke="#072b45" stroke-width="9" stroke-linejoin="round"><use href="#titleLetters" y="5"/><use href="#titleLetters"/></g>
+        <use href="#titleLetters"/>
+        <path fill="#45e0d1" stroke="#072b45" stroke-width="4" d="M7 98Q59 75 153 89T366 83Q279 115 159 103T7 98Z"/>
+        <path fill="white" d="M24 94Q75 78 173 93T333 88Q273 110 167 97T24 94Z"/>
+      </svg>
+      <span>Molos · Limassol</span>
+    </h1>
+    <div id="loadState" role="status"><span>Loading the bay…</span><button hidden onclick="location.reload()">Retry</button></div>
+    <div id="launchActions" hidden>
+      <button id="newGame"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2L22 12L5 22Z"/></svg>New Game</button>
+      <button id="continueGame" disabled><svg viewBox="0 0 24 24"><path d="M4 10a8.6 8.6 0 1 1 1 7M4 4v6h6M12 7v5l3 2"/></svg>Continue</button>
+      <div id="saveStatus" role="status"></div>
+      <div id="launchOptions">
+        <button id="menuSound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="on" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>Sound <strong></strong></button>
+        <button id="menuGraphics"><svg viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Graphics <strong></strong></button>
+      </div>
+    </div>
+    <dialog id="replaceGame" aria-labelledby="replaceTitle">
+      <h2 id="replaceTitle">Start a new game?</h2>
+      <p>This replaces your saved trips, balance, supplies and upgrades on this device.</p>
+      <form method="dialog"><button autofocus>Cancel</button><button type="button" id="replaceSave">New Game</button></form>
+    </dialog>
+  </div>
+  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</section>
+<script>
+  // Installed before the module so a failed bundle request also has a way back.
+  window.addEventListener('error',function(event){
+    if(!document.body.classList.contains('loading'))return
+    if(event.target!==window && event.target.tagName!=='SCRIPT')return
+    const state=document.getElementById('loadState')
+    state.querySelector('span').textContent='Couldn’t load the bay'
+    state.querySelector('button').hidden=false
+  },true)
+</script>
+<canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <div id="fastForward" hidden>
   <svg id="trails" aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none"></svg>
   <div><svg aria-hidden="true" viewBox="0 0 32 18"><path d="M0 0v18l12-9Z"/><path d="M10 0v18l12-9Z"/><path d="M20 0v18l12-9Z"/></svg>
@@ -445,7 +547,7 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
     <div>
       <label>Steering <select id="steering" aria-describedby="steerGuide"><option value="realistic">Realistic</option><option value="standard">Standard</option></select></label>
       <p id="steerGuide"></p>
-      <label>Graphics <select id="quality"><option value="full">Full</option><option value="light">Light</option></select></label>
+      <label>Graphics <select id="quality"><option value="full">High</option><option value="light">Low</option></select></label>
     </div>
     <div>
       <p><strong>Turn</strong> Tap for a sharp turn. Hold one side for gentler, repeated strokes.</p>

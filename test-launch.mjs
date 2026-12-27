@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import {preview} from 'vite'
+import {chromium} from 'playwright-core'
+
+const server=await preview({preview:{host:'127.0.0.1',port:0}})
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:2})
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  const fresh=page.locator('#newGame'),resume=page.locator('#continueGame')
+  const sound=page.locator('#menuSound'),graphics=page.locator('#menuGraphics')
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('suptaxi.progress.v1')))
+  const buffer=()=>page.locator('canvas').evaluate(canvas=>canvas.width)
+  const reload=async()=>{
+    await page.reload()
+    await fresh.waitFor()
+  }
+  // Simulate a missing bundle and retry the failed navigation with a real touch.
+  await page.route('**/assets/index-*.js',route=>route.abort(),{times:1})
+  await page.goto(server.resolvedUrls.local[0])
+  assert(await page.locator('#launch h1').isVisible())
+  await page.getByText('Retry',{exact:true}).tap()
+  await fresh.waitFor()
+  assert(await resume.isDisabled())
+  assert.equal(await saved(),null)
+  assert(await page.locator('#telemetry').isHidden())
+  await page.keyboard.press('p')
+  await page.keyboard.press('w')
+  assert(await page.locator('#pausePanel').isHidden())
+  const high=await buffer()
+  await graphics.tap()
+  const low=await buffer()
+  assert(high>low)
+  await reload()
+  assert.equal(await buffer(),low)
+  assert.match(await graphics.textContent(),/Low/)
+  await sound.tap()
+  await reload()
+  assert.match(await sound.textContent(),/Off/)
+  assert.equal(await buffer(),low)
+  await fresh.tap()
+  assert.equal(await buffer(),low)
+  assert.equal(await page.locator('#quality').inputValue(),'light')
+  assert.equal(await page.locator('#mute').textContent(),'Unmute')
+  assert.equal((await saved()).cents,1000)
+
+  const save={cents:8315,completed:3,water:5,license:true,cooler:true,motor:true,speaker:true}
+  await page.evaluate(data=>{
+    localStorage.setItem('suptaxi.progress.v1',JSON.stringify(data))
+    localStorage.setItem('suptaxi.audio.v1',JSON.stringify({muted:true,levels:[23,42,71]}))
+  },save)
+  await reload()
+  assert(await resume.isEnabled())
+  for(const [width,height] of [[320,568],[568,320],[844,390],[1280,720],[390,844]]){
+    await page.setViewportSize({width,height})
+    assert(await page.locator('#launchActions button').evaluateAll(buttons=>buttons.length===4 && buttons.every(button=>{
+      const r=button.getBoundingClientRect()
+      return r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+        button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    })),'Menu touch targets at '+width)
+  }
+  await fresh.tap()
+  await page.locator('#replaceGame').getByText('Cancel').tap()
+  assert.deepEqual(await saved(),save)
+  await resume.tap()
+  assert.equal(await page.locator('#balance').textContent(),'€83.15')
+  assert(await page.locator('#speakerControls').isVisible())
+  await page.waitForFunction(()=>document.querySelector('#bottles').textContent==='5')
+  await page.locator('#openControls').tap()
+  assert.match(await page.locator('#rideStats').textContent(),/^3 trips/)
+  await reload()
+  await graphics.tap()
+  await sound.tap()
+  await fresh.tap()
+  await page.locator('#replaceSave').tap()
+  assert.equal(await buffer(),high)
+  assert.deepEqual(await saved(),{cents:1000,completed:0,water:2,license:false,cooler:false,motor:false,speaker:false})
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('suptaxi.audio.v1'))),{muted:false,levels:[23,42,71]})
+  await page.evaluate(()=>localStorage.setItem('suptaxi.progress.v1','{'))
+  await reload()
+  assert(await resume.isDisabled())
+  assert.match(await page.locator('#saveStatus').textContent(),/Unreadable/)
+  await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Denied','SecurityError')}}))
+  await reload()
+  assert(await resume.isDisabled())
+  await fresh.tap()
+  assert.equal(await page.locator('#saveWarning').textContent(),'Session only')
+  assert.deepEqual(errors,[])
+  console.log('Launch retry, touch layouts, save choices, audio preferences and graphics passed')
+}finally{await browser.close();server.httpServer.close()}
