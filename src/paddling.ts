@@ -47,6 +47,7 @@ export function blocked(x:number,z:number){
 }
 
 export class Paddleboard {
+  onBladeEntry?:(power:number)=>void
   motor=false
   stamina=100
   private resting=0
@@ -175,6 +176,8 @@ export class Paddleboard {
     // Charge once at water entry. Keep the strength fixed through the pull.
     if(before<=catchTime && this.strokeAge>catchTime){
       this.strength=.6+.4*Math.min(1,this.stamina/20)
+      const power=this.guided?.power ?? (this.reverse ? -1 : this.strength)
+      this.onBladeEntry?.(Math.min(power,this.strength))
       const assisted=this.motor && !this.guided && !this.reverse
       this.stamina=Math.max(0,this.stamina-.5*(assisted ? .75 : 1))
     }

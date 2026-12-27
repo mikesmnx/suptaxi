@@ -37,8 +37,10 @@ You start with €100 and two bottles of water for testing. **Shop** opens at th
 Each browser profile and site address has its own save. Opening the offline file separately or changing the server address can start a different save. **Session only** means the browser blocked saving. **Unreadable save** means the game loaded defaults and the next successful save will replace the damaged data.
 
 - **Water (€2)** adds one bottle per purchase until you have four aboard. Each bottle restores up to 40 stamina.
-- **Wireless speaker (€20)** adds one speaker to your equipment. Music playback is planned for #26.
+- **Wireless speaker (€20)** unlocks music on board. Tap the sound icon next to **Strong**, then **Play**. The playlist cycles through Molos, Sunbeds, Citrus and Drift. Tap **Pause** in Sound to stop the music and **Play** to resume it.
 - **SUP motor (€50)** fits automatically and adds 20% thrust to manual forward strokes while reducing their cost to 0.375 stamina. Steering, reverse and Auto are unchanged.
+
+Sea, wind and paddle sounds start on the first tap, click or keypress and work without a wireless speaker. Stronger wind brings louder chop. Open **Sound** to adjust sea and wind, paddle and music separately or mute everything. Opening Sound holds the board in place while you listen. Pausing the game or switching away suspends audio. Volume settings and playback reset when you reload.
 
 **View orders** appears when you slow to 0.5 m/s or less within 3.25 metres of the station berth. The list pauses paddling and sorts offers by distance to pickup. Each row shows the pickup and destination, the distance to the passenger, the trip length and the full fare. Tap a row to reserve it. Close the list with × or Escape to keep your current selection.
 

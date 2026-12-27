@@ -261,6 +261,25 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 @media(min-width:540px) and (max-width:629px) and (max-height:345px){
   #weather{left:84px;top:126px}
 }
+#weather #openSound{min-width:44px;display:grid;place-items:center;color:#83f0dc}
+#openSound svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#openSound.playing{background:#83f0dc;color:#08263d!important}
+#openSound .slash,#openSound.muted .waves{display:none}
+#openSound.muted .slash{display:block}
+@media(max-width:380px){#weather button{min-width:46px;font-size:11px;padding:0 4px}}
+#sound{width:min(340px,94vw);max-height:96dvh;background:#08263dfc;color:white;border:1px solid #ffffff50;border-radius:22px;padding:12px 18px;box-shadow:0 12px 50px #00213f66}
+#sound::backdrop{background:#02183155}
+#sound h2{margin:0;font-size:19px}
+#sound form,#sound label,#sound section{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sound button{min-height:44px;min-width:44px;font-size:14px}
+#sound form button:last-child{padding:0;font-size:22px}
+#mute{margin-left:auto;color:#83f0dc}
+#sound input{width:56%;height:44px;margin:0;accent-color:#83f0dc}
+#sound section{border-top:1px solid #ffffff38;padding-top:10px}
+#track{display:block;color:#a6e2eb;margin-top:3px}
+#playMusic{background:#ffca53;color:#08263d;min-width:76px}
+#playMusic:disabled{opacity:.5}
+#soundError{color:#ffce85}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <div id="fastForward" hidden>
@@ -273,11 +292,22 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg><span id="goal"></span></header>
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <button id="minimap" aria-label="Minimap" aria-expanded="true"></button>
-<div id="weather" role="group" aria-label="Wind preview" title="Select again for automatic weather">
+<div id="weather" role="group" aria-label="Wind preview and sound" title="Select again for automatic weather">
   <button value="0" aria-pressed="false">Calm</button>
   <button value="0.5" aria-pressed="false">Light</button>
   <button value="1" aria-pressed="false">Strong</button>
+  <button id="openSound" title="Sound settings" aria-label="Sound settings" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m0-6-6 6"/></svg>
+  </button>
 </div>
+<dialog id="sound" aria-labelledby="soundTitle">
+  <form method="dialog"><h2 id="soundTitle">Sound</h2><button type="button" id="mute">Mute all</button><button aria-label="Close sound settings">×</button></form>
+  <label>Sea &amp; wind<input type="range" value="55"></label>
+  <label>Paddle<input type="range" value="85"></label>
+  <label>Music<input type="range" value="60"></label>
+  <section><div>Wireless speaker<small id="track"></small></div><button id="playMusic" disabled>Play</button></section>
+  <p id="soundError" role="status" hidden>Audio unavailable. Reload to try again.</p>
+</dialog>
 <button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
 <button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
 <button id="openShop" hidden aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7H17L18 18H2Z M7 9V5a3 3 0 0 1 6 0v4"/></svg>Shop</button>
@@ -299,7 +329,7 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
   </article>
   <article>
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="4" width="22" height="32" rx="5"/><circle cx="20" cy="24" r="7"/><circle cx="20" cy="11" r="3"/><circle cx="20" cy="24" r="2"/></svg>
-    <div><strong>Wireless speaker</strong><small>For music on board. Playback coming soon.</small></div>
+    <div><strong>Wireless speaker</strong><small>Play music from Sound settings.</small></div>
     <button data-buy="speaker" aria-label="Buy wireless speaker"></button>
   </article>
   <article>

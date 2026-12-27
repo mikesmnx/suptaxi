@@ -16,6 +16,7 @@ import * as T from 'three'
 import { trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
 import { windAt, wavesAt, swell, previewWind } from './sea'
+import { bindAudio } from './audio'
 import { surface } from './surface'
 
 const canvas=document.querySelector('canvas')!
@@ -141,7 +142,7 @@ const buttons=document.querySelectorAll<HTMLButtonElement>('nav button')
 const views=[[.52,.177,5.82],[1.37,.19,11]]
 let [yaw,pitch,radius]=views[0],time=0,paused=false
 const weather=document.querySelector<HTMLElement>('#weather')!
-const presets=weather.querySelectorAll('button')
+const presets=weather.querySelectorAll<HTMLButtonElement>('button[value]')
 function chooseWind(button?:HTMLButtonElement){
   previewWind(button?Number(button.value):undefined,time,paused)
   presets.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
@@ -182,6 +183,7 @@ function preset(i:number){
 buttons.forEach((b,i)=>b.onclick=()=>{
   if(i<5)return preset(i)
   paused=!paused
+  audio.setPaused(paused)
   enableStrokes(view<2&&!paused&&!docking&&!pilot)
   b.textContent=paused?'Resume':'Pause'
 })
@@ -236,7 +238,8 @@ const shop=document.querySelector<HTMLDialogElement>('#shop')!
 const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
 const arrival=document.querySelector<HTMLDialogElement>('#arrival')!
 let greeted=false
-const stationMenuOpen=()=>arrival.open || orders.open || shop.open
+const sound=document.querySelector<HTMLDialogElement>('#sound')!
+const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open
 function checkArrival(){
   // Require a real departure before showing the choice again. A small
   // speed change or switching between station menus isn't a new visit.
@@ -268,6 +271,13 @@ if(saved.status==='loaded'){
   saveWarning.textContent=saved.status==='invalid'?'Unreadable save':'Session only'
 }
 syncEquipment(stock)
+const audio=bindAudio(()=>stock.speaker)
+player.onBladeEntry=audio.stroke
+document.querySelector<HTMLButtonElement>('#openSound')!.onclick=()=>{
+  enableStrokes(false)
+  audio.display()
+  sound.showModal()
+}
 function commitProgress(){
   saveWarning.textContent=saveProgress(trip,stock)?'':'Session only'
   refreshBalance()
@@ -310,7 +320,7 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
 function showOrders(){
   enableStrokes(false)
   paidUntil=0
@@ -387,7 +397,7 @@ function startDocking(){
   pickup.hidden=true
 }
 function boardPassenger(){
-  if(!paused && view<2 && !docking && !pilot && !trip.onboard && trip.status(player)==='ready')startDocking()
+  if(!paused && view<2 && !stationMenuOpen() && !docking && !pilot && !trip.onboard && trip.status(player)==='ready')startDocking()
 }
 pickup.onclick=boardPassenger
 window.addEventListener('keydown',e=>{
@@ -458,7 +468,7 @@ for(const type of ['pointermove','wheel','click','resize']){
 }
 function frame(now:number){
   requestAnimationFrame(frame)
-  if(view===3 || ((paused||orders.open||shop.open||view===2)&&!dirty)){previous=now;return}
+  if(view===3 || ((paused||orders.open||shop.open||sound.open||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){
     scene.fog=null
@@ -471,7 +481,7 @@ function frame(now:number){
     previous=now
     return
   }
-  const realDt=paused||orders.open||shop.open?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  const realDt=paused||orders.open||shop.open||sound.open?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   const dt=view<2?playback.advance(realDt,player,pilot):realDt
   time+=dt
   if(view<2 && !paused && !stationMenuOpen()){
@@ -564,6 +574,7 @@ function frame(now:number){
   for(let i=6;i<9;i++)basis[i]*=-1
   uniforms.time.value=time
   uniforms.wind.value=windAt(time)
+  audio.setWind(uniforms.wind.value)
   uniforms.swells.value=wavesAt(time)
   const rocking=.2+1.6*Math.min(2*uniforms.wind.value,1)+.65*T.MathUtils.smoothstep(uniforms.wind.value,.5,1)
   // Both render passes see the same pose, driven by the pausable scene clock.
