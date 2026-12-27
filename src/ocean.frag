@@ -31,7 +31,9 @@ uniform vec3 sun;
 vec3 sky(vec3 d){
   float glow=max(0.,dot(d,sun));
   vec3 s=mix(vec3(1.,.704,.57),vec3(.20,.468,.916),smoothstep(-.075,.326,d.y));
-  vec2 p=vec2(atan(d.x,-d.z)*4.,d.y*9.)+vec2(time*.013,0.);
+  // Project the whole dome onto one disk. Clamp below the horizon for
+  // downward mist and reflection rays where clouds are already faded out.
+  vec2 p=d.xz*(6./(1.+2.25*max(d.y,0.)))+vec2(time*.013,0.);
   float cloud=noise(p)*.49+noise(p*2.7)*.29+noise(7.*p)*.15+noise(p*15.)*.07;
   vec3 cotton=mix(vec3(.72,.585,.795),vec3(1.,.862,.735),smoothstep(.51,.68,cloud));
   s=mix(s,cotton,smoothstep(.48,.66,cloud)*.82*smoothstep(.025,.16,d.y));
