@@ -340,7 +340,13 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-resetPrompt.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+// Confirmation already restored input in preset(). A delayed close event
+// must not clear the first stroke pressed immediately after a reset.
+resetPrompt.onclose=()=>{
+  if(resetPrompt.returnValue!=='reset')enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+  resetPrompt.returnValue=''
+}
 function showOrders(){
   enableStrokes(false)
   paidUntil=0
