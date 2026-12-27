@@ -187,14 +187,26 @@ function preset(i:number){
   else drawRoute(routeMap,i===2,player,trip.origin,trip.destination)
   buttons.forEach((b,k)=>{if(k<5)b.setAttribute('aria-pressed',String(i===k))})
 }
-buttons.forEach((b,i)=>b.onclick=()=>{
-  if(i<5)return preset(i)
+const pausePanel=document.querySelector<HTMLElement>('#pausePanel')!
+const pauseButton=document.querySelector<HTMLButtonElement>('#pause')!
+function togglePause(){
   paused=!paused
+  dirty=true
+  pausePanel.hidden=!paused
   audio.setPaused(paused)
   enableStrokes(view<2&&!paused&&!docking&&!pilot)
-  b.textContent=paused?'Resume':'Pause'
-})
+  pauseButton.textContent=paused?'Resume':'Pause'
+}
+buttons.forEach((b,i)=>b.onclick=()=>i<5?preset(i):togglePause())
+document.querySelector<HTMLButtonElement>('#resume')!.onclick=togglePause
+const resetPrompt=document.querySelector<HTMLDialogElement>('#resetPrompt')!
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
+  if(!trip.reserved && !trip.onboard && !docking)return resetGame()
+  enableStrokes(false)
+  resetPrompt.showModal()
+}
+document.querySelector<HTMLButtonElement>('#confirmReset')!.onclick=resetGame
+function resetGame(){
   player.reset()
   spray.reset()
   trip.reset()
@@ -247,7 +259,7 @@ const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
 const arrival=document.querySelector<HTMLDialogElement>('#arrival')!
 let greeted=false
 const sound=document.querySelector<HTMLDialogElement>('#sound')!
-const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open
+const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open || resetPrompt.open
 function checkArrival(){
   // Require a real departure before showing the choice again. A small
   // speed change or switching between station menus isn't a new visit.
@@ -328,7 +340,7 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+resetPrompt.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
 function showOrders(){
   enableStrokes(false)
   paidUntil=0
@@ -409,8 +421,10 @@ function boardPassenger(){
 }
 pickup.onclick=boardPassenger
 window.addEventListener('keydown',e=>{
-  if(e.code==='KeyE'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)boardPassenger()
-  if(e.code==='KeyF'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)drink.click()
+  if(e.repeat || e.metaKey || e.ctrlKey || e.altKey || stationMenuOpen())return
+  if(e.code==='KeyP')togglePause()
+  if(e.code==='KeyE')boardPassenger()
+  if(e.code==='KeyF')drink.click()
 })
 const waypoint=new T.Vector3()
 function guide(){
@@ -476,7 +490,8 @@ for(const type of ['pointermove','wheel','click','resize']){
 }
 function frame(now:number){
   requestAnimationFrame(frame)
-  if(view===3 || ((paused||orders.open||shop.open||sound.open||view===2)&&!dirty)){previous=now;return}
+  const frozen=paused||orders.open||shop.open||sound.open||resetPrompt.open
+  if(view===3 || ((frozen||view===2)&&!dirty)){previous=now;return}
   dirty=false
   if(view===2){
     scene.fog=null
@@ -489,7 +504,7 @@ function frame(now:number){
     previous=now
     return
   }
-  const realDt=paused||orders.open||shop.open||sound.open?0:Math.min(.1,Math.max(0,(now-previous)/1000))
+  const realDt=frozen?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   const dt=view<2?playback.advance(realDt,player,pilot):realDt
   time+=dt
   if(view<2 && !paused && !stationMenuOpen()){

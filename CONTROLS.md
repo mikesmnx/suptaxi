@@ -56,7 +56,7 @@ To paddle to the west pier yourself, hold **Right** until the bow points along t
 
 At any destination, approach the yellow marker from open water. Slow to 0.5 m/s or less within 3.25 metres of the boarding gap. The bow lines up automatically. While **Getting off…** is shown, paddling stops as the passenger turns, braces on the timber and climbs onto the pier. Once the passenger settles on the pier, you earn the full fare for manual paddling or 70% if you used passenger Auto. You can paddle again immediately while the passenger stands up and walks toward the promenade. **Pause** freezes the transfer and **Reset** cancels an unfinished fare. You can accept the next order at the same landing while the previous passenger walks away.
 
-**Turn** means the board reached an obstacle or the practice area boundary. Hold one side until you face clear water. **Reset** returns you to the start. **Pause** freezes movement and clears held inputs.
+**Turn** means the board reached an obstacle or the practice area boundary. Hold one side until you face clear water. **Reset** returns you to East pier. If you have a reservation or a trip in progress, including boarding or unloading, confirm **Reset** to cancel it. Choose **Cancel** or press Escape to keep your order and position. **Pause** freezes movement and clears held inputs. Select **Resume** to continue, or press **P** to pause or resume.
 
 The prototype keeps a two-metre turning clearance for the board. The collision check covers land, both platforms and the mapped walkways.
 
