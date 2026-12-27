@@ -1,7 +1,7 @@
 import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
 import { Dispatch } from './dispatch'
-import { Trip, berths, autoPercent } from './trip'
+import { Trip, berths } from './trip'
 import { updateBerth } from './berth'
 import { atStation, bindShop, Shop } from './shop'
 import { loadProgress, saveProgress } from './progress'
@@ -226,6 +226,7 @@ document.querySelector<HTMLButtonElement>('#resume')!.onclick=togglePause
 const controlsHelp=document.querySelector<HTMLDialogElement>('#controlsHelp')!
 document.querySelector<HTMLButtonElement>('#openControls')!.onclick=()=>{
   enableStrokes(false)
+  document.querySelector('#rideStats')!.textContent=trip.completed+' trips · '+trip.streak+' tip streak'
   controlsHelp.showModal()
 }
 const resetPrompt=document.querySelector<HTMLDialogElement>('#resetPrompt')!
@@ -316,6 +317,9 @@ const saved=loadProgress()
 if(saved.status==='loaded'){
   trip.earnings=saved.cents/100
   stock.water=saved.water
+  stock.cooler=saved.cooler
+  trip.license=saved.license
+  trip.completed=saved.completed
   stock.speaker=saved.speaker
   player.motor=saved.motor
 }else if(saved.status!=='new'){
@@ -424,7 +428,7 @@ function updateAuto(){
     return
   }
   autoDetail.textContent=trip.auto?'On · Take over':trip.payout<trip.fare?'Resume · fee included':
-    '−'+autoPercent+'% (€'+trip.autoFee.toFixed(2)+')'
+    '−'+trip.autoPercent+'% (€'+trip.autoFee.toFixed(2)+')'
 }
 autoButton.onclick=()=>{
   if((!trip.onboard && !trip.reserved) || docking || paused || view>=2)return
@@ -439,7 +443,7 @@ let dockedAt=-10,paidUntil=0
 function refreshBalance(){balance.textContent='€'+trip.earnings.toFixed(2)}
 refreshBalance()
 function finishArrival(){
-  const {origin,destination,payout,fare}=trip
+  const {origin,destination,payout,fare,tip,smooth,fast}=trip
   if(!trip.dropOff(player))return
   audio.cue('Fare')
   commitProgress()
@@ -449,8 +453,11 @@ function finishArrival(){
   if(previous)previous.root.visible=false
   walkers[destination]=passengers[origin]
   passengers[origin]=nextPassenger()
-  receipt.textContent=(payout<fare?'Auto trip':'Trip complete')+' · +€'+payout.toFixed(2)
-  paidUntil=time+3.5
+  const extras=tip?(smooth && fast?'Smooth + fast':smooth?'Smooth':'Fast')+' tip +€'+tip.toFixed(2):
+    payout<fare?'Auto −€'+(fare-payout).toFixed(2):'Manual'
+  receipt.textContent='Trip '+trip.completed+' · +€'+payout.toFixed(2)+' · Streak '+trip.streak+
+    '\nFare €'+fare.toFixed(2)+' · '+extras
+  paidUntil=time+5
 }
 function startDocking(){
   pilot=undefined
@@ -563,6 +570,7 @@ function frame(now:number){
       }
     }else{
       player.advance(dt,pilot)
+      trip.trackRide(dt,player)
       trip.nearest(player)
       if(trip.stopAtPickup(player)){
         pilot=undefined

@@ -137,7 +137,7 @@ body:has(#route:not([hidden])) #fastForward,body.shore #fastForward{display:none
 #saveWarning{color:#ffda80;font-size:10px}
 #saveWarning:empty{display:none}
 .readings output{font-size:.84em}
-#receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:nowrap;pointer-events:none}
+#receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:pre-line;text-align:center;line-height:1.45;pointer-events:none}
 #pickup:not([hidden]) ~ #receipt{margin-bottom:54px}
 body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
 @media(max-width:570px){:is(#receipt,#auto){bottom:193px;font-size:13px}}
@@ -222,6 +222,15 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
   #shop article small{font-size:11px;margin-top:1px}
   #shop [data-buy]{min-width:70px;font-size:12px}
   #shopMessage{margin-top:5px;font-size:12px}
+}
+@media(min-width:500px) and (max-height:580px){
+  #shop{width:min(720px,96vw);padding:10px 12px}
+  #catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #shop article{margin:0;padding:5px;grid-template-columns:1fr auto;gap:4px}
+  #shop article svg{display:none}
+  #shop article small{font-size:11px}
+  #shop article strong{font-size:13px}
+  #shop [data-buy]{min-width:68px;font-size:12px}
 }
 #drink{position:fixed;right:22px;top:128px;width:118px;height:46px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:7px 11px;background:#08263df2;border:1px solid #ffffff59;border-radius:17px;font-size:12px;font-variant-numeric:tabular-nums;box-shadow:0 3px 14px #002b4733;--energy:#73ebce}
 #drink:not(:disabled){border-color:#71dfff;row-gap:1px}
@@ -368,6 +377,7 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 <dialog id="shop" aria-labelledby="shopTitle">
   <h2 id="shopTitle"><small>Taxi station</small><span id="shopCash"></span>Shop</h2>
   <form method="dialog"><button id="closeShop" aria-label="Close shop">×</button></form>
+  <div id="catalog">
   <article>
     <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M15 4h10v5H15zM16 9v3l-4 5v16q0 3 3 3h10q3 0 3-3V17l-4-5V9M12 19h16M12 30h16"/><path fill="currentColor" d="M20 22q-5 6 0 6t0-6"/></svg>
     <div><strong>Water <span id="waterCount"></span></strong><small>Drink to restore 40 stamina.</small></div>
@@ -380,9 +390,20 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
   </article>
   <article>
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="4" width="20" height="11" rx="4"/><path d="M17 15v13h6V15M7 10h3M20 28v4m0 0q-10-10-13 0t13 0q10-10 13 0t-13 0"/></svg>
-    <div><strong>SUP motor</strong><small>Manual forward strokes give 20% more thrust and cost 25% less stamina.</small></div>
+    <div><strong>SUP motor</strong><small>+20% thrust, −25% stamina on forward strokes.</small></div>
     <button data-buy="motor" aria-label="Buy SUP motor"></button>
   </article>
+  <article>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="12" width="32" height="22" rx="3"/><path d="M4 19h32M12 12V6h16v6M20 24v6m-3-3h6"/></svg>
+    <div><strong>Cooler</strong><small>Store up to 8 water bottles.</small></div>
+    <button data-buy="cooler" aria-label="Buy cooler"></button>
+  </article>
+  <article>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="8" width="34" height="24" rx="3"/><circle cx="13" cy="17" r="4"/><path d="M7 27q6-10 12 0m3-11h10m-10 6h7"/></svg>
+    <div><strong>Taxi license</strong><small>Pay 15% for Auto instead of 30%.</small></div>
+    <button data-buy="license" aria-label="Buy taxi license"></button>
+  </article>
+  </div>
   <p id="shopMessage" role="status"></p>
 </dialog>
 <dialog id="orders" aria-labelledby="orderTitle">
@@ -420,6 +441,7 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
       <p><strong>Turn</strong> Tap for a sharp turn. Hold one side for gentler, repeated strokes.</p>
       <p><strong>Forward</strong> Hold W or both paddle buttons.</p>
       <p><strong>Brake and reverse</strong> Hold S or both Back buttons. Tap Back on one side or hold S and tap A or D to turn the nose left or right.</p>
+      <p><strong id="rideStats"></strong><br>Manual tips reward smooth and fast rides, 5% each.</p>
       <p><strong>Pause</strong> Press P or tap Pause.</p>
     </div>
   </section>

@@ -6,8 +6,8 @@ const key='suptaxi.progress.v1'
 // Keep cash and equipment in a single snapshot so a purchase restores together.
 export function saveProgress(trip:Trip,stock:Shop){
   try{
-    const {water,speaker,motor}=stock
-    localStorage.setItem(key,JSON.stringify({cents:Math.round(trip.earnings*100),water,speaker,motor}))
+    const {water,speaker,motor,cooler,license}=stock
+    localStorage.setItem(key,JSON.stringify({cents:Math.round(trip.earnings*100),water,speaker,motor,cooler,license,completed:trip.completed}))
     return true
   }catch{
     // Private browsing and storage quotas can block synchronous writes.
@@ -19,11 +19,13 @@ export function loadProgress(){
   try{
     const raw=localStorage.getItem(key)
     if(raw===null)return {status:'new'} as const
-    const {cents,water,speaker,motor}=JSON.parse(raw) ?? {}
+    const {cents,water,speaker,motor,cooler=false,license=false,completed=0}=JSON.parse(raw) ?? {}
     if(typeof cents==='number' && Number.isSafeInteger(cents) && cents>=0 &&
       typeof water==='number' && Number.isSafeInteger(water) && water>=0 &&
-      typeof speaker==='boolean' && typeof motor==='boolean'){
-      return {status:'loaded',cents,water,speaker,motor} as const
+      typeof speaker==='boolean' && typeof motor==='boolean' &&
+      typeof cooler==='boolean' && typeof license==='boolean' &&
+      Number.isSafeInteger(completed) && completed>=0){
+      return {status:'loaded',cents,water,speaker,motor,cooler,license,completed} as const
     }
     return {status:'invalid'} as const
   }catch(error){

@@ -90,6 +90,7 @@ try{
   {
     const trip=new Trip(),board=new Paddleboard(),shop=new Shop(trip,board)
     assert.equal(shop.water,2)
+    assert.equal(trip.earnings,10)
     trip.earnings=84.8
     assert(!shop.buy('motor'))
     Object.assign(board,stationBerth)
@@ -114,6 +115,15 @@ try{
       assert(Math.abs(board.speed-plain.speed*(mode==='manual'?1.2:1))<1e-8)
       assert.equal(board.heading,plain.heading)
     }
+    Object.assign(board,stationBerth,{speed:0})
+    trip.earnings=128
+    assert(shop.buy('cooler') && !shop.buy('cooler'))
+    assert(shop.buy('water') && shop.capacity===8)
+    assert(shop.buy('license') && !shop.buy('license'))
+    assert.equal(trip.earnings,6)
+    trip.onboard=true
+    trip.toggleAuto()
+    assert.equal(trip.payout,20.4)
     console.log('Station-only sales, funds, inventory, reset and manual motor assist passed')
   }
   for(const fps of [10,30,120]){
@@ -294,6 +304,30 @@ try{
     Object.assign(board,{x:trip.target.x,z:trip.target.z+2.06})
     assert(trip.dropOff(board))
     assert.equal(trip.earnings,startingBalance+(paidAuto?fare*70/100:fare))
+  }
+  {
+    const ride=new Trip(),board=new Paddleboard()
+    for(const [bump,speed,tipRate,streak] of [[false,3,.1,1],[true,3,.05,2],[true,1.8,0,0],[false,1.8,.05,1]]){
+      const start=ride.earnings
+      Object.assign(board,ride.target,{speed:0})
+      assert(ride.board(board))
+      const fare=ride.fare
+      ride.trackRide(ride.metres/speed,{speed,contact:bump})
+      assert.equal(ride.tip,Math.round(fare*tipRate*100)/100)
+      Object.assign(board,ride.target)
+      assert(ride.dropOff(board))
+      assert(!ride.dropOff(board))
+      assert.equal(ride.earnings,Math.round((start+fare*(1+tipRate))*100)/100)
+      assert.equal(ride.streak,streak)
+    }
+    ride.reset()
+    assert.equal(ride.completed,4)
+    assert.equal(ride.streak,0)
+    Object.assign(board,ride.target)
+    assert(ride.board(board))
+    ride.trackRide(10,{speed:2,contact:false})
+    ride.reset()
+    assert.equal(ride.completed,4)
   }
   console.log('Free Auto to all pickups, takeover, full manual and 70% assisted payouts passed')
   const reserved=new Trip(),candidate=new Paddleboard()
