@@ -12,13 +12,17 @@ export function bindStrokes(board:Paddleboard){
   function press(id:string,side:Side){
     if(!enabled)return
     active.set(id,side)
-    if(reverse)board.backstroke(side)
+    if(reverse){
+      board.release('KeyS')
+      board.backstroke(side)
+    }
     else board.press(id,side)
     highlight()
   }
   function release(id:string){
-    active.delete(id)
+    const wasSide=active.delete(id)
     board.release(id)
+    if(wasSide && reverse && !active.size)board.holdBack('KeyS','both')
     highlight()
   }
   function clear(){
@@ -41,7 +45,16 @@ export function bindStrokes(board:Paddleboard){
     }
   }
   for(const pad of backPads){
-    pad.onclick=()=>board.backstroke(pad.dataset.back as Side)
+    const side=pad.dataset.back as Side
+    pad.onpointerdown=e=>{
+      if(!enabled || e.button!==0)return
+      pad.setPointerCapture(e.pointerId)
+      board.holdBack(String(e.pointerId),side)
+    }
+    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>release(String(e.pointerId))
+    pad.onclick=e=>{
+      if(enabled && e.detail===0)board.backstroke(side)
+    }
     pad.oncontextmenu=e=>e.preventDefault()
   }
   window.addEventListener('keydown',e=>{
@@ -49,6 +62,7 @@ export function bindStrokes(board:Paddleboard){
       e.preventDefault()
       if(!e.repeat){
         reverse=true
+        if(!active.size)board.holdBack(e.code,'both')
         for(const id of active.keys())board.reverseHeld(id)
       }
       return

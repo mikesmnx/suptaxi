@@ -7,8 +7,11 @@ Use **Board** for a following camera or **Pier** for a side view. Each button na
 | Turn right | Paddle on the left | A or Left Arrow |
 | Turn left | Paddle on the right | D or Right Arrow |
 | Go straight | Hold both buttons | Hold W |
-| One backstroke | Tap **↓ Back** above either paddle | Hold S and press A or D once |
+| Brake and reverse | Hold both **↓ Back** buttons | Hold S |
+| Directional backstroke | Tap **↓ Back** on one side, or hold to repeat | Hold S and tap A or D for each stroke |
 | Coast | Lift both thumbs | Release the keys |
+
+Hold S to slow down and then back away from a pier with alternating strokes. Pressing A or D while holding S makes a single directional backstroke. Release the side key to resume alternating, or release S first to coast after that stroke.
 
 Tap and release before the blade enters the water for a full turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Steering and straight strokes use the same forward power at equal stamina. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Tap Board to recenter.
 

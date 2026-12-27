@@ -91,8 +91,21 @@ export class Paddleboard {
     this.reverse=this.straight=false
     this.contact=false
   }
-  // Backstrokes are discrete commands and never enter the repeat set.
+  // S alone repeats without queuing a tap. A side key can take over
+  // before the next simulation step without leaving a second stroke.
+  holdBack(id:string,side:Press['side']){
+    if(this.held.has(id))return
+    const press={side,released:false,reverse:true}
+    this.held.set(id,press)
+    if(side!=='both' && this.pending.length<3)this.pending.push(press)
+  }
   backstroke(side:Side){
+    // A direction may arrive after S started the reach but before entry.
+    if(this.reverse && this.straight && !this.guided && this.strokeAge<catchTime){
+      this.straight=false
+      this.side=side
+      return
+    }
     if(this.pending.length<3)this.pending.push({side,released:true,reverse:true})
   }
   reverseHeld(id:string){
@@ -106,7 +119,7 @@ export class Paddleboard {
   press(id:string,side:Press['side']){
     if(this.held.has(id))return
     const press={side,released:false}
-    const both=side!=='both' && Array.from(this.held.values()).some(p=>p.side!=='both' && p.side!==side)
+    const both=side!=='both' && Array.from(this.held.values()).some(p=>!p.reverse && p.side!=='both' && p.side!==side)
     this.held.set(id,press)
     if(side==='both' && this.held.size>1)return
     if(both){
@@ -155,14 +168,20 @@ export class Paddleboard {
       this.guided=undefined
       this.firstPress=this.pending.shift()
       const tap=this.firstPress?.side
-      const strokes=new Set(Array.from(this.held.values(),p=>p.side))
-      this.reverse=!!this.firstPress?.reverse
+      const held=Array.from(this.held.values())
+      const backing=held.filter(p=>p.reverse)
+      const strokes=new Set((backing.length?backing:held).map(p=>p.side))
+      this.reverse=this.firstPress ? !!this.firstPress.reverse : backing.length>0
       this.previousSide=this.side
       const straightHold=strokes.has('left')===strokes.has('right')
       this.straight=tap==='both'||(!tap && straightHold)
       if(this.straight){
-        this.side=this.straightIndex<3?'left':'right'
-        this.straightIndex=(this.straightIndex+1)%6
+        if(this.reverse){
+          this.side=this.previousSide==='right'?'left':'right'
+        }else{
+          this.side=this.straightIndex<3?'left':'right'
+          this.straightIndex=(this.straightIndex+1)%6
+        }
       }else{
         this.straightIndex=0
         this.side=tap && tap!=='both'?tap:(strokes.has('left')?'left':'right')
