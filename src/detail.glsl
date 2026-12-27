@@ -1,10 +1,13 @@
 vec3 p=localPoint;
+float finish=roughness;
 #ifdef ON_BOARD
+  finish=mix(.19,.42,smoothstep(.04,.18,p.y));
   if(p.y<.218 && abs(p.x)<.55){
     float foot=length((vec2(abs(p.x),p.z)-vec2(.21,.57-sign(p.x)*.104))*vec2(1.,.61));
-    float seat=length((p.xz-vec2(.045,-.84))*vec2(1.,.72));
+    float seat=onboard?length((p.xz-vec2(.045,-.84))*vec2(1.,.72)):1.;
     diffuseColor.rgb*=1.-.7*max(1.-smoothstep(.028,.22,foot),1.-smoothstep(.09,.36,seat));
     if(diffuseColor.g>.15 && diffuseColor.g>diffuseColor.r*1.6){
+      finish=.76;
       float ribs=sin(460.*p.x+50.*abs(p.z));
       diffuseColor.rgb*=.94+.14*ribs*(1.-smoothstep(.005,.022,fwidth(p.x)));
       if(length(max(abs(p.xz)-vec2(.21,.89),0.))>.128)diffuseColor.rgb=vec3(.94,.78,.57);
@@ -22,7 +25,14 @@ vec3 p=localPoint;
   if(p.y>.26 && p.z>0. && p.y<1.6){
     diffuseColor.rgb*=1.-.22*exp(-abs(p.y-1.06)*40.);
   }
+#elif defined(ON_HEAD)
+  // Tinted lenses project beyond the face on both head rigs.
+  if(p.z<-.115 && abs(p.x)<.127 && diffuseColor.b>diffuseColor.g && diffuseColor.g<.08)finish=.18;
+#elif defined(ON_HULL)
+  finish=mix(.19,.49,smoothstep(.15,.55,p.y));
+  if(diffuseColor.r>diffuseColor.b*2.)finish=.73;
 #elif defined(ON_DECK)
+  finish=mix(.25,.78,smoothstep(.16,.53,p.y));
   if(p.y>4.49 && p.y<5. && diffuseColor.r>.8)diffuseColor.rgb*=vec3(3.,2.8,2.);
   if(p.y<1.27 && diffuseColor.r>diffuseColor.b){
     // Filter the grain and seams independently at grazing angles.
@@ -39,13 +49,12 @@ vec3 p=localPoint;
     }
   }
 #elif defined(ON_LAND)
+  finish=mix(.3,.78,smoothstep(.06,.48,p.y));
   // Break up the canopy with small clusters of leaves and shaded lower branches.
   if(diffuseColor.g>1.22*max(diffuseColor.r,diffuseColor.b) && p.y>1.6){
-    vec3 cell=fract(floor(p*4.)*vec3(.1031,.11369,.13787));
-    cell+=dot(cell,cell.yzx+19.19);
-    float leaves=fract((cell.x+cell.y)*cell.z);
+    float leaves=sin(dot(p,vec3(7.,4.,8.)))*sin(dot(p,vec3(-4.,11.,6.)));
     float edge=abs(dot(normalize(vNormal),normalize(vViewPosition)));
-    if(edge<.36*leaves)discard;
-    diffuseColor.rgb*=(.55+.78*leaves)*mix(.53,1.22,smoothstep(2.,7.,p.y));
+    float contrast=smoothstep(.04,.55,edge)*(1.-smoothstep(.07,.38,length(fwidth(p))));
+    diffuseColor.rgb*=(.94+.37*contrast*leaves)*mix(.53,1.22,smoothstep(2.,7.,p.y));
   }
 #endif

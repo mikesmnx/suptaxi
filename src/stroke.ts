@@ -68,7 +68,7 @@ function stanceMesh(mesh:T.Group){
 
 export function rig(sup:T.Group,vest?:number,shirt?:number){
   const parts=limbParts(),body=paddlerParts(vest,shirt)
-  const mesh=(smooth:typeof parts.upper)=>surface({hard:new Float32Array(),smooth},'joint')
+  const mesh=(smooth:typeof parts.upper)=>surface({hard:new Float32Array(),smooth},smooth===body.head?'head':'joint')
   const legs=mesh(body.stance),trunk=mesh(body.trunk),head=mesh(body.head)
   const flexLegs=stanceMesh(legs)
   legs.name='Stance'

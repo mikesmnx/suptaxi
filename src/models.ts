@@ -1016,7 +1016,11 @@ export function harbour(){
 export function motorYacht(){
   const ivory=0xfff8e8,white=0xfaffff,navy=0x102e49,glass=0x12435c
   const chrome=0xc4dce4,teak=0xc97f47,gold=0xfaba52,aqua=0x13b1b8
-  const rail=(a:V,b:V,r=.028,color=chrome)=>sweep(a,b,[[0,r],[1,r]],color,8)
+  const panes:Pane[]=[],rails:[V,V,number][]=[]
+  function rail(a:V,b:V,r=.028,color=chrome){
+    if(color===chrome)rails.push([a,b,r])
+    else sweep(a,b,[[0,r],[1,r]],color,8)
+  }
   // Loft the flared hull and raked superstructure between horizontal contours.
   type Section=[height:number,beam:number,aft:number,fore:number,color:number]
   function loft(rows:Section[],hull=false){
@@ -1028,7 +1032,11 @@ export function motorYacht(){
       const ring=half.concat(half.map(([x,h,z]):V=>[-x,h,z]).reverse())
       for(let i=0;i<ring.length;i++){
         const j=(i+1)%ring.length
-        if(prev.length)quad(prev[i],ring[i],ring[j],prev[j],col)
+        if(prev.length){
+          const panel:Pane=[prev[i],ring[i],ring[j],prev[j],col]
+          if(col===glass)panes.push(panel)
+          else quad(...panel)
+        }
         if(y===rows.at(-1)![0])tri(ring[i],ring[j],[0,y,(a+b)/2],col)
       }
       prev=ring
@@ -1109,7 +1117,11 @@ export function motorYacht(){
   box(0,8.33,-10,3.16,.19,.77,ivory)
   rail([0,8.38,-10],[0,9.33,-10],.08)
   box(0,9.33,-10,2.1,.16,.29,white)
-  return complete()
+  const body=complete()
+  for(const panel of panes)quad(...panel)
+  const windows=complete()
+  for(const [a,b,r] of rails)sweep(a,b,[[0,r],[1,r]],chrome,8)
+  return {body,windows,rails:complete()}
 }
 
 export function sailboat(){

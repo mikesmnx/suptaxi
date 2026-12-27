@@ -84,7 +84,7 @@ export function passengerRig(rider:Rider=riders[0]){
   function deckHeight(p:T.Vector3,pier:Pier){
     return Math.abs(p.x-pier.x)<4 && Math.abs(p.z-pier.z)<2.2?1.26:1.24
   }
-  const mesh=(smooth:typeof p.head)=>surface({hard:new Float32Array(),smooth},'joint')
+  const mesh=(smooth:typeof p.head)=>surface({hard:new Float32Array(),smooth},smooth===p.head?'head':'joint')
   const root=mesh(p.hips),body=mesh(p.trunk),head=mesh(p.head)
   root.name=rider.style
   body.scale.set(width,height,1)

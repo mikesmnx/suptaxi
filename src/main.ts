@@ -33,12 +33,15 @@ renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
 // In the main view it sits below even the deepest trough and submerged motor.
 const waterClip=new T.Plane(new T.Vector3(0,1,0),1)
 renderer.clippingPlanes=[waterClip]
+renderer.toneMapping=T.ACESFilmicToneMapping
+renderer.toneMappingExposure=.92
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const scene=new T.Scene()
 scene.fog=new T.Fog(0xb6cbd6,78,420)
-const land=surface(coast(),'land'),sup=surface(board(),'crew')
+const onboard={value:false}
+const land=surface(coast(),'land'),sup=surface(board(),'crew',onboard)
 const trip=new Trip()
 const mapButton=document.querySelector<HTMLButtonElement>('#minimap')!
 const updateMap=minimap(mapButton)
@@ -77,6 +80,18 @@ bounce.position.set(-.37,.68,1)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-13,right:13,bottom:-7,top:7,near:.1,far:56})
 sun.shadow.camera.updateProjectionMatrix()
+// Stabilize the shadow grid along the two axes of the light's view plane.
+const lightRight=new T.Vector3().crossVectors(sun.up,sunlight).normalize()
+const lightUp=new T.Vector3().crossVectors(sunlight,lightRight)
+function trackSun(x:number,z:number){
+  const center=sun.target.position.set(x,0,z-6)
+  const {left,right,top,bottom}=sun.shadow.camera
+  const dx=(right-left)/sun.shadow.mapSize.x,dy=(top-bottom)/sun.shadow.mapSize.y
+  const u=center.dot(lightRight),v=center.dot(lightUp)
+  center.addScaledVector(lightRight,Math.round(u/dx)*dx-u)
+  center.addScaledVector(lightUp,Math.round(v/dy)*dy-v)
+  sun.position.copy(center).addScaledVector(sunlight,26)
+}
 const quality=document.querySelector<HTMLSelectElement>('#quality')!
 const qualityKey='suptaxi.graphics.v1'
 try{
@@ -94,7 +109,9 @@ const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
   mesh.scale.setScalar(.78+i*.06)
   return {mesh,x,z}
 })
-const cruiser=surface(motorYacht(),'land')
+const vessel=motorYacht()
+const cruiser=surface(vessel.body,'hull')
+cruiser.add(surface(vessel.windows,'glass'),surface(vessel.rails,'chrome'))
 cruiser.position.set(yacht.x,0,yacht.z)
 scene.add(cruiser)
 const towers=surface(trilogy(),'tower')
@@ -114,6 +131,7 @@ const player=new Paddleboard()
 const enableStrokes=bindStrokes(player)
 const speed=document.querySelector('output')!
 const uniforms={
+  toneMappingExposure:{value:renderer.toneMappingExposure},
   wind:{value:windAt(0)},swells:{value:wavesAt(0)},
   clipRange:{value:new T.Vector2(camera.near,camera.far)},
   sun:{value:sunlight},blade:{value:blade},speed:{value:0},
@@ -586,8 +604,8 @@ function frame(now:number){
   if(canvas.dataset.blade!==wet)canvas.dataset.blade=wet
   uniforms.boardPosition.value.set(x,z)
   uniforms.heading.value=heading
-  sun.target.position.set(x,0,z-6)
-  sun.position.copy(sun.target.position).addScaledVector(sunlight,26)
+  onboard.value=trip.onboard
+  trackSun(x,z)
   previous=now
   // Ease from the concept framing to a chase view with the bow centred.
   const blend=player.travelView**2*(3-2*player.travelView)

@@ -1036,6 +1036,12 @@ try{
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
         window.graphics=()=>[mirror.width,sun.shadow.map?.width,renderer.info.render.frame]
+        window.seatShadow=()=>onboard.value
+        window.shadowGridAligned=()=>{
+          // The world origin stays on the same sub-texel coordinates as the board moves.
+          const uv=new T.Vector3(0,0,0).applyMatrix4(sun.shadow.matrix)
+          return [uv.x*sun.shadow.mapSize.x,uv.y*sun.shadow.mapSize.y].every(v=>Math.abs(v-Math.round(v))<1e-5)
+        }
         window.hullAligned=()=>{
           // The depth mask must follow the actual deck through pitch and roll.
           const inverse=uniforms.worldToBoard.value
@@ -1150,6 +1156,7 @@ try{
     await touch.locator('#openControls').tap()
     await touch.locator('#quality').selectOption('light')
     await touch.waitForFunction(()=>graphics()[0]===422 && graphics()[1]===768)
+    assert(await touch.evaluate(()=>shadowGridAligned()),'Low quality shadow texels drifted')
     const idleFrame=await touch.evaluate(()=>graphics()[2])
     await touch.mouse.move(100,50)
     await touch.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
@@ -1162,6 +1169,7 @@ try{
     assert.equal(await touch.locator('#liveWind').textContent(),'Light wind')
     await wind.selectOption('1')
     await touch.waitForFunction(()=>window.windLevel()===1)
+    assert(await touch.evaluate(()=>shadowGridAligned()),'High quality shadow texels drifted')
     assert(await touch.evaluate(()=>window.hullAligned()),'Strong wind deck mask lost the board')
     assert.equal(await touch.locator('#liveWind').textContent(),'Strong wind')
     await wind.selectOption('auto')
@@ -1422,11 +1430,15 @@ try{
     assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
     assert.equal(await touch.locator('#balance').textContent(),balanceAfter(79.8))
     assert.match(await pickup.textContent(),/Bay pier.*€31/)
+    assert.equal(await touch.evaluate(()=>seatShadow()),false)
     await pickup.tap()
     await auto.waitFor({state:'visible'})
     assert.match(await auto.textContent(),/30%.*9\.30/)
+    assert.equal(await touch.evaluate(()=>seatShadow()),true)
+    assert(await touch.evaluate(()=>shadowGridAligned()),'Shadow texels drifted at Bay pier')
     await touch.evaluate(()=>window.nearDestination())
     await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(110.8))
+    assert.equal(await touch.evaluate(()=>seatShadow()),false)
     console.log('Free pickup, cancellation, portrait and landscape takeover and full manual fare passed')
     const reloadAndCheck=async amount=>{
       await touch.reload()

@@ -1,4 +1,5 @@
 precision highp float;
+#include <tonemapping_pars_fragment>
 uniform mat3 basis;
 uniform vec3 eye;
 uniform vec2 size;
@@ -41,9 +42,9 @@ vec3 sky(vec3 d){
   vec3 dusk=mix(s,vec3(1.,.82,.59),.48*pow(glow,28.));
   return dusk+halo+vec3(1.,.89,.59)*smoothstep(.99974,.9999,glow);
 }
-float waves(vec2 p){
+float waves(vec2 p,float fine){
   float t=time*.52;
-  return noise(p*vec2(1.53,3.55)+t)+.26*noise(p*vec2(3.2,6.)-t)+.05*noise(14.*p+t)
+  return noise(p*vec2(1.53,3.55)+t)+.26*noise(p*vec2(3.2,6.)-t)+(fine>0. ? .05*fine*noise(14.*p+t) : 0.)
     +.4*sin(dot(p,vec2(1.7,4.2))+t*2.+2.*noise(p))
     +.21*sin(dot(p,vec2(-3.2,5.1))-t*1.1+3.*noise(p*.7));
 }
@@ -106,39 +107,65 @@ void main(){
   }
   float depth=waterDist/length(ray);
   gl_FragDepth=clipRange.y*(1.-clipRange.x/depth)/(clipRange.y-clipRange.x);
-  float w=waves(p);
+  // A pixel spans increasingly long stretches of sea at grazing angles.
+  // Filter the shading only, keeping displacement and the hull intersection intact.
+  float footprint=dist/(size.y*max(.001,-d.y));
+  float fine=1.-smoothstep(.035,.16,footprint);
+  float detail=1.-smoothstep(.14,1.05,footprint);
   float breeze=min(2.*wind,1.);
   float gust=smoothstep(.5,1.,wind);
   float chop=.19+1.32*breeze+.65*gust;
-  vec2 slope=chop*mix(1.,.32,smoothstep(8.,38.,dist))*(vec2(waves(p+vec2(.014,0)),waves(p+vec2(0,.014)))-w);
-  for(int i=0;i<3;i++){
-    vec4 wave=swells[i];
-    slope-=wave.w*wave.xy*cos(dot(p,wave.xy)+wave.z);
+  float w=.73;
+  vec2 slope=vec2(0.);
+  if(detail>0.){
+    float stepSize=clamp(.24*footprint,.014,.14);
+    float base=waves(p,fine);
+    w=mix(w,base,detail);
+    vec2 change=vec2(waves(p+vec2(stepSize,0),fine),waves(p+vec2(0,stepSize),fine))-base;
+    slope=chop*detail*mix(1.,.32,smoothstep(8.,38.,dist))*(.014/stepSize)*change;
   }
-  vec2 facets=p*vec2(6.,16.)+slope*1.6;
-  slope+=(vec2(noise(facets+time*.8),noise(facets.yx-time*.91))-.5)*(.035+.082*breeze)*(1.-smoothstep(8.,34.,dist));
+  if(footprint<1.05){
+    for(int i=0;i<3;i++){
+      vec4 wave=swells[i];
+      float fade=1.-smoothstep(.16,1.05,footprint*max(1.,length(wave.xy)));
+      slope-=fade*wave.w*wave.xy*cos(dot(p,wave.xy)+wave.z);
+    }
+  }
+  // Blend to broad ripples before individual crests become subpixel.
+  if(footprint>.12 && footprint<6.){
+    vec2 rippleUV=p*vec2(.24,.43);
+    vec2 ripple=vec2(noise(rippleUV+time*.21),noise(rippleUV.yx-time*.17))-.5;
+    slope+=ripple*(.035+.16*breeze)*smoothstep(.12,.65,footprint)*(1.-smoothstep(.8,6.,footprint));
+  }
+  if(fine>0. && dist<34.){
+    vec2 facets=p*vec2(6.,16.)+slope*1.6;
+    slope+=(vec2(noise(facets+time*.8),noise(facets.yx-time*.91))-.5)*fine*(.035+.082*breeze)*(1.-smoothstep(8.,34.,dist));
+  }
   vec3 n=normalize(vec3(slope.x,1.,slope.y));
   vec3 r=reflect(d,n);
-  float near=1.-smoothstep(6.,35.,dist);
-  vec2 bed=p+d.xz*1.6+slope*1.3;
-  float rocks=noise(bed*1.35)+.14*noise(bed*4.5)+.055*noise(bed*11.);
-  float edge=noise((bed+vec2(.085,.04))*1.35)-noise(bed*1.35);
-  float shallow=smoothstep(-4.,5.,p.x+noise(bed*.45)*3.-2.)*near;
-  vec3 deep=mix(vec3(.028,.35,.42),vec3(.064,.31,.456),smoothstep(0.,28.,dist));
-  vec3 floorCol=mix(vec3(.077,.505,.468),vec3(.04,.31,.275),smoothstep(.62,.76,rocks));
-  floorCol+=vec3(.84,.59,.22)*max(edge,0.)*smoothstep(.58,.73,rocks);
-  if(shallow>.01){
+  float shore=p.x< -40.?mix(wall.x,wall.y,(p.x+190.)/150.):
+      p.x<177.?mix(wall.y,wall.z,(p.x+40.)/217.):mix(wall.z,wall.w,(p.x-177.)/83.);
+  // Pier tips are about 70 m offshore. The yacht hull starts beyond 140 m.
+  float shallow=(1.-smoothstep(82.,130.,p.y-shore))*(1.-smoothstep(6.,35.,dist));
+  vec3 water=mix(vec3(.028,.35,.42),vec3(.064,.31,.456),smoothstep(0.,28.,dist));
+  if(shallow>0.){
+    vec2 bed=p+d.xz*1.6+slope*1.3;
+    float baseRock=noise(bed*1.35);
+    float rocks=baseRock+.14*noise(bed*4.5)+.055*noise(bed*11.);
+    float edge=noise((bed+vec2(.085,.04))*1.35)-baseRock;
+    vec3 floorCol=mix(vec3(.077,.505,.468),vec3(.04,.31,.275),smoothstep(.62,.76,rocks));
+    floorCol+=vec3(.84,.59,.22)*max(edge,0.)*smoothstep(.58,.73,rocks);
     vec2 warp=bed*(1.22+.16*noise(bed*.85))+noise(bed*1.7)*.28+slope*.68;
     floorCol+=vec3(1.,.92,.31)*caustic(warp)*(.035+.34*noise(bed*2.))*smoothstep(.15,.55,noise(bed*.75));
+    // Refracted boulders: dark contact beneath a warm, sun-facing lip.
+    vec2 cell=bed*.71;
+    vec2 delta=fract(cell)-.5+.13*sin(hash(floor(cell))*45.+vec2(0.,2.));
+    float stone=length(delta*vec2(.87,1.22))+.083*noise(bed*7.);
+    float radius=.17+.17*hash(floor(cell));
+    float mask=(1.-smoothstep(radius-.04,radius+.01,stone))*step(.6,hash(floor(cell)));
+    floorCol=mix(floorCol,vec3(.035,.255,.24)+vec3(.44,.38,.18)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
+    water=mix(water,floorCol,shallow);
   }
-  // Refracted boulders: dark contact beneath a warm, sun-facing lip.
-  vec2 cell=bed*.71;
-  vec2 delta=fract(cell)-.5+.13*sin(hash(floor(cell))*45.+vec2(0.,2.));
-  float stone=length(delta*vec2(.87,1.22))+.083*noise(bed*7.);
-  float radius=.17+.17*hash(floor(cell));
-  float mask=(1.-smoothstep(radius-.04,radius+.01,stone))*step(.6,hash(floor(cell)));
-  floorCol=mix(floorCol,vec3(.035,.255,.24)+vec3(.44,.38,.18)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
-  vec3 water=mix(deep,floorCol,shallow);
   float cove=smoothstep(261.,282.,p.x)*(1.-smoothstep(402.,426.,p.x))*(1.-smoothstep(-60.,-15.,p.y));
   water=mix(water,vec3(.04,.71,.67),.74*cove);
   water+=vec3(.055,.108,.138)*chop*(w-.73);
@@ -167,24 +194,26 @@ void main(){
   water*=mix(vec3(.44,.55,.69),vec3(1.),smoothstep(1.2,5.,closest));
   vec2 reflectedUV=clamp(uv+slope*vec2(.066,.2),.001,.999);
   vec4 mirror=texture(reflection,vec2(reflectedUV.x,1.-reflectedUV.y));
-  mirror.rgb=pow(max(mirror.rgb,vec3(0.)),vec3(.4545));
+  // Render targets are linear. Match the scene before mixing into display-space water.
+  mirror.rgb=pow(ACESFilmicToneMapping(mirror.rgb),vec3(.4545));
   float fresnel=pow(1.-clamp(-dot(n,d),0.,1.),3.);
   vec3 c=mix(water,sky(r),.038+.38*fresnel);
   c=mix(c,mirror.rgb,mirror.a*mix(.21+.37*fresnel,.12,1.-smoothstep(1.,2.8,hull)));
   float crest=smoothstep(.04,.082,slope.y)*smoothstep(.75,1.65,w);
   c+=vec3(.105,.135,.15)*crest;
-  c+=vec3(.64,.81,.82)*smoothstep(.64,1.,breeze)*smoothstep(.13,.25,length(slope))
+  if(detail>0.)c+=detail*vec3(.64,.81,.82)*smoothstep(.64,1.,breeze)*smoothstep(.13,.25,length(slope))
     *smoothstep(.92-.19*gust,1.55-.24*gust,w)*smoothstep(.36,.8,noise(p*6.-time*.7));
   float glint=max(0.,dot(r,sun));
   float spark=pow(glint,480.)*(.44+1.54*smoothstep(.35,1.3,w));
   c+=(vec3(1.,.49,.16)*pow(glint,38.)*.36+vec3(1.,.62,.29)*spark)*(1.-mirror.a);
   c+=vec3(.24,.16,.065)*pow(glint,12.)*crest;
+  // Roll off strong glints without changing the display-space palette below the knee.
+  vec3 highlight=max(c-.8,0.);
+  c=min(c,vec3(.8))+highlight/(1.+5.*highlight);
   float paddle=length(p-blade.xy);
   float foam=noise(b*32.-time*1.4);
   // Thin patches of wash at the foot of the rock apron.
   if(p.x>-190. && p.x<260. && p.y< -66.){
-    float shore=p.x< -40.?mix(wall.x,wall.y,(p.x+190.)/150.):
-      p.x<177.?mix(wall.y,wall.z,(p.x+40.)/217.):mix(wall.z,wall.w,(p.x-177.)/83.);
     float wash=p.y-shore-1.95-.4*sin(time*1.8+p.x*.78)-.42*(w-.6);
     c+=vec3(.62,.85,.85)*exp(-abs(wash)*1.75)*smoothstep(.42,.78,foam)*(.28+.7*wind);
   }

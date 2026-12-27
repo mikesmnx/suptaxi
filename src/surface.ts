@@ -5,20 +5,24 @@ import detail from './detail.glsl?raw'
 export const breeze={value:new T.Vector2()}
 
 // Keep flat faces separate from the shared rings of the sculpted surfaces.
-export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'|'tower'|'glass'|'terrain'){
+type Finish='crew'|'deck'|'land'|'joint'|'tower'|'glass'|'terrain'|'hull'|'chrome'|'head'
+export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:Finish,onboard={value:false}){
   const group=new T.Group()
   const material=new T.MeshStandardMaterial({
-    side:T.DoubleSide,vertexColors:true,roughness:.78,shadowSide:T.DoubleSide
+    side:T.DoubleSide,vertexColors:true,roughness:kind==='glass' ? .21 : kind==='chrome' ? .24 : .78,
+    metalness:kind==='chrome' ? .72 : 0,shadowSide:T.DoubleSide
   })
   material.customProgramCacheKey=()=>kind
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 localPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nlocalPoint=position;')
-    shader.fragmentShader='varying vec3 localPoint;\n'+shader.fragmentShader.replace(
+    shader.uniforms.onboard=onboard
+    shader.fragmentShader='uniform bool onboard;\nvarying vec3 localPoint;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>','#include <color_fragment>\n'+
-      (kind==='crew'?'#define ON_BOARD\n':kind==='deck'?'#define ON_DECK\n':kind==='land'?'#define ON_LAND\n':'')+detail)
+      '#define ON_'+(kind==='crew'?'BOARD':kind.toUpperCase())+'\n'+detail)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finish;')
     if(kind==='glass'){
-      // The glass batch contains only recessed facade panels. Use the same
+      // The glass batch contains only window panels. Use the same
       // sun as the rest of the scene in both the main and water mirror passes.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 eye=normalize(vViewPosition);
@@ -51,14 +55,14 @@ export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:'crew'|
         }
         #include <opaque_fragment>`)
     }
-    if(kind==='crew'||kind==='joint'){
+    if(kind==='crew'||kind==='joint'||kind==='head'){
       // Warm reflected light along the sun-facing silhouette and cool fill
       // from the water underneath. Normals and view direction are in eye space.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
         float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
         float sunset=smoothstep(-.4,.7,dot(normal,directionalLights[0].direction));
-        outgoingLight+=vec3(1.,.42,.105)*sunset*(.055+.74*edge)*${kind==='joint'?'1.':'smoothstep(.2,.35,localPoint.y)'};
+        outgoingLight+=vec3(1.,.42,.105)*sunset*(.055+.74*edge)*${kind!=='crew'?'1.':'smoothstep(.2,.35,localPoint.y)'};
         outgoingLight+=vec3(.014,.049,.064)*max(-nWorld.y,0.);
         #include <opaque_fragment>`)
     }
