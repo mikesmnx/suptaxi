@@ -25,7 +25,7 @@ Passengers wait at five landings. From west to east they are West, Palm, East, B
 
 Tap the **stamina meter** or press **F** to drink one bottle and regain up to 40 points. The droplet shows how many bottles you have. Drinking works during Auto and manual paddling. At full stamina the control is disabled. Used bottles disappear from inventory and the change saves immediately.
 
-Each pier rotates through the other three destinations as you complete its orders. The fare is €4 plus €0.10 per metre of straight-line distance between the piers, rounded to the nearest euro. Detours do not change it. Reset restores the initial offers.
+Each pier rotates through the other four destinations as you complete its orders. The base fare is €4 plus €0.10 per metre of straight-line distance between the piers, rounded to the nearest euro. Detours do not change it. Reset restores the initial offers.
 
 The **minimap** keeps the coast at the top, with west on the left. The white arrow shows your position and heading. The turquoise square marks the taxi station. While a passenger is aboard, a gold ring and dashed line point to the destination. Tap the map to collapse it and **Map +** to reopen it. The full **Route** and **Overhead** views keep north at the top.
 
@@ -37,7 +37,7 @@ The striped beacon beside **West pier** marks the Old Port end of the route. Sta
 
 The other two **station paddlers** take turns carrying their own passengers. A turquoise dot on the minimap tracks the active taxi. The first paddler gets up after 18 game seconds. The next waits 35 game seconds after the previous paddler sits down. Trips continue offscreen and speed up with Auto. Pause, maps and station menus stop them. Your orders and earnings stay separate. **Reset** returns both paddlers to their seats.
 
-**Wind** starts in **Auto** on load and reset. The selector below the minimap shows the current wind as the sea changes. Choose **Calm**, **Light** or **Strong** to override it, or **Auto** to resume the cycle. Wind changes automatically over two game minutes. A light breeze builds to stronger waves at 30 seconds, eases to a breeze at 60 seconds and becomes calm at 90 seconds. Each condition lasts 12 seconds before an 18-second transition. Boards rock with the water while the camera stays steady. Wind leaves steering, stamina costs, Auto navigation and docking unchanged.
+**Wind** starts in **Auto** on load and reset. The selector below the minimap shows the current wind as the sea changes. Choose **Calm**, **Light** or **Strong** to override it, or **Auto** to resume the cycle. Wind changes automatically over two game minutes. A light breeze builds to stronger waves at 30 seconds, eases to a breeze at 60 seconds and becomes calm at 90 seconds. Each condition lasts 12 seconds before an 18-second transition. Boards rock with the water while the camera stays steady. Strong wind blows east. Heading west adds up to 18% drag during manual travel. Angle across the wind to reduce resistance or fit the motor to cap extra drag at 5%. A **+25%** fare applies when you reserve a Strong order or start boarding without a reservation. The quote stays fixed even if the wind eases. Auto fees and manual tips apply to the boosted fare.
 
 On arrival, choose **Orders** or **Shop**. The popup also opens when you paddle in with an empty board and slow to 0.5 m/s or less within 3.25 metres of the berth. Tap **×** or press **Escape** to keep paddling. The station shortcuts stay available while you're stopped. The popup appears once per visit.
 
@@ -45,7 +45,7 @@ You start with €10 and two bottles of water. **Shop** opens at the station whe
 
 Each browser profile and site address has its own save. Opening the offline file separately or changing the server address can start a different save. **Session only** means the browser blocked saving. **Unreadable save** means the game loaded defaults and the next successful save will replace the damaged data.
 
-- **Water (€2)** adds one bottle per purchase until you have four aboard. Each bottle restores up to 40 stamina.
+- **Water (€2)** adds one bottle per purchase up to your capacity of four, or eight with a cooler. Each bottle restores up to 40 stamina.
 - **Wireless speaker (€20)** unlocks music on board. Use **Play/Pause** and **Next track** beside Sound. Skipping starts the next song immediately. The playlist cycles through Molos, Sunbeds, Citrus and Drift. Tap **Pause** in Sound to stop the music and **Play** to resume it.
 - **Cooler (€35)** increases water capacity from four to eight. Four bottles remain visible on deck.
 - **Taxi license (€85)** permanently lowers the passenger Auto fee from 30% to 15%.
@@ -65,7 +65,7 @@ Use **Change order** at the station to switch or cancel. Paddle to the highlight
 
 To paddle to the west pier yourself, hold **Right** until the bow points along the coast with land on your right, then hold W or both touch buttons. For the eastbound return, hold **Left** to turn until land is on your left, then paddle straight. Open **Route** or **Overhead** to check your white position arrow. These views and **Shore** suspend travel. Auto resumes on return. For manual travel, press again to paddle.
 
-At any destination, approach the yellow marker from open water. Slow to 0.5 m/s or less within 3.25 metres of the boarding gap. The bow lines up automatically. While **Getting off…** is shown, paddling stops as the passenger turns, braces on the timber and climbs onto the pier. Once the passenger settles on the pier, you earn the full fare for manual paddling or 70% if you used passenger Auto. You can paddle again immediately while the passenger stands up and walks toward the promenade. **Pause** freezes the transfer and **Reset** cancels an unfinished fare. You can accept the next order at the same landing while the previous passenger walks away.
+At any destination, approach the yellow marker from open water. Slow to 0.5 m/s or less within 3.25 metres of the boarding gap. The bow lines up automatically. While **Getting off…** is shown, paddling stops as the passenger turns, braces on the timber and climbs onto the pier. Once the passenger settles on the pier, you earn the full fare plus any tips for manual paddling. Passenger Auto pays 70%, or 85% with the taxi license. You can paddle again immediately while the passenger stands up and walks toward the promenade. **Pause** freezes the transfer and **Reset** cancels an unfinished fare. You can accept the next order at the same landing while the previous passenger walks away.
 
 **Turn** means the board reached an obstacle or the practice area boundary. Hold one side until you face clear water. **Reset** returns you to East pier. If you have a reservation or a trip in progress, including boarding or unloading, confirm **Reset** to cancel it. Choose **Cancel** or press Escape to keep your order and position. **Pause** freezes movement and clears held inputs. Select **Resume** to continue, or press **P** to pause or resume.
 

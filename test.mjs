@@ -332,6 +332,32 @@ try{
     ride.reset()
     assert.equal(ride.completed,4)
   }
+  {
+    const ride=new Trip(),board=new Paddleboard()
+    ride.rough=true
+    const order=ride.orders(board).find(o=>o.origin===1)
+    assert.equal(order.fare,30)
+    ride.reserve(1)
+    ride.rough=false
+    assert.equal(ride.fare,30)
+    ride.cancel()
+    assert.equal(ride.fare,24)
+    Object.assign(board,ride.target,{speed:0})
+    ride.rough=true
+    assert(ride.board(board))
+    ride.rough=false
+    ride.toggleAuto()
+    assert.equal(ride.payout,21)
+    const coast=(windDrag,heading,motor=false)=>{
+      Object.assign(board,{x:25,z:25,speed:2,windDrag,heading,motor})
+      board.advance(.5)
+      return board.speed
+    }
+    const calm=coast(0,-Math.PI/2)
+    assert.equal(coast(1,Math.PI/2),calm)
+    assert(coast(1,-Math.PI/2)<coast(1,-Math.PI/2,true))
+    assert(coast(1,-Math.PI/2,true)<calm)
+  }
   console.log('Free Auto to all pickups, takeover, full manual and 70% assisted payouts passed')
   // A manual crossing through the eastern gap, coasting to the Beach dock.
   {
@@ -1026,6 +1052,8 @@ try{
       await touch.locator('#reset').tap()
       await taxi.waitFor({state:'hidden'})
     }
+    await wind.selectOption('0')
+    await touch.waitForFunction(()=>window.windLevel()===0)
     const openShop=touch.locator('#openShop'),shop=touch.locator('#shop')
     assert(await openShop.isHidden())
     assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle'])
@@ -1095,6 +1123,7 @@ try{
       assert.equal(await touch.locator('#minimap .destination text').textContent(),'Beach')
       assert.equal(await stationButton.textContent(),'Change order')
       await stationButton.tap()
+      assert(await touch.locator('#orders').evaluate(el=>el.scrollHeight<=el.clientHeight),'all five orders and Cancel must fit')
       await touch.locator('#cancelOrder').tap()
       await touch.waitForFunction(()=>document.querySelector('#station').textContent==='View orders')
     }
@@ -1160,6 +1189,8 @@ try{
     assert.equal(await touch.locator('#balance').textContent(),balanceAfter(24))
     const auto=touch.locator('#auto')
     assert(await auto.isHidden())
+    await wind.selectOption('0')
+    await touch.waitForFunction(()=>window.windLevel()===0)
     await touch.evaluate(()=>window.autoWest())
     await auto.waitFor({state:'visible'})
     assert.match(await auto.textContent(),/30%.*7\.20/)

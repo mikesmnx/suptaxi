@@ -19,17 +19,23 @@ export class Trip {
   // Each pier keeps its offer until completion, then cycles through the other piers.
   private offers=initialOffers()
   reserved=false
+  rough=false
+  private lockedRough=false
+  get bonus(){return this.reserved || this.onboard?this.lockedRough:this.rough}
+  private quote(metres:number,bonus:boolean){return price(metres)*(bonus?1.25:1)}
   orders(player:Pick<Paddleboard,'x'|'z'>){
     if(this.onboard)return []
     return this.offers.map((destination,origin)=>{
       const {pickup}=berths[origin]
       const approach=Math.hypot(player.x-pickup.x,player.z-pickup.z)
       const metres=routeDistance(origin,destination)
-      return {origin,destination,approach,metres,fare:price(metres)}
+      const bonus=this.reserved && this.origin===origin?this.lockedRough:this.rough
+      return {origin,destination,approach,metres,bonus,fare:this.quote(metres,bonus)}
     }).sort((a,b)=>a.approach-b.approach)
   }
   reserve(origin:number){
     if(this.onboard || this.offers[origin]===undefined)return
+    if(!this.reserved || origin!==this.origin)this.lockedRough=this.rough
     this.origin=origin
     this.reserved=true
   }
@@ -39,10 +45,10 @@ export class Trip {
   }
   get destination(){return this.offers[this.origin]}
   get metres(){return routeDistance(this.origin,this.destination)}
-  get fare(){return price(this.metres)}
+  get fare(){return this.quote(this.metres,this.bonus)}
   license=false
   get autoPercent(){return this.license?15:30}
-  get autoFee(){return this.fare*this.autoPercent/100}
+  get autoFee(){return Math.round(this.fare*this.autoPercent)/100}
   get target(){return this.onboard?berths[this.destination].arrival:berths[this.origin].pickup}
   nearest(player:Pick<Paddleboard,'x'|'z'>){
     if(this.onboard || this.reserved)return
@@ -71,7 +77,7 @@ export class Trip {
     if(!this.onboard || this.assisted || this.travelled<this.metres*.7)return 0
     return Math.round(this.fare*5*(Number(this.smooth)+Number(this.fast)))/100
   }
-  get payout(){return this.assisted?this.fare*(100-this.autoPercent)/100:this.fare+this.tip}
+  get payout(){return Math.round((this.fare+(this.assisted?-this.autoFee:this.tip))*100)/100}
   toggleAuto(){
     if(!this.onboard && !this.reserved)return
     this.auto=!this.auto
@@ -103,6 +109,7 @@ export class Trip {
   board(player:Paddleboard){
     this.nearest(player)
     if(this.onboard || this.auto || this.status(player)!=='ready')return false
+    if(!this.reserved)this.lockedRough=this.rough
     this.reserved=false
     this.onboard=true
     this.elapsed=this.travelled=0

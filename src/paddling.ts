@@ -64,6 +64,7 @@ export function blocked(x:number,z:number){
 
 export class Paddleboard {
   onBump?:()=>void
+  windDrag=0
   onBladeEntry?:(power:number)=>void
   motor=false
   stamina=100
@@ -247,7 +248,10 @@ export class Paddleboard {
     if(this.travelView)this.travelView=Math.min(1,this.travelView+step/1.1)
     this.heading+=this.turn*step
     this.turn*=Math.exp(-4.4*step)
-    this.speed*=Math.exp(-drag*step)
+    // Strong wind blows east. Only moving west adds resistance, never
+    // displacing a stopped board or reversing its travel during docking.
+    const headwind=this.windDrag*Math.max(0,-Math.sin(this.heading)*Math.sign(this.speed))
+    this.speed*=Math.exp(-drag*(1+headwind*(this.motor ? .05 : .18))*step)
     if(Math.abs(this.speed)<.015){this.speed=0;return}
     let vx=Math.sin(this.heading)*this.speed,vz=-Math.cos(this.heading)*this.speed
     const hit=contactNormal(this.x+vx*step,this.z+vz*step)
