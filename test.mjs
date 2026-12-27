@@ -1099,7 +1099,7 @@ try{
           visible:roster.filter(p=>p.root.visible).map(p=>p.root.name)
         })
         window.lineup=()=>{
-          view=3
+          paused=true
           const studio=new T.Scene()
           const lens=new T.OrthographicCamera(-3.65,3.65,1.08,-1.08,.1,30)
           lens.position.set(0,2.4,8)
@@ -1406,7 +1406,7 @@ try{
       assert(await auto.evaluate(el=>{
         const a=el.getBoundingClientRect()
         return a.width>0 && a.height>=44 && a.left>=0 && a.right<=innerWidth &&
-          [...document.querySelectorAll('.pad,[data-back],nav,#station,#minimap,#fastForward div')].every(other=>{
+          [...document.querySelectorAll('.pad,[data-back],#station,#minimap,#fastForward div')].every(other=>{
             const b=other.getBoundingClientRect()
             return !b.width || b.left>=a.right || b.right<=a.left || b.top>=a.bottom || b.bottom<=a.top
           })
@@ -1496,7 +1496,7 @@ try{
       assert(await drink.evaluate(el=>{
         const a=el.getBoundingClientRect()
         return a.height>=44 && a.right<=innerWidth &&
-          [...document.querySelectorAll('.pad,[data-back],nav,#station,#minimap,#fastForward div,#openShop,#telemetry')].every(other=>{
+          [...document.querySelectorAll('.pad,[data-back],#station,#minimap,#fastForward div,#openShop,#telemetry')].every(other=>{
             const b=other.getBoundingClientRect()
             return !b.width || b.left>=a.right || b.right<=a.left || b.top>=a.bottom || b.bottom<=a.top
           })
@@ -1542,7 +1542,7 @@ try{
   assert.deepEqual(errors,[])
   const shot=async name=>page.screenshot({path:name+'.png'})
   assert.equal(await page.locator('#balance').textContent(),balanceAfter(0))
-  const start=await shot('board')
+  await shot('board')
   {
     const keys=page.keyboard,badge=page.locator('#fastForward')
     const fast=()=>page.waitForFunction(()=>!document.querySelector('#fastForward').hidden &&
@@ -1597,8 +1597,6 @@ try{
   await page.mouse.down()
   await page.mouse.move(490,240,{steps:3})
   await page.mouse.up()
-  await page.getByText('Pier',{exact:true}).click()
-  await page.getByText('Board',{exact:true}).click()
   assert(parseFloat(await page.locator('output').textContent())>0)
   await page.keyboard.up('w')
   await resetAndContinue(page)
@@ -1634,65 +1632,20 @@ try{
   await page.mouse.move(0,0)
   const frozen=await shot('frozen')
   assert(frozen.equals(await shot('still')))
-  // Compare the central scene without focus styles on the controls.
-  const scene=()=>page.screenshot({clip:{x:240,y:100,width:480,height:330}})
-  const boardView=await scene()
-  await page.getByText('Pier',{exact:true}).click()
-  assert(!boardView.equals(await scene()))
-  await page.getByText('Board',{exact:true}).click()
-  await page.mouse.move(0,0)
-  assert(boardView.equals(await scene()),'Board preset should restore the paused view')
-  await page.getByText('Route',{exact:true}).click()
-  assert(await page.locator('#route').isVisible())
-  assert(await page.locator('#minimap').isHidden())
-  assert.equal(await page.locator('#route .boardwalks polyline').count(),11)
-  assert(await page.locator('#route .harbour-limit').isVisible())
-  for(const name of ['Palm pier','Bay pier','West pier','East pier','Beach'])assert(await page.locator('#route').getByText(name,{exact:true}).isVisible())
-  assert(await page.locator('#route').getByText('Taxi station',{exact:true}).isVisible())
-  await shot('molos-route')
-  await page.getByText('Board',{exact:true}).click()
-  assert(await page.locator('#route').isHidden())
+  assert.equal(await page.locator('nav,#coastViews,#route').count(),0)
+  assert(await page.locator('#minimap').isVisible())
   await page.locator('#resume').click()
-  await page.getByText('Pier',{exact:true}).click()
-  assert(!start.equals(await shot('pier')))
-  await page.getByText('Shore',{exact:true}).click()
-  assert(!start.equals(await shot('shore')))
-  for(const name of ['Harbour','Beach','Skyline','Cathedral']){
-    await page.getByRole('button',{name,exact:true}).click()
-    await shot(name.toLowerCase())
-  }
-  await page.getByText('Overhead').click()
-  await page.mouse.move(0,0)
-  const overhead=await shot('overhead')
-  assert(await page.locator('#route .harbour-limit').isVisible())
-  // Sample the rendered mesh independently of the SVG pins and route line.
-  const samples=await page.evaluate(async png=>{
-    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob())
-    const ctx=new OffscreenCanvas(960,540).getContext('2d')
-    ctx.drawImage(bitmap,0,0)
-    return [[279,392],[307,392],[330,301],[390,301],[336,385],[423,289]].map(([x,y])=>{
-      const [r,,b]=ctx.getImageData(x,y,1,1).data
-      return r>b
-    })
-  },overhead.toString('base64'))
-  assert.deepEqual(samples,[true,false,true,false,true,true],'harbour bend, seawall and both decks')
-  await page.getByText('Board',{exact:true}).click()
   await page.mouse.move(400,200);await page.mouse.down()
   await page.mouse.move(500,250,{steps:4});await page.mouse.up()
   await page.mouse.wheel(0,200)
   await page.setViewportSize({width:390,height:844})
-  await page.getByText('Board',{exact:true}).click()
   await shot('portrait')
-  await page.getByText('Route',{exact:true}).click()
-  await shot('route-portrait')
   await page.setViewportSize({width:1600,height:900})
   await page.context().setOffline(true)
   await page.goto(new URL('./SUP-Taxi.html',import.meta.url).href)
   await page.locator('#newGame').click()
   await page.locator('#pause').click()
   await shot('Molos-Stage-2')
-  await page.getByText('Overhead').click()
-  assert(await page.locator('#route').getByText('198 m total',{exact:true}).isVisible())
   assert(await page.locator('#resume').isVisible())
   assert.deepEqual(errors,[])
   console.log('Scene and camera checks passed')
@@ -1714,26 +1667,32 @@ try{
   await phone.setViewportSize({width:390,height:844})
   assert(await backPad.isVisible(),'narrow screens always offer touch controls')
   await style.evaluate((el,text)=>el.textContent=text,original)
+  for(const [width,height] of [[320,568],[480,320],[568,320],[844,390]]){
+    await phone.setViewportSize({width,height})
+    assert(await phone.evaluate(()=>{
+      const boxes=[...document.querySelectorAll('header,#telemetry,.credit,#minimap,#weather,#station,#drink,.pad,[data-back]')]
+        .map(el=>el.getBoundingClientRect())
+      return boxes.every((a,i)=>a.left>=0 && a.right<=innerWidth && a.top>=0 && a.bottom<=innerHeight &&
+        boxes.slice(i+1).every(b=>a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top))
+    }),'Board controls overlap or extend off screen at '+width)
+  }
   const session=await phone.context().newCDPSession(phone)
   for(const [width,height] of [[390,844],[844,390]]){
     await phone.setViewportSize({width,height})
-    await phone.getByRole('button',{name:'Shore',exact:true}).tap()
-    const bar=await phone.locator('#coastViews').boundingBox()
-    assert(bar.x>=0 && bar.x+bar.width<=width,'Shore controls must fit on screen')
     const map=phone.locator('#minimap')
-    assert(await map.isHidden())
-    await phone.getByRole('button',{name:'Beach',exact:true}).tap()
-    await phone.screenshot({path:'beach-'+width+'.png'})
-    await phone.getByRole('button',{name:'Skyline',exact:true}).tap()
-    await phone.screenshot({path:'skyline-'+width+'.png'})
-    await phone.getByRole('button',{name:'Board',exact:true}).tap()
-    assert(await phone.locator('#coastViews').isHidden())
+    const pause=phone.getByRole('button',{name:'Pause',exact:true})
+    assert(await pause.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width>=44 && r.height>=44 && el.contains(document.elementFromPoint(r.x+22,r.y+22))
+    }))
+    await pause.tap()
+    await phone.locator('#resume').tap()
     const checkMap=async()=>{
       assert(await map.isVisible())
       assert(await map.evaluate(el=>{
         const m=el.getBoundingClientRect()
         return m.left>=0 && m.right<=innerWidth && m.bottom<=innerHeight &&
-          [...document.querySelectorAll('.pad,[data-back],nav,.credit,#station,#pickup,#auto,#fastForward div')].every(other=>{
+          [...document.querySelectorAll('.pad,[data-back],.credit,#station,#pickup,#auto,#fastForward div')].every(other=>{
             const b=other.getBoundingClientRect()
             return !b.width || b.left>=m.right || b.right<=m.left || b.top>=m.bottom || b.bottom<=m.top
           })
@@ -1835,8 +1794,6 @@ try{
     assert(await left.isDisabled())
     const pausedFrame=await phone.screenshot()
     assert(pausedFrame.equals(await phone.screenshot()))
-    await phone.getByRole('button',{name:'Pier',exact:true}).tap()
-    await phone.getByRole('button',{name:'Board',exact:true}).tap()
     await phone.locator('#resume').tap()
     assert(await left.isDisabled())
     await auto.tap()

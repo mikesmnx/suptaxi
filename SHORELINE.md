@@ -1,9 +1,6 @@
 # Molos route survey · #2
 
-**Route** draws the source polylines and three fictional game piers. Palm pier sits between the original landings. Bay pier is farther east. The Beach jetty extends into the cove behind the third rock barrier. Their walkways connect to the mapped seawall and are separate from the OpenStreetMap extract. **Overhead** uses a north-up orthographic camera on the actual 3D ground and decks, with a solid water colour and the decorative skyline hidden. Both use the same scale, centre and landing markers. Board and Pier retain orbit and zoom.
-
-![Overhead 3D geometry](docs/overhead.png)
-![Source route](docs/molos-route.png)
+The minimap shows the mapped coastline and three additional game piers. Palm pier sits between the original landings. Bay pier is farther east. The Beach jetty extends into the cove behind the third rock barrier. Their walkways connect to the mapped seawall and are separate from the OpenStreetMap extract.
 
 ## Source and coordinates
 
@@ -16,22 +13,22 @@ The renderer rotates the map by atan2(0.724, 0.69) in the XZ plane and translate
 
 ## Comparison with the source
 
-The desktop and portrait Route captures follow the [harbour bend](https://www.openstreetmap.org/way/777175036), [short connector](https://www.openstreetmap.org/way/241899540) and [northeast seawall](https://www.openstreetmap.org/way/1002804206). Shared endpoints are drawn once. The western spur extends southeast, while the eastern walkway has a loop and cross connection.
+The model follows the [harbour bend](https://www.openstreetmap.org/way/777175036), [short connector](https://www.openstreetmap.org/way/241899540) and [northeast seawall](https://www.openstreetmap.org/way/1002804206). Shared endpoints are drawn once. The western spur extends southeast, while the eastern walkway has a loop and cross connection.
 
 - West pier uses the final vertex of [166682381](https://www.openstreetmap.org/way/166682381).
 - East landing uses the final vertex of [510980601](https://www.openstreetmap.org/way/510980601) among the wooden footbridges 510980600 through 510980605.
 
-The markers are proposed gameplay locations. The dotted line measures their straight-line separation (about 198 m). Pier widths are schematic. The inland polygon closes outside the view. The extract excludes the marina interior, buildings, and small shoreline details. The three-metre deck width, 1.1 m seawall elevation, rails, vegetation and building positions are illustrative. The promenade follows the main seawall. See the [waterfront comparison](docs/waterfront.md) for the suggested platform dimensions and the skyline treatment.
+The two original landings are about 198 m apart. Pier widths are schematic. The inland polygon closes outside the view. The extract excludes the marina interior, buildings, and small shoreline details. The three-metre deck width, 1.1 m seawall elevation, rails, vegetation and building positions are illustrative. The promenade follows the main seawall. See the [waterfront comparison](docs/waterfront.md) for the suggested platform dimensions and the skyline treatment.
 
 ## Schematic waterfront extension · #10
 
-The original 198 m taxi trip and map projection are unchanged. The new eastward play area ends at scene X = 421 m. The Shore camera has Harbour, Molos, Beach, Skyline and Cathedral presets. The wider Route and Overhead maps include the curved decks, sand and rock arms. The route scale measures game distances.
+The original 198 m taxi trip and map projection are unchanged. The new eastward play area ends at scene X = 421 m.
 
 The [drone flight at 0:17](https://www.youtube.com/watch?v=x7IkJNArkqs&t=17s) shows separate rock barriers offshore from the beach, beyond the park. The [overhead pass at 0:25](https://www.youtube.com/watch?v=x7IkJNArkqs&t=25s) shows the pavement, green strip, cycle path, parked cars and boulevard. The [deck at 0:36](https://www.youtube.com/watch?v=x7IkJNArkqs&t=36s) has an asymmetric timber edge with rows of globe lamps.
 
 The eastward sequence follows [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. Reference ways include the timber edges [601746197](https://www.openstreetmap.org/way/601746197), [601747044](https://www.openstreetmap.org/way/601747044) and [510980593](https://www.openstreetmap.org/way/510980593), café locations 601746504, 601746822 and 601747184, and offshore barriers 305218667, 305218668 and 305218670.
 
-Beyond the pickup pier the model compresses the eastward spacing to roughly a third. The lookouts, terraces, marina basin, beach, rock lines and buildings are hand-modelled approximations. Extra kiosks along the taxi route make the cafés visible during play. The promenade uses local offsets from the original mapped wall. The eastern beach overlays that wall. Its waterline, the timber fronts and the rock lines share geometry with the movement checks and route diagram.
+Beyond the pickup pier the model compresses the eastward spacing to roughly a third. The lookouts, terraces, marina basin, beach, rock lines and buildings are hand-modelled approximations. Extra kiosks along the taxi route make the cafés visible during play. The promenade uses local offsets from the original mapped wall. The eastern beach overlays that wall. Its waterline, the timber fronts and the rock lines share geometry with the movement checks and minimap.
 
 
 
@@ -39,7 +36,7 @@ Beyond the pickup pier the model compresses the eastward spacing to roughly a th
 
 The [Main Pier satellite view](https://www.google.com/maps/@34.67125,33.04411,17z/data=!3m1!1e3) and [OSM way 166682381](https://www.openstreetmap.org/way/166682381) identify the harbour end. The old X = −232 m cutoff let the board circle the landing into the harbour. The new offshore limit follows the west face of the eight-metre landing at X = −198.91 m (landing centre minus four metres), from the tip to Z = 96 m. Inshore the mapped pier axis closes the harbour side and the deck collision envelope keeps the board clear of the piles. Orange floats sit 1.6 m beyond the centre limit. The marina, finger pontoons and quay are scenery. The eastern limit stays at X = 421 m.
 
-In **Shore → Molos**, look west along the [promenade](https://www.google.com/maps/@34.6739147,33.0478973,706m/data=!3m1!1e3). The paired lamp-lined jetties lead past the triangular lookout to the mapped branches and Main Pier. The existing Bay stop forms the long arm. Its shorter neighbour is 2.2 m wide and carries no passengers. The extra jetty, lookout, turquoise paving, beacon and café terraces are schematic. Their layout uses the game's compressed distances. The original four landing coordinates and fare distances are unchanged.
+Looking west along the [promenade](https://www.google.com/maps/@34.6739147,33.0478973,706m/data=!3m1!1e3), the paired lamp-lined jetties lead past the triangular lookout to the mapped branches and Main Pier. The existing Bay stop forms the long arm. Its shorter neighbour is 2.2 m wide and carries no passengers. The extra jetty, lookout, turquoise paving, beacon and café terraces are schematic. Their layout uses the game's compressed distances. The original four landing coordinates and fare distances are unchanged.
 
 | Looking west from the paired jetties | Harbour limit | Final approach from the bay |
 | --- | --- | --- |

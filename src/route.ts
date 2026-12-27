@@ -12,12 +12,10 @@ export const piers=[way('166682381'),way('510980600'),way('510980601'),way('5109
 export const west=piers[0].at(-1)!,east=piers[2].at(-1)!
 
 export const inland=[...shore,{x:2000,z:-2500},{x:-2500,z:-2500},{x:-2500,z:1600}]
-export const mapCenter={x:243,z:-144}
-export const mapScale=(w:number,h:number)=>Math.min(w/650,Math.max(h*.55,h-125)/625)
 
 // Rigid translation and rotation keep the water shader centred on the SUP.
 // The eastern tip lies 1 metre along X and 11 metres along negative Z.
-export const bearing=Math.atan2(.724,.69)
+const bearing=Math.atan2(.724,.69)
 export function scenePoint(p:typeof east){
   const x=p.x-east.x,z=p.z-east.z,c=Math.cos(bearing),s=Math.sin(bearing)
   return {x:1+c*x-s*z,z:-11+s*x+c*z}
@@ -91,59 +89,3 @@ export const beach=Array.from({length:33},(_,i)=>{
   return {x,z:seawall(x)+12*Math.sin(Math.PI*i/32)**.65}
 })
 export const cafes=[-216,-139,-46,50,106,209,287]
-export function drawRoute(svg:SVGSVGElement,overlay:boolean,board:{x:number,z:number,heading:number},origin:number,destination:number){
-  const c=Math.cos(bearing),s=Math.sin(bearing)
-  const toMap=({x,z}:Point)=>({x:east.x+c*(x-1)+s*(z+11),z:east.z-s*(x-1)+c*(z+11)})
-  const player=toMap(board)
-  // Keep the map north up and the text at screen size across aspect ratios.
-  const w=innerWidth,h=innerHeight
-  const scale=mapScale(w,h)
-  const point=({x,z}:typeof west)=>[w/2+(x-mapCenter.x)*scale,h/2+(z-mapCenter.z)*scale]
-  const line=(points:typeof shore)=>points.map(p=>point(p).join(',')).join(' ')
-  const marker=(p:typeof west,name:string,left=false,boat=false)=>{
-    const [x,y]=point(p)
-    return `<g transform="translate(${x} ${y})">
-      ${boat?'<path d="M-12 0H12L6 7H-7ZM-6 0V-7H2L7 0Z" fill="#77e6da" stroke="#103951" stroke-width="2"/>':
-        '<circle r="10" fill="#ffca53" stroke="#103951" stroke-width="3"/><circle r="3" fill="#103951"/>'}
-      <text x="${left?-16:16}" text-anchor="${left?'end':'start'}" y="5" fill="white" stroke="#08263d" stroke-width="3" paint-order="stroke">${name}</text></g>`
-  }
-  const [a,b]=point(toMap(stops[origin])),[endX,endY]=point(toMap(landings[destination]))
-  svg.setAttribute('viewBox',`0 0 ${w} ${h}`)
-  svg.innerHTML=`
-    <g visibility="${overlay?'hidden':'visible'}">
-    <defs><linearGradient id="depth" x2="1" y2="1">
-      <stop stop-color="#35bbaa"/><stop offset="1" stop-color="#064668"/>
-    </linearGradient></defs>
-    <rect width="100%" height="100%" fill="url(#depth)"/>
-    <path d="M${line(inland)}Z M${line(basin.map(toMap))}Z" fill="#f3deb4" fill-rule="evenodd"/>
-    <polyline points="${line(shore)}" fill="none" stroke="#fff1d2" stroke-width="5"/>
-    <polygon points="${line(beach.map(toMap))}" fill="#f3deb4"/>
-    <polygon points="${line(quay.map(toMap))}" fill="#c6a37b"/>
-    ${lookouts.map(deck=>`<polygon points="${line(deck.map(toMap))}" fill="#bb8151"/>`).join('')}
-    ${reefs.map(path=>`<path d="M${line(path.map(toMap))}" fill="none" stroke="#635f60" stroke-linecap="round" stroke-width="4"/>`).join('')}
-    ${cafes.map(x=>`<circle cx="${point(toMap({x,z:seawall(x)-10}))[0]}" cy="${point(toMap({x,z:seawall(x)-10}))[1]}" r="3" fill="#b95429"/>`).join('')}
-    <g class="boardwalks" fill="none" stroke="#95593a" stroke-linecap="round" stroke-linejoin="round" stroke-width="${Math.max(3,scale*3)}">
-      ${boardwalks.map(p=>`<polyline points="${line(p.map(toMap))}"/>`).join('')}
-    </g>
-    </g>
-    <polyline class="harbour-limit" points="${line(harbourLine.map(toMap))}" stroke="#ffbf43" stroke-dasharray="4 4" stroke-width="3"/>
-    <path d="M${a} ${b} L${endX} ${endY}" stroke="#fff" stroke-dasharray="4 6" stroke-width="2"/>
-    <g transform="translate(${w-116} ${h-110})">
-      <rect x="-99" y="-13" width="198" height="26" rx="8" fill="#08263de6"/>
-      <text x="-88" y="4" fill="white">To ${landings[destination].name}</text>
-      <text x="88" y="4" text-anchor="end" fill="#ffca53">${Math.round(routeDistance(origin,destination))} m total</text>
-    </g>
-    ${landings.map((p,i)=>marker(toMap(p),p.name,i===2 || (i===1 && scale<.7))).join('')}
-    ${marker(toMap(station),'Taxi station')}
-    ${marker(toMap(yacht),yacht.name,false,true)}
-    <g transform="translate(${point(player).join(' ')}) rotate(${(board.heading-bearing)*180/Math.PI})">
-      <path d="M0 -10 L7 7 L0 4 L-7 7 Z" fill="#fff" stroke="#103951" stroke-width="2"/>
-    </g>
-    <g transform="translate(${w-35} 42)" fill="#112f46" text-anchor="middle">
-      <circle r="23" fill="white" opacity=".85"/><path d="M0 -17L6 -3L0 -6L-6 -3Z"/><text y="13">N</text>
-    </g>
-    <g transform="translate(24 ${h-96})" fill="white">
-      <rect x="-8" y="-28" width="${50*scale+16}" height="36" rx="6" fill="#08263d" opacity=".9"/>
-      <text y="-8">50 m</text><path d="M0 -4V0H${50*scale}v-4" stroke="white" stroke-width="2" fill="none"/>
-    </g>`
-}

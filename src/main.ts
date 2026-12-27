@@ -14,7 +14,7 @@ import { floatBoard, rig } from './stroke'
 import { boardSpray } from './spray'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
-import { yacht, bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings, station, stationDistance, seawall } from './route'
+import { yacht, segments, landings, station, stationDistance, seawall } from './route'
 import * as T from 'three'
 import { motorYacht, trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
@@ -133,24 +133,8 @@ const sea=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
 sea.frustumCulled=false
 sea.renderOrder=-1
 scene.add(sea)
-const route=document.querySelector<HTMLElement>('#route')!
-const routeMap=route.querySelector('svg')!
-const survey=new T.OrthographicCamera(-1,1,1,-1,.1,1000)
-const center=scenePoint(mapCenter)
-survey.position.set(center.x,500,center.z)
-survey.up.set(Math.sin(bearing),0,-Math.cos(bearing))
-survey.lookAt(center.x,0,center.z)
-const fog=scene.fog
-const bay=new T.Color(0x137f98)
-let view=0,dirty=true
+let dirty=true
 function resize(){
-  const scaleMap=mapScale(innerWidth,innerHeight)
-  survey.right=innerWidth/(2*scaleMap)
-  survey.left=-survey.right
-  survey.top=innerHeight/(2*scaleMap)
-  survey.bottom=-survey.top
-  survey.updateProjectionMatrix()
-  if(view===2||view===3)drawRoute(routeMap,view===2,player,trip.origin,trip.destination)
   dirty=true
   const light=quality.value==='light'
   const shadowSize=light?768:1536
@@ -174,9 +158,8 @@ quality.onchange=()=>{
   resize()
   try{localStorage.setItem(qualityKey,quality.value)}catch{ /* Session only. */ }
 }
-const buttons=document.querySelectorAll<HTMLButtonElement>('nav button')
-const views=[[.52,.177,5.82],[1.37,.19,11]]
-let [yaw,pitch,radius]=views[0],time=0,paused=false
+const boardOrbit=[.52,.177,5.82]
+let [yaw,pitch,radius]=boardOrbit,time=0,paused=false
 const weather=document.querySelector<HTMLElement>('#weather')!
 const windSelect=weather.querySelector<HTMLSelectElement>('#windSelect')!
 const windMode=weather.querySelector<HTMLElement>('#windMode')!
@@ -192,37 +175,9 @@ function chooseWind(mode='auto'){
   dirty=true
 }
 windSelect.onchange=()=>chooseWind(windSelect.value)
-const coastViews=document.querySelectorAll<HTMLButtonElement>('#coastViews button')
-const coastline=[
-  {x:-183,z:-32,orbit:[.94,.4,125]},
-  {x:83,z:-48,orbit:[1.49,.57,205]},
-  {x:310,z:-61,y:34,orbit:[-.54,.30,180]},
-  {x:355,z:-107,y:40,orbit:[-.32,.096,167]},
-  {x:-32,z:-117,y:9,orbit:[.31,.45,62]}
-]
-let coastView=1
-coastViews.forEach((button,i)=>button.onclick=()=>{
-  coastView=i
-  coastViews.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
-  preset(4)
-})
-function preset(i:number){
-  view=i
-  // Use a wider shadow frustum for the aerial camera only.
-  const aerial=i===4
-  fog.far=aerial?(coastView===1?650:450):355
-  const w=aerial?142:13,h=aerial?88:7
-  Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.normalBias=aerial?.09:.009
-  enableStrokes(!launching&&i<2&&!paused&&!docking&&!pilot)
-  document.body.classList.toggle("shore",i===4)
-  route.hidden=i<2||i===4
-  route.classList.toggle('overlay',i===2)
-  if(i<2){ [yaw,pitch,radius]=views[i] }
-  else if(i===4){ [yaw,pitch,radius]=coastline[coastView].orbit }
-  else drawRoute(routeMap,i===2,player,trip.origin,trip.destination)
-  buttons.forEach((b,k)=>{if(k<5)b.setAttribute('aria-pressed',String(i===k))})
+function resetCamera(){
+  [yaw,pitch,radius]=boardOrbit
+  enableStrokes(!launching && !paused && !docking && !pilot)
 }
 const pausePanel=document.querySelector<HTMLElement>('#pausePanel')!
 const pauseButton=document.querySelector<HTMLButtonElement>('#pause')!
@@ -231,10 +186,10 @@ function togglePause(){
   dirty=true
   pausePanel.hidden=!paused
   audio.setPaused(paused)
-  enableStrokes(view<2&&!paused&&!docking&&!pilot)
-  pauseButton.textContent=paused?'Resume':'Pause'
+  enableStrokes(!paused&&!docking&&!pilot)
+  pauseButton.setAttribute('aria-label',paused?'Resume':'Pause')
 }
-buttons.forEach((b,i)=>b.onclick=()=>i<5?preset(i):togglePause())
+pauseButton.onclick=togglePause
 document.querySelector<HTMLButtonElement>('#resume')!.onclick=togglePause
 const controlsHelp=document.querySelector<HTMLDialogElement>('#controlsHelp')!
 document.querySelector<HTMLButtonElement>('#openControls')!.onclick=()=>{
@@ -270,7 +225,7 @@ function resetGame(){
   walkers.fill(null)
   followHeading=startHeading
   speed.textContent='0.0 m/s'
-  preset(0)
+  resetCamera()
   // Keep Continue available even when the browser blocks storage.
   launchMenu(audio,quality,startGame,{status:'loaded',...snapshot(trip,stock)})
 }
@@ -284,7 +239,7 @@ canvas.onpointermove=e=>{
 canvas.onwheel=e=>{
   dirty=true
   e.preventDefault()
-  radius=Math.max(3,Math.min(view===4?186:14,radius*Math.exp(e.deltaY*.001)))
+  radius=Math.max(3,Math.min(14,radius*Math.exp(e.deltaY*.001)))
 }
 const goal=document.querySelector('#goal')!
 const marker=document.querySelector<SVGSVGElement>('#waypoint')!
@@ -365,16 +320,16 @@ function updateStamina(){
     drink.classList.toggle('low',level<20)
     drink.setAttribute('aria-label',`Drink water. Stamina ${level}%. Bottles remaining ${stock.water}.`)
   }
-  drink.disabled=paused || view>=2 || stationMenuOpen() || !!docking || !stock.water || level===100
+  drink.disabled=paused || stationMenuOpen() || !!docking || !stock.water || level===100
 }
 drink.onclick=()=>{
-  if(!paused && view<2 && !stationMenuOpen() && !docking && stock.useWater()){
+  if(!paused && !stationMenuOpen() && !docking && stock.useWater()){
     audio.cue('Sip')
     updateStamina()
   }
 }
 shopButton.onclick=()=>{
-  if(pilot || trip.onboard || docking || paused || view>=2 || !atStation(player))return
+  if(pilot || trip.onboard || docking || paused || !atStation(player))return
   enableStrokes(false)
   paidUntil=0
   showShop()
@@ -391,10 +346,10 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-controlsHelp.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+controlsHelp.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && !paused && !docking && !pilot)
 // Only cancelling the prompt should return control directly to the board.
 resetPrompt.onclose=()=>{
-  if(resetPrompt.returnValue!=='reset')enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
+  if(resetPrompt.returnValue!=='reset')enableStrokes(!stationMenuOpen() && !paused && !docking && !pilot)
   resetPrompt.returnValue=''
 }
 function showOrders(){
@@ -420,7 +375,7 @@ function showOrders(){
   orders.showModal()
 }
 returnButton.onclick=()=>{
-  if(trip.onboard || docking || paused || view>=2)return
+  if(trip.onboard || docking || paused)return
   if(!pilot && atStation(player))return showOrders()
   if(trip.reserved)return cancelReservation()
   pilot=pilot?undefined:stationPilot()
@@ -441,7 +396,7 @@ function updateAuto(){
     '−'+trip.autoPercent+'% (€'+trip.autoFee.toFixed(2)+')'
 }
 autoButton.onclick=()=>{
-  if((!trip.onboard && !trip.reserved) || docking || paused || view>=2)return
+  if((!trip.onboard && !trip.reserved) || docking || paused)return
   trip.toggleAuto()
   pilot=trip.auto?autoPilot(trip.target):undefined
   enableStrokes(!trip.auto)
@@ -487,7 +442,7 @@ function startDocking(){
   pickup.hidden=true
 }
 function boardPassenger(){
-  if(!paused && view<2 && !stationMenuOpen() && !docking && !pilot && !trip.onboard && trip.status(player)==='ready')startDocking()
+  if(!paused && !stationMenuOpen() && !docking && !pilot && !trip.onboard && trip.status(player)==='ready')startDocking()
 }
 pickup.onclick=boardPassenger
 window.addEventListener('keydown',e=>{
@@ -499,10 +454,10 @@ window.addEventListener('keydown',e=>{
 const waypoint=new T.Vector3()
 function guide(){
   updateStamina()
-  if(view<2)updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1,
+  updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1,
     dispatch.phase==='waiting'?undefined:dispatch.board)
   const returning=!!pilot && !trip.auto
-  fastForward.hidden=(!pilot && !player.manualFast) || paused || view>=2
+  fastForward.hidden=(!pilot && !player.manualFast) || paused
   if(!fastForward.hidden){
     const rate=Number(playback.rate.toFixed(1))
     if(rateLabel.textContent!==rate+'×')rateLabel.textContent=rate+'×'
@@ -514,11 +469,11 @@ function guide(){
   const label=slow?'Slow down':docking?(docking.unloading?'Getting off…':'Boarding…'):destination+' · '+Math.round(distance)+' m'
   if(goal.textContent!==label)goal.textContent=label
   const status=trip.status(player)
-  updateBerth(uniforms.berth.value,trip.target,status,view<2 && !returning)
-  receipt.hidden=time>=paidUntil || view>=2
+  updateBerth(uniforms.berth.value,trip.target,status,!returning)
+  receipt.hidden=time>=paidUntil
   const offerPickup=trip.reserved && (trip.auto || status==='away')
-  autoButton.hidden=(!trip.onboard && !offerPickup) || !!docking || paused || view>=2
-  returnButton.hidden=trip.onboard || !!docking || paused || view>=2
+  autoButton.hidden=(!trip.onboard && !offerPickup) || !!docking || paused
+  returnButton.hidden=trip.onboard || !!docking || paused
   const browse=!pilot && atStation(player)
   shopButton.hidden=returnButton.hidden || !browse
   const action=returning?'Take over':browse?(trip.reserved?'Change order':'View orders'):
@@ -529,7 +484,7 @@ function guide(){
     returnButton.classList.toggle('orders',browse)
     returnButton.setAttribute('aria-pressed',String(returning))
   }
-  pickup.hidden=!!pilot || trip.onboard || !!docking || paused || view>=2 || status==='away'
+  pickup.hidden=!!pilot || trip.onboard || !!docking || paused || status==='away'
   pickup.disabled=status!=='ready'
   const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(trip.bonus?' (+25%)':'')+(matchMedia('(hover:none) and (pointer:coarse) and (any-hover:none)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
@@ -550,7 +505,7 @@ function guide(){
     left>meter.left-18?meter.bottom+22:0,
     badge && left>badge.left-18 && left<badge.right+18?badge.bottom+22:0)
   const top=T.MathUtils.clamp(offscreen?innerHeight*.42:(1-waypoint.y)*innerHeight/2,minTop,innerHeight-88)
-  marker.toggleAttribute('hidden',!!docking || view>=2)
+  marker.toggleAttribute('hidden',!!docking)
   marker.style.transform='translate('+(left-18)+'px,'+(top-18)+'px) rotate('+(offscreen?-90*side:0)+'deg)'
 }
 const target=new T.Vector3(),mirrorTarget=new T.Vector3(),lookAhead=new T.Vector3()
@@ -560,23 +515,12 @@ window.addEventListener('click',()=>{if(!launching)dirty=true})
 function frame(now:number){
   requestAnimationFrame(frame)
   const frozen=launching||paused||orders.open||shop.open||sound.open||resetPrompt.open||controlsHelp.open
-  if(view===3 || ((frozen||view===2)&&!dirty)){previous=now;return}
+  if(frozen && !dirty){previous=now;return}
   dirty=false
-  if(view===2){
-    scene.fog=null
-    scene.background=bay
-    sea.visible=backdrop.visible=false
-    renderer.render(scene,survey)
-    sea.visible=backdrop.visible=true
-    scene.background=null
-    scene.fog=fog
-    previous=now
-    return
-  }
   const realDt=frozen?0:Math.min(.1,Math.max(0,(now-previous)/1000))
-  const dt=view<2?playback.advance(realDt,player,pilot):realDt
+  const dt=playback.advance(realDt,player,pilot)
   time+=dt
-  if(!launching && view<2 && !paused && !stationMenuOpen()){
+  if(!frozen && !arrival.open){
     dispatch.advance(dt,trip)
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
     if(docking){
@@ -611,7 +555,7 @@ function frame(now:number){
   const reading=player.contact && trip.status(player)!=='ready'?'Turn':player.speed.toFixed(1)+' m/s'
   if(speed.textContent!==reading)speed.textContent=reading
   const {x,z,heading}=player
-  if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
+  followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
   sup.updateMatrix()
@@ -640,37 +584,28 @@ function frame(now:number){
   if(canvas.dataset.blade!==wet)canvas.dataset.blade=wet
   uniforms.boardPosition.value.set(x,z)
   uniforms.heading.value=heading
-  if(view===4)sun.target.position.set(coastline[coastView].x,13,-95)
-  else sun.target.position.set(x,0,z-6)
-  sun.position.copy(sun.target.position).addScaledVector(sunlight,view===4?280:26)
+  sun.target.position.set(x,0,z-6)
+  sun.position.copy(sun.target.position).addScaledVector(sunlight,26)
   previous=now
   // Ease from the concept framing to a chase view with the bow centred.
-  const blend=view===0?player.travelView**2*(3-2*player.travelView):0
-  const reveal=view!==0?0:docking?T.MathUtils.smoothstep(docking.elapsed,0,1.32):
+  const blend=player.travelView**2*(3-2*player.travelView)
+  const reveal=docking?T.MathUtils.smoothstep(docking.elapsed,0,1.32):
     1-T.MathUtils.smoothstep(time-dockedAt,1.8,3.1)
-  const distance=(radius+blend*2.35)*(1-.24*reveal)*Math.max(1,Math.min(view===4?1.19:2.4,.82/camera.aspect))
+  const distance=(radius+blend*2.35)*(1-.24*reveal)*Math.max(1,Math.min(2.4,.82/camera.aspect))
   const tilt=Math.min(1.52,pitch+blend*.135)
   const horizontal=distance*Math.cos(tilt)
   target.set(-.16*Math.min(1,camera.aspect),1.28,-.93)
-  let angle=yaw
-  if(view===4){
-    const focus=coastline[coastView]
-    target.set(focus.x,focus.y??1,focus.z)
-    // Keep the harbour light and the first buoys in the portrait crop.
-    if(coastView===0 && camera.aspect<1)target.set(landings[0].x,1,9)
-  }else{
-    target.applyAxisAngle(camera.up,rotation)
-    if(blend)target.lerp(lookAhead.set(1.55*Math.sin(followHeading),1.05,-1.55*Math.cos(followHeading)),blend)
-    target.x+=x
-    target.z+=z
-    angle+=rotation-blend*(startHeading+views[0][0])
-  }
+  target.applyAxisAngle(camera.up,rotation)
+  if(blend)target.lerp(lookAhead.set(1.55*Math.sin(followHeading),1.05,-1.55*Math.cos(followHeading)),blend)
+  target.x+=x
+  target.z+=z
+  let angle=yaw+rotation-blend*(startHeading+boardOrbit[0])
   // Briefly reveal the front seat without changing the player's orbit.
   angle+=.81*reveal
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
   // Lift the orbit when the yacht would come between the eye and the SUP.
   // Test the whole sight line so a zoomed-out camera also clears the cabin.
-  if(view<2 && Math.abs(x-yacht.x)<48 && Math.abs(z-yacht.z+12)<56){
+  if(Math.abs(x-yacht.x)<48 && Math.abs(z-yacht.z+12)<56){
     let gap=Infinity
     for(let i=1;i<=24;i++){
       const dx=Math.abs(x+(camera.position.x-x)*i/24-yacht.x)-3.55
@@ -735,7 +670,7 @@ function frame(now:number){
 }
 
 // Warm up the playable scene behind the menu artwork.
-preset(0)
+resetCamera()
 requestAnimationFrame(now=>{
   frame(now)
   requestAnimationFrame(()=>launchMenu(audio,quality,startGame))
@@ -758,6 +693,6 @@ function startGame(saved?:typeof initialProgress){
   }else commitProgress()
   launching=false
   previous=performance.now()
-  preset(0)
+  resetCamera()
   dirty=true
 }

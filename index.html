@@ -4,27 +4,17 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#134b61;color:white;font:600 14px system-ui}
 canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-header,nav{position:fixed;display:flex;align-items:center;background:#08263dd9;border:1px solid #ffffff44;box-shadow:0 3px 14px #002b4733;border-radius:32px;backdrop-filter:blur(10px)}
+header{position:fixed;display:flex;align-items:center;background:#08263dd9;border:1px solid #ffffff44;box-shadow:0 3px 14px #002b4733;border-radius:32px;backdrop-filter:blur(10px)}
 header{left:22px;top:22px;padding:11px 19px;gap:12px}
-nav{bottom:18px;right:18px;padding:5px;white-space:nowrap}
 button{color:white;background:none;border:0;border-radius:28px;padding:10px 15px;font:inherit;cursor:pointer}
 button:hover{background:#ffffff24}button[aria-pressed=true]{color:#102f45;background:#ffca53}
-aside{position:fixed;right:28px;bottom:80px;text-shadow:0 1px 5px #002637;pointer-events:none}
-@media(max-width:850px){nav{left:50%;right:auto;transform:translateX(-50%);bottom:8px}aside{display:none}button{padding:9px 10px;font-size:12px}}
-#route{position:fixed;inset:0;background:#07526c}
-#route.overlay{background:transparent}#route svg{width:100%;height:100%;font-size:14px}
-#route a{position:absolute;bottom:64px;left:16px;color:white;font-size:12px;background:#08263de6;padding:4px 8px;border-radius:6px}
-body:has(#route:not([hidden])) aside{display:none}
-.credit{position:fixed;bottom:10px;left:12px;color:white;background:#08263dc9;padding:3px 7px;font-size:11px;border-radius:4px}
-#route:not([hidden])+.credit{display:none}
-@media(max-width:850px){.credit{bottom:auto;top:76px}}
+@media(max-width:850px){aside{display:none}button{padding:9px 10px;font-size:12px}}
+.credit{position:fixed;top:76px;left:12px;color:white;background:#08263dc9;padding:3px 7px;font-size:11px;border-radius:4px}
 @media(max-width:450px){button{padding:9px 6px;font-size:11px}}
 body{overflow:hidden;user-select:none;-webkit-user-select:none}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-nav{left:50%;right:auto;transform:translateX(-50%)}
-aside{top:auto;bottom:22px;right:50%;transform:translateX(50%);white-space:nowrap;font-size:12px;background:#08263dc9;padding:7px 12px;border-radius:20px}
+aside{position:fixed;text-shadow:0 1px 5px #002637;pointer-events:none;bottom:22px;right:50%;transform:translateX(50%);white-space:nowrap;font-size:12px;background:#08263dc9;padding:7px 12px;border-radius:20px}
 @media(max-width:899px){aside{display:none}}
-.credit{top:76px;bottom:auto}
 #telemetry,.pad{position:fixed;display:flex;align-items:center;background:#08263de8;border:1px solid #ffffff59;box-shadow:0 3px 14px #002b4733;border-radius:32px}
 #telemetry{top:22px;right:22px;gap:8px;padding:3px 4px 3px 15px}
 output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
@@ -43,6 +33,9 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
   #controlsHelp section{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
   #controlsHelp p{margin-top:7px}
 }
+#pause{display:grid;place-items:center;width:44px;height:44px;padding:0;margin-block:-3px;color:#ffda80}
+#pause svg{fill:currentColor;width:18px;height:18px}
+#pause[aria-label="Pause"] .play,#pause[aria-label="Resume"] .bars{display:none}
 #reset{background:#ffffff1a;color:#ffda80}
 #pausePanel:not([hidden]){position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:16px;padding:6px 6px 6px 22px;letter-spacing:2px;background:#08263df5;border-radius:32px;border:1px solid #ffffff59;box-shadow:0 6px 24px #00213f55}
 #resume,#confirmReset{min-height:44px;background:#ffca53;color:#102f45;font-size:14px;font-weight:700}
@@ -62,52 +55,49 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 [data-stroke=right]{right:18px;flex-direction:row-reverse}
 [data-stroke=right] svg{transform:scaleX(-1)}
 [data-stroke=right] span{text-align:right}
-body:has(#route:not([hidden])) :is(.pad,#telemetry),body.shore :is(.pad,#telemetry){display:none}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
   header{top:10px;left:10px;padding:10px 12px;font-size:12px;gap:6px}
   #telemetry{top:10px;right:10px;padding-left:9px;font-size:12px;gap:3px}
   .credit{top:58px;left:10px;font-size:10px}
-  .pad{bottom:70px;padding:10px 13px;font-size:14px}
+  .pad{bottom:max(16px,env(safe-area-inset-bottom));padding:10px 13px;font-size:14px}
   [data-stroke=left]{left:10px}[data-stroke=right]{right:10px}
   .pad small{display:none}
   aside{display:none}
-  nav{bottom:8px}
-  nav button{min-height:40px}
 }
 @media(max-height:500px) and (min-width:570px){
   .pad{bottom:18px;padding:10px;gap:4px;flex-direction:column}
-  nav button{padding:9px 7px;font-size:12px}
 }
-@media(max-width:350px){header{font-size:10px}nav button{padding:8px 4px}}
-@media(min-width:900px){nav{bottom:auto;top:17px}}
+@media(max-width:430px){
+  header{max-width:calc(100vw - 237px);min-height:44px;padding:5px 9px;font-size:11px;line-height:1.2}
+  header svg{flex:none}
+}
+@media(max-width:370px){
+  header{max-width:calc(100vw - 225px);font-size:10px}
+  header svg{display:none}
+  #telemetry{gap:0;padding-left:6px}
+}
 @media(max-height:500px) and (min-width:630px){
   header,#telemetry{top:8px}
-  nav{bottom:auto;top:6px;padding:3px}
-  body:has(#route:not([hidden])) nav{top:auto;bottom:6px}
-  body:has(#route:not([hidden])) #route a{bottom:10px}
   .pad{min-width:68px}
 }
 @media(max-height:500px) and (max-width:700px){
   header{font-size:10px;padding:8px}
-  nav button{padding:9px 5px}
 }
 [data-back]{display:none}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
-  [data-back]{display:block;position:fixed;bottom:138px;height:44px;min-width:68px;background:#08263de8;border:1px solid #ffffff59;color:#ffda80;touch-action:none;-webkit-touch-callout:none}
+  [data-back]{display:block;position:fixed;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 68px);height:44px;min-width:68px;background:#08263de8;border:1px solid #ffffff59;color:#ffda80;touch-action:none;-webkit-touch-callout:none}
   [data-back=left]{left:10px}[data-back=right]{right:10px}
   [data-back]:active{background:#ffca53;color:#102f45}
   [data-back]:disabled{opacity:.55}
 }
 @media(max-height:500px) and (min-width:570px){[data-back]{bottom:105px}}
-body:has(#route:not([hidden])) [data-back],body.shore [data-back]{display:none}
 #waypoint{position:fixed;top:0;left:0;width:36px;height:36px;pointer-events:none;filter:drop-shadow(0 2px 3px #502300aa)}
-#waypoint[hidden],body:has(#route:not([hidden])) :is(#waypoint,#pickup,#auto),body.shore :is(#waypoint,#pickup){display:none}
+#waypoint[hidden]{display:none}
 :is(#pickup,#auto){position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;min-height:46px;font-size:15px;white-space:nowrap}
 #auto{display:inline-flex;align-items:center;gap:9px;padding:8px 16px}
 #auto[hidden]{display:none}
 #station{position:fixed;right:22px;top:76px;background:#08263de8;color:#ffda80;border:1px solid #ffca53;min-height:44px;font-size:13px}
 #station[aria-pressed=true]{background:#ffca53;color:#102f45}
-body:has(#route:not([hidden])) #station,body.shore #station{display:none}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){#station{right:10px;top:58px;font-size:12px;padding:8px 11px}}
 #auto small{font-size:12px;font-weight:600}
 #auto[aria-pressed=true]{color:white;background:#08263de8;border:1px solid #ffca53}
@@ -128,10 +118,9 @@ body:has(#route:not([hidden])) #station,body.shore #station{display:none}
 @media(max-height:500px){#fastForward div{top:58px}#fastForward span{line-height:46px}}
 @media(max-width:570px){#fastForward div{top:108px;grid-template-columns:39px auto 62px;column-gap:8px}#fastForward span{font-size:23px;line-height:50px}}
 @media(prefers-reduced-motion:reduce){#fastForward path{animation:none!important}#trails{display:none}}
-body:has(#route:not([hidden])) #fastForward,body.shore #fastForward{display:none}
 #pickup:disabled{background:#08263de8;color:#ffda80}
-@media(max-width:570px){:is(#pickup,#auto){bottom:146px;font-size:13px}}
-@media(max-height:500px) and (min-width:630px){:is(#pickup,#auto){bottom:18px}}
+@media(max-width:570px){:is(#pickup,#auto){bottom:142px;font-size:13px}}
+@media(max-height:500px) and (min-width:461px){:is(#pickup,#auto){bottom:18px}}
 .readings{display:grid;text-align:center;line-height:1.2;font-variant-numeric:tabular-nums}
 #balance{color:#ffda80;font-size:1.1em}
 #saveWarning{color:#ffda80;font-size:10px}
@@ -139,21 +128,14 @@ body:has(#route:not([hidden])) #fastForward,body.shore #fastForward{display:none
 .readings output{font-size:.84em}
 #receipt{width:max-content;max-width:94vw;position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:pre-line;text-align:center;line-height:1.45;pointer-events:none}
 #pickup:not([hidden]) ~ #receipt{margin-bottom:54px}
-body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
-@media(max-width:570px){:is(#receipt,#auto){bottom:193px;font-size:13px}}
+@media(max-width:570px){#receipt{bottom:142px;font-size:13px}}
 @media(max-height:500px) and (min-width:630px){#receipt{bottom:18px}}
-#coastViews{display:none}
-body.shore #coastViews{display:flex;position:fixed;bottom:15px;left:50%;transform:translateX(-50%);padding:4px;background:#08263de8;border-radius:32px}
-body.shore aside{display:none}
-#coastViews button{min-height:40px;padding-inline:clamp(5px,2.1vw,16px)}
-@media(max-width:899px){body.shore #coastViews{bottom:68px}}
-@media(max-height:500px) and (min-width:630px){body.shore #coastViews{bottom:10px}}
 #minimap{position:fixed;left:12px;top:104px;width:254px;padding:0;overflow:hidden;background:linear-gradient(#126781,#082c4b 85%);border:1px solid #ffffff80;border-radius:16px;box-shadow:0 3px 14px #002b4755}
 #minimap svg{display:block;width:100%;fill:white}
 #minimap text{font:700 13px system-ui;text-anchor:middle;stroke:#08263d;stroke-width:3px;paint-order:stroke}
 #minimap .destination{fill:#ffce42}
 #minimap .destination circle{r:9;stroke:#ffce42;fill:#092a43;stroke-width:4}
-#minimap span,#minimap[aria-expanded=false] svg,body.shore #minimap,body:has(#route:not([hidden])) #minimap{display:none}
+#minimap span,#minimap[aria-expanded=false] svg{display:none}
 #minimap[aria-expanded=false]{width:72px;height:44px;background:#08263de8}
 #minimap[aria-expanded=false] span{display:inline}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none),(max-height:500px){
@@ -171,7 +153,7 @@ body.shore aside{display:none}
   #fastForward span{font-size:17px;line-height:38px}
 }
 @media(min-width:461px) and (max-width:629px) and (max-height:345px){
-  .credit{top:20px;left:50%;transform:translateX(-50%)}
+  .credit{top:126px;left:8px;width:72px;padding:4px 1px;text-align:center;font-size:9px;line-height:1.2}
   #minimap{top:54px;width:160px}
 }
 #station.orders{background:#ffca53;color:#08263d}
@@ -207,15 +189,10 @@ body.shore aside{display:none}
   #orderList b{font-size:16px}
 }
 @media(max-width:460px){
-  #pickup{bottom:193px}
   #pickup:not([hidden]) ~ #receipt{margin-bottom:52px}
-}
-@media(max-height:500px) and (min-width:540px) and (max-width:629px){
-  :is(#pickup,#auto){bottom:66px}
 }
 #openShop{position:fixed;top:128px;right:22px;min-height:44px;background:#08263df5;color:#84f1de;border:1px solid #84f1de}
 #openShop svg{vertical-align:middle;margin-right:6px}
-body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){#openShop{right:10px;top:109px}}
 #shop h2{padding-right:48px}
 #shopCash{float:right;color:#ffce59;font-size:17px}
@@ -255,7 +232,6 @@ body:has(#route:not([hidden])) #openShop,body.shore #openShop{display:none}
 #drink i{grid-column:1/-1;background:#ffffff30;height:6px;border-radius:5px;overflow:hidden}
 #drink i::before{content:'';display:block;height:100%;width:var(--level);background:var(--energy);border-radius:5px}
 #drink.low{--energy:#ff9b54}
-body:has(#route:not([hidden])) #drink,body.shore #drink{display:none}
 #openShop:not([hidden])~#drink{top:180px}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
   #drink{top:109px;right:10px;width:112px}
@@ -278,7 +254,7 @@ body:has(#route:not([hidden])) #drink,body.shore #drink{display:none}
 #arrival div button+button{background:#83f0dc}
 #arrival svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #arrival div button:active{transform:translateY(2px)}
-body:has(#arrival[open]) :is(.pad,[data-back],nav,aside,#minimap,#drink,#waypoint,#station,#openShop,#auto,#telemetry,header){display:none}
+body:has(#arrival[open]) :is(.pad,[data-back],aside,#minimap,#drink,#waypoint,#station,#openShop,#auto,#telemetry,header){display:none}
 @media(max-height:460px){
   #arrival{padding:9px 63px 9px 12px;bottom:7px}
   #arrival h2{display:none}
@@ -294,7 +270,7 @@ body:has(#arrival[open]) :is(.pad,[data-back],nav,aside,#minimap,#drink,#waypoin
 #liveWind{font-size:10px}
 #weather button{width:44px;height:44px;padding:0;display:grid;place-items:center}
 #speakerControls:not([hidden]){display:flex}
-body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display:none}
+body:has(dialog[open]) #weather{display:none}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none),(max-height:500px){
   #weather{left:10px;top:170px}
 }
@@ -312,7 +288,6 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
   #speakerControls{position:fixed;right:146px;top:158px;border-radius:26px;background:#08263de8}
 }
 @media(min-width:461px) and (max-width:539px) and (max-height:345px){
-  .credit{left:122px;transform:none;font-size:9px}
   #drink,#openShop:not([hidden])~#drink{right:86px;top:108px}
 }
 #openSound{color:#83f0dc}
@@ -444,7 +419,7 @@ body.launching canvas{visibility:hidden}
     <strong>FAST FORWARD</strong><span></span>
   </div>
 </div>
-<section id="route" hidden><svg role="img" aria-label="Molos shoreline with five landings and straight-line distance"></svg><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></section><a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+<a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg><span id="goal"></span></header>
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <button id="minimap" aria-label="Minimap" aria-expanded="true"></button>
@@ -529,17 +504,15 @@ body.launching canvas{visibility:hidden}
   <i></i>
 </button>
 <button id="auto" hidden aria-pressed="false"><strong>Auto</strong><small></small></button>
-<nav aria-label="Camera"><button aria-pressed="true">Board</button><button>Pier</button><button>Overhead</button><button>Route</button><button>Shore</button><button id="pause" aria-keyshortcuts="P" title="Pause or resume (P)">Pause</button></nav>
 <div id="pausePanel" hidden><strong role="status">PAUSED</strong><button id="resume">Resume</button></div>
 <dialog id="resetPrompt" aria-labelledby="resetTitle" aria-describedby="resetDetail">
   <h2 id="resetTitle">Return to the main menu?</h2>
   <p id="resetDetail">This cancels your current order. Choose Continue to return to East pier with your balance and gear.</p>
   <form method="dialog"><button autofocus>Cancel</button><button id="confirmReset" value="reset">Reset</button></form>
 </dialog>
-<div id="coastViews" role="group" aria-label="Shore viewpoints"><button>Harbour</button><button aria-pressed="true">Molos</button><button>Beach</button><button>Skyline</button><button>Cathedral</button></div>
 <aside>W forward · <span id="steerHint"></span> · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
 <div id="receipt" role="status" hidden></div>
-<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output><small id="saveWarning" role="status"></small></div><button id="openControls" title="Controls and settings" aria-label="Controls and settings" aria-haspopup="dialog">?</button><button id="reset">Reset</button></div>
+<div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output><small id="saveWarning" role="status"></small></div><button id="pause" aria-label="Pause" aria-keyshortcuts="P" title="Pause or resume (P)"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="bars" d="M3 1h4v16H3zM11 1h4v16h-4z"/><path class="play" d="M3 1v16l13-8Z"/></svg></button><button id="openControls" title="Controls and settings" aria-label="Controls and settings" aria-haspopup="dialog">?</button><button id="reset">Reset</button></div>
 <dialog id="controlsHelp" aria-labelledby="controlsTitle">
   <form method="dialog"><h2 id="controlsTitle">Controls &amp; settings</h2><button autofocus>Done</button></form>
   <section>
@@ -554,7 +527,7 @@ body.launching canvas{visibility:hidden}
       <p><strong>Fast-forward</strong> Hold Shift with W or S for 3× game time. Each stroke uses twice the usual stamina.</p>
       <p><strong>Brake and reverse</strong> Hold S or both Back buttons. Tap Back on one side or hold S and tap A or D to turn the nose left or right.</p>
       <p><strong id="rideStats"></strong><br>Manual tips reward smooth and fast rides, 5% each.</p>
-      <p><strong>Pause</strong> Press P or tap Pause.</p>
+      <p><strong>Pause</strong> Press P or tap the pause icon next to your balance.</p>
     </div>
   </section>
 </dialog>
