@@ -5,7 +5,7 @@ import detail from './detail.glsl?raw'
 export const breeze={value:new T.Vector2()}
 
 // Keep flat faces separate from the shared rings of the sculpted surfaces.
-export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'|'tower'|'terrain'){
+export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:'crew'|'deck'|'land'|'joint'|'tower'|'glass'|'terrain'){
   const group=new T.Group()
   const material=new T.MeshStandardMaterial({
     side:T.DoubleSide,vertexColors:true,roughness:.78,shadowSide:T.DoubleSide
@@ -17,6 +17,27 @@ export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:'crew'|
     shader.fragmentShader='varying vec3 localPoint;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>','#include <color_fragment>\n'+
       (kind==='crew'?'#define ON_BOARD\n':kind==='deck'?'#define ON_DECK\n':kind==='land'?'#define ON_LAND\n':'')+detail)
+    if(kind==='glass'){
+      // The glass batch contains only recessed facade panels. Use the same
+      // sun as the rest of the scene in both the main and water mirror passes.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 eye=normalize(vViewPosition);
+        vec3 reflected=reflect(-eye,normal);
+        vec3 skyRay=inverseTransformDirection(reflected,viewMatrix);
+        float horizon=smoothstep(.02,.57,skyRay.y);
+        vec3 sky=mix(vec3(.69,.78,.85),vec3(.11,.38,.72),horizon);
+        // Soft streaks in the sky reflected across adjacent windows.
+        float cloud=sin(21.*skyRay.y+2.*sin(13.*skyRay.x))+sin(32.*skyRay.y+8.*skyRay.x);
+        sky=mix(sky,vec3(.98,.95,.89),.66*smoothstep(.35,1.9,cloud));
+        float incidence=clamp(dot(eye,normal),0.,1.);
+        float fresnel=.14+.46*pow(1.-incidence,3.);
+        vec3 sun=directionalLights[0].direction;
+        float alignment=clamp(dot(reflected,sun),0.,1.);
+        float bloom=.26*pow(alignment,34.)+1.22*pow(alignment,390.);
+        outgoingLight=mix(outgoingLight,sky,fresnel);
+        outgoingLight+=vec3(1.,.63,.24)*bloom*smoothstep(0.,.35,dot(normal,sun));
+        #include <opaque_fragment>`)
+    }
     if(kind==='tower'){
       // Keep the skyline legible through the same warm haze from farther out.
       shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`

@@ -637,7 +637,99 @@ function boulevardOffices(){
   box(-43,4.55,-39,17.2,.4,3.4,0xc5bfa8)
 }
 
+// Separate the panes from the masonry in one batch so only glass reflects the sun.
+type Pane=[V,V,V,V,number]
+type Profile=[number,number][] // x, depth along the street-facing edge, west to east
+function office(x:number,z:number,panes:Pane[]){
+  const stone=0xffefda,white=0xf5f2e9,bronze=0xad7550,steel=0x375261
+  // Each facade starts on a recessed retail floor and follows a different plan.
+  // The bevels catch the low western sun, even when the broad front is in shade.
+  function curtain(profile:Profile,floors:number,glass:number,trim:number,band:number,fin:number){
+    const h=3+floors*3
+    box(x,h/2,z-1,11.8,h,8,trim)
+    box(x,1.52,z+4,11.7,3,3,steel)
+    for(const side of [-1,1]){
+      const u=x+side*5.94
+      for(let j=0;j<floors;j++){
+        const y=4+j*3
+        for(const v of [-3.6,-1.2,1.2]){
+          quad([u,y,z+v],[u,y,z+v+1.5],[u,y+1.62,z+v+1.5],[u,y+1.62,z+v],steel)
+        }
+      }
+    }
+    // Close the side reveals when the curtain projects beyond the main block.
+    for(const [a,d] of [profile[0],profile[profile.length-1]]){
+      if(d>3)box(x+a,h/2,z+(3+d)/2,.16,h,d-3,trim)
+    }
+    for(const [i,[a,d]] of profile.entries()){
+      const u=x+a
+      box(u,(h+3)/2,z+d-.4,fin,h-2,fin+.98,trim)
+      if(!profile[i+1])break
+      const [b,e]=profile[i+1]
+      const v=x+b
+      for(let j=0;j<floors;j++){
+        const y=3+j*3,top=y+3
+        const base:V=[u,y+band,z+d],end:V=[v,y+band,z+e]
+        // Set the raked glass deeper into the angled corner bays.
+        const inset=(e-d>b-a ? .69 : .36)+.22*sin(i*3+j*2.35)
+        const left:V=[u,top,z+d-inset],right:V=[v,top,z+e-inset]
+        panes.push([base,end,right,left,glass])
+        quad([u,y,z+d],[v,y,z+e],end,base,trim)
+        quad(left,right,[v,top,z+e],[u,top,z+d],steel)
+      }
+      quad([u,h,z+d],[v,h,z+e],[v,h+.58,z+e],[u,h+.58,z+d],trim)
+      quad([u,h,z+d],[v,h,z+e],[v,h,z+2.9],[u,h,z+2.9],trim)
+    }
+    return h
+  }
+  if(x===27){
+    // Rounded white corner and recessed terraces east of the church.
+    const h=curtain([[-5.9,3],[-3.97,5.55],[-2.8,6.35],[.1,6.8],[3.1,6.8],[5.9,6.8]],6,0x245e86,white,.16,.51)
+    for(let i=0;i<2;i++){
+      const y=h+1.5+3*i
+      box(x+1,y,z-i,9,3,9,white)
+      box(x+1,y,z+4.58-i,8.5,1.8,.21,steel)
+      box(x,y+1.5,z-i,11.4,.31,12,white)
+      box(x,y-1.08,z+5.9-i,11.45,.65,.14,white)
+    }
+  }else if(x===79){
+    // Bowed sea-green curtain wall beneath a broad cantilevered shade.
+    const h=curtain([[-5.9,3],[-4.7,5.55],[-2.55,6.52],[0,7],[2.55,6.52],[4.45,5.25],[5.9,3]],8,0x19616b,steel,.26,.1)
+    box(x,h+.5,z,12.7,.45,15,stone)
+    box(x-1,h+1.6,z-1,7,2,7,white)
+    for(let i=0;i<3;i++)box(x,h+1+i*.36,z+2.56,7,.14,.23,steel)
+    for(const s of [-1,1])for(const offset of [-4.7,-1.7,1.3]){
+      box(x+s*5.94,h/2,z+offset,.55,h,.47,stone)
+    }
+  }else if(x===157){
+    // Bronze fins, a dark stair core and an offset penthouse.
+    const h=curtain([[-5.9,3],[-4.1,5.75],[-1.95,6.2],[.2,6.2],[2.35,6.2],[5.9,3]],7,0x192f44,bronze,.09,.19)
+    box(x+4,h/2+1,z+4.8,3.8,h+2,3.5,steel)
+    for(let j=0;j<4;j++)box(x+2.6+j*.94,h/2+1,z+6.6,.18,h+2,.47,bronze)
+    box(x+2,h+1,z,7,2.1,11,steel)
+  }else if(x===222){
+    // Deep horizontal eyebrows wrapping around a chamfered corner.
+    const h=curtain([[-5.9,3],[-3.4,6.65],[1,6.65],[5.9,6.65]],5,0x2d5667,white,.65,.13)
+    for(let y=3;y<=h;y+=3)box(x,y,z+.7,12.6,.32,13.4,white)
+    box(x-2,h+1.6,z,7,3,8,stone)
+    box(x-2,h+1.65,z+4,6,1.66,.25,steel)
+  }else if(x===287){
+    // Two projecting bays separated by a tall central spine.
+    const h=curtain([[-5.9,3],[-3.7,6.5],[-.65,5],[.65,3.6],[2.6,6.5],[5.9,3]],8,0x386687,stone,.42,.18)
+    box(x,h/2+1,z+4.9,1.5,h+2,3.9,stone)
+    box(x-2,h+1,z,6,2,9,stone)
+    box(x+2.7,h+.32,z,6,.45,13,steel)
+  }else{
+    // Low port offices with a narrow glazed stair tower.
+    const h=curtain([[-5.9,3],[-4,5.75],[-1,5.75],[2.5,5.75],[5.9,5.75]],4,0x4d6877,stone,.86,.24)
+    box(x-3,h/2+2,z+2.5,3.6,h+4,7.5,bronze)
+    box(x-3,h/2+1.5,z+6.3,2.7,h+2,.18,steel)
+    for(let j=0;j<3;j++)box(x-4+j,h/2+2,z+6.44,.15,h+4,.3,stone)
+  }
+}
+
 export function scenery(){
+  const panes:Pane[]=[]
   boulevardOffices()
   box(3,1.18,-49.5,25,.15,20,0xdac29d)
   for(let i=0;i<4;i++)box(3,1.3+i*.12,-49.5,18.3-i*.42,.16,16-i*.63,0xffe6be)
@@ -696,14 +788,23 @@ export function scenery(){
   // Vary the street frontage, leaving cross streets open to the inland roofs.
   for(let x=-220;x<430;x+=13){
     if(Math.abs(x-361)<43 || (x>=-78 && x<=14) || (x+220)%65===26)continue
-    const glass=[-168,27,79,157,222,287].includes(x)
-    const floors=glass?7+Math.abs(x%2):3+Math.floor(random()*4)
-    const h=2+floors*3,z=-42-random()*10
+    const z=-42-random()*10
+    if([-168,27,79,157,222,287].includes(x)){
+      office(x,z,panes)
+      continue
+    }
+    const lot=(x+220)/13
+    const style=lot%4
+    const bays=3+lot%3
+    const floors=3+Math.floor(random()*4)
+    const h=2+floors*3
     box(x,h/2,z,12,h,11,[0xfff2d9,0xf3c49e,0xffe6c6,0xe5e4d7][Math.floor(random()*4)])
     box(x,h,z,12.4,.37,11.4,0xfff1d4)
-    box(x+1,h+.7,z,6,1.4,6,0xffce97)
-    box(x+2,h+1.6,z,3,.6,3,0xffe6ba)
-    if(!glass && x%2){
+    if(style!==0){
+      box(x+1,h+.7,z,6,1.4,6,0xffce97)
+      box(x+2,h+1.6,z,3,.6,3,0xffe6ba)
+    }
+    if(style===1){
       box(x-1,h+1.86,z,8,.27,7,0xffedcd)
       for(const dx of [-4.7,2.7])box(x+dx,h+1,z+3,.17,1.8,.17,0xf5caaa)
     }
@@ -725,7 +826,7 @@ export function scenery(){
       for(let y=4;y<h-1;y+=3){
         for(const dz of [-2.7,1.5]){
           const pane=(y+dz+x)%5
-          box(x+side*6.015,y,z+dz,.08,1.57,1.69,pane>3?0xffbf76:glass?0x405e78:0x606580)
+          box(x+side*6.015,y,z+dz,.08,1.57,1.69,pane>3?0xffbf76:0x606580)
           box(x+side*6.13,y-.83,z+dz,.32,.14,1.89,0xffe6c6)
         }
       }
@@ -736,30 +837,40 @@ export function scenery(){
       quad([x+offset-1,h+.9,z+3.7],[x+offset+1,h+.9,z+3.7],
         [x+offset+1,h+.28,z+4.9],[x+offset-1,h+.28,z+4.9],0x293f5a)
     }
-    if(glass){
-      box(x,h*.5,z+5.52,10.6,h-.4,.24,x===157?0x202c42:0x3977ab)
-      for(const s of [-1,1])box(x+s*5.58,h*.5,z+5.91,.54,h+.72,.96,0xfff9ec)
-      for(let j=-3;j<=3;j++)box(x+j*1.72,h*.5,z+5.7,.1,h,.14,0x9fcddd)
+    // Alternate inset loggias, split balconies, rounded ends and stair towers.
+    if(style===3){
+      box(x-4.5,h/2+1,z+5.9,2.95,h+2,1.66,0xe0b28f)
+      for(let y=4;y<h;y+=3)box(x-4.5,y,z+6.78,1.12,1.72,.13,0x354c59)
+    }
+    if(style===0){
+      box(x+1.6,h+1.6,z,7.4,3.2,9,0xffe6c6)
+      box(x+1.6,h+1.65,z+4.54,6.6,1.65,.18,0x3f5063)
+      box(x+1.6,h+3.26,z,8.35,.27,10.6,0xfff8ec)
     }
     for(let y=3;y<h;y+=3){
-      if(!glass)for(let j=-2;j<=2;j++){
-        const px=x+j*2.19
-        box(px,y,z+5.5,1.75,2,.1,random()<.24?0x596887:0x334d72)
-        box(px,y,z+5.57,.061,2,.07,0xf2ccad)
-        if(random()<.24){
-          quad([px-1,y+1,z+5.6],[px+1,y+1,z+5.6],[px+1,y+.58,z+6.85],[px-1,y+.58,z+6.85],canvas)
-          box(px,y+.5,z+6.85,2,.16,.06,canvas)
+      const width=style===3?9:11.5
+      const center=style===3?x+1.5:x
+      const span=width/bays
+      for(let j=0;j<bays;j++){
+        const px=center+(j-(bays-1)/2)*span
+        box(px,y,z+5.5,span-.47,2,.1,random()<.24?0x596887:0x334d72)
+        box(px,y,z+5.57,.081,2,.07,0xf2ccad)
+        if(random()<.24 && style!==0){
+          const w=span*.45
+          quad([px-w,y+1,z+5.6],[px+w,y+1,z+5.6],[px+w,y+.58,z+6.85],[px-w,y+.58,z+6.85],canvas)
+          box(px,y+.5,z+6.85,w*2,.16,.06,canvas)
         }
       }
-      if(!glass && x%3===0){
+      if(style===2){
         for(const s of [-1,1])taper(x+s*4,y-1,z+6.15,1.95,1.94,.37,0xfff8ec,10)
       }
-      if(glass && x===157)continue
-      box(x,y-1,z+5.52,12.1,.21,glass?.48:2.1,0xffe3c2)
-      if(!glass){
-        box(x,y-.51,z+6.53,12,.44,.08,x%2?0xedc4a0:0x688195)
-        box(x,y-.17,z+6.53,12,.062,.1,0x695466)
-        if(x%2)for(const edge of [-5.79,5.79])box(x+edge,y,z+6.13,.26,3,.85,0xf5c999)
+      if(style===0)for(const edge of [-5.64,5.64])box(x+edge,y,z+6.13,.45,3,1.35,0xf5c999)
+      const sections=style===1?2:1
+      for(let j=0;j<sections;j++){
+        const px=center+(j-(sections-1)/2)*5.94,w=sections===2?5:width+.35
+        box(px,y-1,z+5.52,w,.24,2.1,0xffe3c2)
+        box(px,y-.51,z+6.53,w,.48,.08,style===0?0x446172:style===1?0x688195:0xedc4a0)
+        box(px,y-.17,z+6.53,w,.074,.1,0x695466)
       }
     }
   }
@@ -801,7 +912,9 @@ export function scenery(){
     }
   }
   const hillside=complete()
-  return [blocks,cathedral(),hillside]
+  for(const pane of panes)quad(...pane)
+  const windows=followShore()
+  return {land:[blocks,cathedral(),hillside],windows}
 }
 
 export function horizon(){
