@@ -9,6 +9,7 @@ import { minimap } from './minimap'
 import { riders, riderQueue } from './riders'
 import { Docking, passengerRig } from './passenger'
 import { floatBoard, rig } from './stroke'
+import { boardSpray } from './spray'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
 import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings, station, stationDistance, seawall } from './route'
@@ -22,7 +23,10 @@ import { waterfrontLife } from './activity'
 
 const canvas=document.querySelector('canvas')!
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
-renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),0)]
+// Keep one plane in both passes so Three can reuse the same shader programs.
+// In the main view it sits below even the deepest trough and submerged motor.
+const waterClip=new T.Plane(new T.Vector3(0,1,0),1)
+renderer.clippingPlanes=[waterClip]
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
@@ -71,6 +75,8 @@ sun.shadow.mapSize.set(1536,1536)
 sun.shadow.normalBias=.009
 sun.shadow.bias=-.0002
 const backdrop=new T.Group()
+const spray=boardSpray()
+backdrop.add(spray.drops)
 const animateWaterfront=waterfrontLife(backdrop)
 const distant=surface(horizon(),'terrain')
 const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
@@ -96,6 +102,7 @@ const uniforms={
   clipRange:{value:new T.Vector2(camera.near,camera.far)},
   sun:{value:sunlight},blade:{value:blade},speed:{value:0},
   boardPosition:{value:new T.Vector2()},
+  pressure:{value:spray.pressure},
   heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
   decks:{value:shadows},
   wall:{value:new T.Vector4(seawall(-190),seawall(-40),seawall(177),seawall(260))},
@@ -189,6 +196,7 @@ buttons.forEach((b,i)=>b.onclick=()=>{
 })
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
+  spray.reset()
   trip.reset()
   dispatch.reset()
   chooseWind()
@@ -517,6 +525,7 @@ function frame(now:number){
   if(view<2)followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
+  spray.update(sup,player.speed,time,dt)
   animateStation(time)
   passengers.forEach((passenger,i)=>{
     if(i===trip.origin)passenger.update(trip.target,sup,time,trip.onboard,docking)
@@ -601,7 +610,9 @@ function frame(now:number){
   sea.visible=false
   renderer.shadowMap.needsUpdate=true
   renderer.setRenderTarget(mirror)
+  waterClip.constant=0
   renderer.render(scene,reflected)
+  waterClip.constant=1
   renderer.setRenderTarget(null)
   sea.visible=true
   renderer.render(scene,camera)

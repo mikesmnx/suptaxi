@@ -8,13 +8,36 @@ const down=new T.Vector3(0,-1,0)
 const {sin,cos,sqrt,PI}=Math
 const smooth=(t:number)=>t*t*(3-2*t)
 
+// Fit a rigid plane to paired water samples along the four-metre hull.
+// A little draft keeps the bottom wet. A rising crest can lift the board
+// before it washes over the pad, even when both ends are in troughs.
+const sections=[.22,.39,.45,.39,.22]
+const heights=new Float64Array(2*sections.length)
 export function floatBoard(group:T.Group,board:Paddleboard,time:number){
   const {x,z,heading}=board
   const s=sin(heading),c=cos(heading)
-  const bow=swell(x+1.56*s,z-1.56*c,time),tail=swell(x-1.56*s,z+1.56*c,time)
-  const left=swell(x-.45*c,z-.45*s,time),right=swell(x+.45*c,z+.45*s,time)
-  group.position.set(x,(bow+tail+left+right)/4,z)
-  group.rotation.set(Math.atan((bow-tail)/3.12),-heading,Math.atan((right-left)/.9),'YXZ')
+  let sum=0,pitch=0,roll=0,widthSq=0,lengthSq=0
+  for(let i=0;i<sections.length;i++){
+    const u=sections[i],v=(i-2)*.86
+    const px=x-v*s,pz=z+v*c
+    const left=heights[2*i]=swell(px-u*c,pz-u*s,time)
+    const right=heights[2*i+1]=swell(px+u*c,pz+u*s,time)
+    sum+=left+right
+    pitch-=v*(left+right)
+    roll+=u*(right-left)
+    widthSq+=2*u*u
+    lengthSq+=2*v*v
+  }
+  pitch/=lengthSq
+  roll/=widthSq
+  let y=sum/heights.length-.045
+  for(let i=0;i<sections.length;i++){
+    const high=Math.max(heights[2*i]+roll*sections[i],heights[2*i+1]-roll*sections[i])
+    y=Math.max(y,high+pitch*(i-2)*.86-.122)
+  }
+  const centre=swell(x,z,time)
+  group.position.set(x,T.MathUtils.clamp(y,centre-.082,centre+.082),z)
+  group.rotation.set(Math.atan(pitch),-heading,Math.atan(roll/sqrt(1+pitch*pitch)),'YXZ')
 }
 
 // Blend ankle, knee and hip offsets along the continuous leg mesh. Keep

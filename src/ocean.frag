@@ -9,6 +9,7 @@ uniform vec4 swells[3];
 uniform vec2 clipRange;
 uniform vec3 blade;
 uniform vec2 boardPosition;
+uniform vec2 pressure[9];
 uniform vec2 landings[LANDING_COUNT];
 uniform vec4 decks[DECK_COUNT];
 uniform vec4 wall;
@@ -63,15 +64,25 @@ void main(){
   vec2 p=eye.xz+dist*d.xz;
   // Intersect nearby waves, fading to the mean plane at grazing angles.
   // Write camera-space depth so a crest can cover the lower hull or blade.
-  float weight=smoothstep(.04,.31,-d.y)*(1.-smoothstep(25.,70.,dist));
+  float weight=smoothstep(.04,mix(.14,.31,smoothstep(14.,25.,dist)),-d.y)
+    *(1.-smoothstep(25.,70.,dist));
   if(weight>0.){
+    // At low camera angles the second sample may land on the opposite
+    // slope. Use the two ray residuals to refine the waterline near the SUP.
+    float first=0.,plane=dist;
     for(int pass=0;pass<2;pass++){
       float height=0.;
       for(int i=0;i<3;i++){
         vec4 wave=swells[i];
         height+=wave.w*sin(dot(wave.xy,p)+wave.z);
       }
-      dist=(weight*height-eye.y)/d.y;
+      float offset=weight*height/d.y;
+      if(pass==0)first=offset;
+      else if(plane<18. && abs(first)>.001){
+        float refined=first/clamp(2.-offset/first,.55,2.);
+        offset=mix(refined,offset,smoothstep(14.,18.,plane));
+      }
+      dist=plane+offset;
       p=eye.xz+dist*d.xz;
     }
   }
@@ -155,14 +166,27 @@ void main(){
     float wash=p.y-shore-1.95-.4*sin(time*1.8+p.x*.78)-.42*(w-.6);
     c+=vec3(.62,.85,.85)*exp(-abs(wash)*1.75)*smoothstep(.42,.78,foam)*(.28+.7*wind);
   }
-  float rail=length(b/vec2(.5*(1.+.06*b.y),2.));
-  float ring=abs(rail-1.009-.052*sin(b.y*13.+time*2.)-.035*w);
+  // Match the tapered, rounded rails of the mesh. Interpolate the impact
+  // on the wet side only, breaking it up into short streaks of white water.
+  float wash=0.;
+  if(abs(b.x)<1. && abs(b.y)<2.5){
+    float u=clamp(b.y/.48+4.,0.,8.);
+    int k=min(7,int(u));
+    vec2 sides=mix(pressure[k],pressure[k+1],u-float(k));
+    float impact=mix(sides.x,sides.y,smoothstep(-.1,.1,b.x));
+    float width=.49*(1.+.06*b.y);
+    float rail=pow(abs(b.x)/width,2.5)+.25*b.y*b.y;
+    float gap=abs(rail-1.08-.18*(w-.6)-.09*sin(13.*b.y+time*2.));
+    float bubbles=noise(b*vec2(23.,10.)-vec2(time,time*speed*5.));
+    wash=exp(-gap*(4.5-2.*impact))*(.15+impact*2.1)*(.35+1.3*bubbles)
+      *(1.-smoothstep(2.05,2.44,abs(b.y)));
+  }
   float drive=smoothstep(.02,4.5,abs(speed));
   float behind=speed<0.?-b.y:b.y;
   float aft=max(0.,behind-1.42);
   float trail=abs(abs(b.x)-(.34+.245*aft+.055*w));
   float wake=exp(-trail*10.-aft*.42)*smoothstep(1.35,2.1,behind)*drive;
-  float spray=exp(-ring*23.)*(.25+.64*drive)+exp(-paddle*7.)*2.2*blade.z+wake;
+  float spray=wash+exp(-paddle*7.)*2.2*blade.z+wake;
   c+=vec3(.21,.32,.35)*wake;
   c+=vec3(.81,.94,1.)*smoothstep(.16,.66,spray*foam);
   c+=vec3(.16,.29,.34)*max(0.,cos(paddle*34.-time*3.))*exp(-paddle*5.)*blade.z;

@@ -386,6 +386,7 @@ try{
     const board=new Paddleboard(),mesh=new Group()
     board.x=station.x
     board.z=station.z
+    const sample=new Vector3()
     let previous=swell(board.x,board.z,0)
     for(let i=1;i<=121*60;i++){
       const t=i/60
@@ -395,10 +396,40 @@ try{
       // Bound the change by the three peak vertical speeds plus the wind ramp.
       assert(Math.abs(height-previous)<(.064*1.7+.033*2.1+.214*1.46+.04)/60,'discontinuous water height')
       assert(Math.abs(height-mesh.position.y)<.085,'board lost wave contact')
+      // Check the actual tilted deck, including the stern equipment mounts.
+      for(const z of [-1.6,-.9,0,.65,1.12,1.52,1.75]){
+        for(const x of [-.2,0,.2]){
+          sample.set(x,.183,z).applyQuaternion(mesh.quaternion).add(mesh.position)
+          assert(sample.y>swell(sample.x,sample.z,t),'water crossed the deck')
+        }
+      }
       assert(Math.abs(mesh.rotation.z)<.2 && Math.abs(mesh.rotation.x)<.16)
       previous=height
     }
     console.log('Calm, light and strong wind, continuous swell and board alignment passed')
+    const {boardSpray}=await vite.ssrLoadModule('/src/spray.ts')
+    const spray=boardSpray()
+    function countDrops(start,speed){
+      spray.reset()
+      board.heading=.27
+      let total=0
+      for(let i=0;i<240;i++){
+        const t=start+i/60
+        board.x=Math.sin(board.heading)*speed*i/60
+        board.z=-Math.cos(board.heading)*speed*i/60
+        floatBoard(mesh,board,t)
+        spray.update(mesh,speed,t,1/60)
+        total+=spray.drops.count
+      }
+      return total
+    }
+    assert.equal(countDrops(90,0),0)
+    const windSpray=countDrops(33,0)
+    assert(windSpray>0 && countDrops(33,3)>windSpray)
+    const frozen=spray.drops.instanceMatrix.array.slice()
+    spray.update(mesh,3,37,0)
+    assert.deepEqual(spray.drops.instanceMatrix.array,frozen)
+    console.log('Dry deck, wave impacts, moving spray and paused droplets passed')
   }
   const passenger=passengerRig(),sup=new Group()
   const dock=new Trip().target
