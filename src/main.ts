@@ -388,13 +388,13 @@ function showOrders(){
   paidUntil=0
   cancelOrder.hidden=!trip.reserved
   orderList.replaceChildren()
-  for(const {origin,destination,approach,metres,fare} of trip.orders(player)){
+  for(const {origin,destination,approach,metres,fare,bonus} of trip.orders(player)){
     const row=document.createElement('button')
     const selected=trip.reserved && trip.origin===origin
     row.setAttribute('aria-current',String(selected))
     row.innerHTML=`<strong>${berths[origin].name} <i>→</i> ${berths[destination].name}</strong>
       <small>${selected?'Selected · ':''}${Math.round(approach)} m to pickup · ${Math.round(metres)} m trip</small>
-      <b>€${fare}</b>`
+      <b>€${fare}${bonus?'<small>+25%</small>':''}</b>`
     row.onclick=()=>{
       trip.reserve(origin)
       updateAuto()
@@ -439,7 +439,7 @@ let dockedAt=-10,paidUntil=0
 function refreshBalance(){balance.textContent='€'+trip.earnings.toFixed(2)}
 refreshBalance()
 function finishArrival(){
-  const {origin,destination,payout,fare,tip,smooth,fast}=trip
+  const {origin,destination,payout,fare,tip,smooth,fast,bonus}=trip
   if(!trip.dropOff(player))return
   commitProgress()
   pilot=undefined
@@ -451,7 +451,7 @@ function finishArrival(){
   const extras=tip?(smooth && fast?'Smooth + fast':smooth?'Smooth':'Fast')+' tip +€'+tip.toFixed(2):
     payout<fare?'Auto −€'+(fare-payout).toFixed(2):'Manual'
   receipt.textContent='Trip '+trip.completed+' · +€'+payout.toFixed(2)+' · Streak '+trip.streak+
-    '\nFare €'+fare.toFixed(2)+' · '+extras
+    '\nFare €'+fare.toFixed(2)+(bonus?' · Strong +25%':'')+' · '+extras
   paidUntil=time+5
 }
 function startDocking(){
@@ -506,7 +506,7 @@ function guide(){
   }
   pickup.hidden=!!pilot || trip.onboard || !!docking || paused || view>=2 || status==='away'
   pickup.disabled=status!=='ready'
-  const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(matchMedia('(hover:none) and (pointer:coarse) and (any-hover:none)').matches?'':' · E')
+  const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(trip.bonus?' (+25%)':'')+(matchMedia('(hover:none) and (pointer:coarse) and (any-hover:none)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
   const {x,z}=returning?station:trip.target
   waypoint.set(x,returning?4.2:trip.onboard?1.95:2.65,z).applyMatrix4(camera.matrixWorldInverse)
@@ -564,6 +564,10 @@ function frame(now:number){
         enableStrokes(true)
       }
     }else{
+      const wind=windAt(time)
+      // Freeze the displayed quote from the first boarding frame through payout.
+      trip.rough=wind>=.75
+      player.windDrag=pilot?0:T.MathUtils.smoothstep(wind,.5,1)
       player.advance(dt,pilot)
       trip.trackRide(dt,player)
       trip.nearest(player)

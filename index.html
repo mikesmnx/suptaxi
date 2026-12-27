@@ -137,7 +137,7 @@ body:has(#route:not([hidden])) #fastForward,body.shore #fastForward{display:none
 #saveWarning{color:#ffda80;font-size:10px}
 #saveWarning:empty{display:none}
 .readings output{font-size:.84em}
-#receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:pre-line;text-align:center;line-height:1.45;pointer-events:none}
+#receipt{width:max-content;max-width:94vw;position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:pre-line;text-align:center;line-height:1.45;pointer-events:none}
 #pickup:not([hidden]) ~ #receipt{margin-bottom:54px}
 body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
 @media(max-width:570px){:is(#receipt,#auto){bottom:193px;font-size:13px}}
@@ -187,6 +187,7 @@ body.shore aside{display:none}
 #orderList button:is(:hover,[aria-current=true]){background:#16536a;border-color:#ffca53}
 #orderList b{color:#ffce59;grid-area:1/2/3/3;font-size:21px}
 #orderList small{font-size:12px;color:#c3e5ee}
+#orderList b small{display:block;text-align:right;color:#77e6da}
 #orderList i{font-style:normal;color:#77e6da}
 #cancelOrder{color:#ffda80;width:100%;margin-top:5px}
 @media(max-height:460px),(max-width:380px){
