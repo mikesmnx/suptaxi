@@ -1,6 +1,7 @@
 // Hosted builds bundle URLs only. Fetch each MP3 when its channel starts.
 const files=import.meta.glob<string>('./audio/*.mp3',{eager:true,query:'?no-inline',import:'default'})
 const playlist=['Molos','Sunbeds','Citrus','Drift']
+type Cue='Fare'|'Sip'|'Purchase'|'Bump'
 const loops=['Sea','Chop','Wind']
 
 export function bindAudio(ownsSpeaker:()=>boolean){
@@ -16,7 +17,8 @@ export function bindAudio(ownsSpeaker:()=>boolean){
   let context:AudioContext|undefined
   let master:GainNode
   const channels:GainNode[]=[],layers:GainNode[]=[]
-  const strokes=new Map<string,AudioBuffer>()
+  const effects=new Map<string,AudioBuffer>()
+  let lastBump=-Infinity
   let paused=false,muted=false,wind=.5,index=0,playing=false,offset=0,started=0
   let song:AudioBufferSourceNode|undefined
   let pending:Promise<AudioBuffer>|undefined
@@ -89,8 +91,8 @@ export function bindAudio(ownsSpeaker:()=>boolean){
     master=gain(context.destination,0)
     for(const input of sliders)channels.push(gain(master,input.valueAsNumber/100))
     volume()
-    for(const name of ['Forward','Backward']){
-      decode(name).then(buffer=>strokes.set(name,buffer)).catch(failed)
+    for(const name of ['Forward','Backward','Fare','Sip','Purchase','Bump']){
+      decode(name).then(buffer=>effects.set(name,buffer)).catch(failed)
     }
     for(const name of loops){
       const layer=gain(channels[0],0)
@@ -174,9 +176,22 @@ export function bindAudio(ownsSpeaker:()=>boolean){
     display,
     setPaused(value:boolean){paused=value;sync()},
     setWind(value:number){if(Math.abs(value-wind)>.001)mix(value)},
+    cue(name:Cue){
+      if(context?.state!=='running' || paused || muted || document.hidden)return
+      const buffer=effects.get(name)
+      if(!buffer)return
+      if(name==='Bump'){
+        if(context.currentTime-lastBump<1)return
+        lastBump=context.currentTime
+      }
+      const level=gain(channels[1],name==='Bump'?.3:.5)
+      const sound=source(buffer,level)
+      sound.onended=()=>level.disconnect()
+      sound.start()
+    },
     stroke(power:number){
       if(context?.state!=='running' || paused || muted || document.hidden)return
-      const buffer=strokes.get(power<0?'Backward':'Forward')
+      const buffer=effects.get(power<0?'Backward':'Forward')
       if(!buffer)return
       const level=gain(channels[1],.25*(.45+.55*Math.abs(power)))
       const splash=source(buffer,level)

@@ -63,6 +63,7 @@ export function blocked(x:number,z:number){
 }
 
 export class Paddleboard {
+  onBump?:()=>void
   onBladeEntry?:(power:number)=>void
   motor=false
   stamina=100
@@ -250,6 +251,7 @@ export class Paddleboard {
     if(Math.abs(this.speed)<.015){this.speed=0;return}
     let vx=Math.sin(this.heading)*this.speed,vz=-Math.cos(this.heading)*this.speed
     const hit=contactNormal(this.x+vx*step,this.z+vz*step)
+    if(hit && !this.contact && Math.abs(this.speed)>.15)this.onBump?.()
     this.contact=!!hit
     if(hit){
       // Project this step onto the tangent. Repeatedly projecting scalar
