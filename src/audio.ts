@@ -8,6 +8,9 @@ export function bindAudio(ownsSpeaker:()=>boolean){
   const open=document.querySelector<HTMLButtonElement>('#openSound')!
   const play=panel.querySelector<HTMLButtonElement>('#playMusic')!
   const track=panel.querySelector<HTMLElement>('#track')!
+  const quick=document.querySelector<HTMLButtonElement>('#quickPlay')!
+  const next=document.querySelector<HTMLButtonElement>('#nextSong')!
+  const controls=document.querySelector<HTMLElement>('#speakerControls')!
   const mute=panel.querySelector<HTMLButtonElement>('#mute')!
   const sliders=Array.from(panel.querySelectorAll('input'))
   let context:AudioContext|undefined
@@ -17,8 +20,30 @@ export function bindAudio(ownsSpeaker:()=>boolean){
   let paused=false,muted=false,wind=.5,index=0,playing=false,offset=0,started=0
   let song:AudioBufferSourceNode|undefined
   let pending:Promise<AudioBuffer>|undefined
+  const settingsKey='suptaxi.audio.v1'
+  try{
+    const prefs=JSON.parse(localStorage.getItem(settingsKey)??'null')
+    if(typeof prefs?.muted==='boolean' && Array.isArray(prefs.levels) &&
+       prefs.levels.length===sliders.length &&
+       prefs.levels.every((v:unknown)=>typeof v==='number' && v>=0 && v<=100)){
+      muted=prefs.muted
+      sliders.forEach((input,i)=>input.valueAsNumber=prefs.levels[i])
+    }
+  }catch{ /* Storage may be disabled or corrupt. Keep the HTML defaults. */ }
+  function saveVolume(){
+    volume()
+    try{
+      localStorage.setItem(settingsKey,JSON.stringify({muted,levels:sliders.map(input=>input.valueAsNumber)}))
+    }catch{ /* Settings still apply for the current session. */ }
+  }
   function display(){
     const owned=ownsSpeaker()
+    controls.hidden=!owned
+    quick.disabled=next.disabled=!owned
+    quick.title=(playing?'Pause ':'Play ')+playlist[index]
+    quick.setAttribute('aria-label',quick.title)
+    quick.setAttribute('aria-pressed',String(playing))
+    quick.querySelector('path')!.setAttribute('d',playing?'M5 4h5v16H5Zm9 0h5v16h-5Z':'M6 3v18l15-9Z')
     play.disabled=!owned
     play.textContent=playing?'Pause':'Play'
     play.setAttribute('aria-pressed',String(playing))
@@ -99,28 +124,39 @@ export function bindAudio(ownsSpeaker:()=>boolean){
     if(!context || !ownsSpeaker())return
     playing=true
     display()
+    const request=pending??=decode(playlist[index])
     try{
-      pending??=decode(playlist[index])
-      const buffer=await pending
-      if(!playing || song || !ownsSpeaker())return
+      const buffer=await request
+      if(request!==pending || !playing || song || !ownsSpeaker())return
       song=source(buffer,channels[2])
       started=context.currentTime-offset
       song.onended=()=>{
         song=undefined
-        pending=undefined
-        offset=0
-        index=(index+1)%playlist.length
-        void startSong()
+        advanceSong()
       }
       song.start(0,offset)
     }catch(error){
+      if(request!==pending)return
       pending=undefined
       playing=false
       display()
       failed(error)
     }
   }
-  play.onclick=()=>{
+  function advanceSong(){
+    if(!ownsSpeaker())return
+    if(song){
+      song.onended=null
+      song.stop()
+      song=undefined
+    }
+    pending=undefined
+    offset=0
+    index=(index+1)%playlist.length
+    void startSong()
+  }
+  next.onclick=advanceSong
+  quick.onclick=play.onclick=()=>{
     if(!playing)return void startSong()
     playing=false
     if(song){
@@ -131,8 +167,8 @@ export function bindAudio(ownsSpeaker:()=>boolean){
     }
     display()
   }
-  mute.onclick=()=>{muted=!muted;volume();display()}
-  sliders.forEach(input=>input.oninput=volume)
+  mute.onclick=()=>{muted=!muted;saveVolume();display()}
+  sliders.forEach(input=>input.oninput=saveVolume)
   display()
   return {
     display,

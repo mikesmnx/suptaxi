@@ -303,6 +303,7 @@ function commitProgress(){
   saveWarning.textContent=saveProgress(trip,stock)?'':'Session only'
   refreshBalance()
   syncEquipment(stock)
+  audio.display()
 }
 const showShop=bindShop(shop,trip,stock,saveWarning)
 const drink=document.querySelector<HTMLButtonElement>('#drink')!

@@ -286,6 +286,8 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 #track{display:block;color:#a6e2eb;margin-top:3px}
 #playMusic{background:#ffca53;color:#08263d;min-width:76px}
 #playMusic:disabled{opacity:.5}
+#speakerControls svg{width:19px;height:19px;fill:currentColor}
+#quickPlay[aria-pressed=true]{color:#83f0dc}
 #soundError{color:#ffce85}
 </style></head>
 <body><canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
@@ -306,6 +308,10 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
   <button id="openSound" title="Sound settings" aria-label="Sound settings" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m0-6-6 6"/></svg>
   </button>
+  <span id="speakerControls" hidden>
+    <button id="quickPlay" aria-label="Play music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg></button>
+    <button id="nextSong" aria-label="Next track" title="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16l12-8Zm13 0h3v16h-3Z"/></svg></button>
+  </span>
 </div>
 <dialog id="sound" aria-labelledby="soundTitle">
   <form method="dialog"><h2 id="soundTitle">Sound</h2><button type="button" id="mute">Mute all</button><button aria-label="Close sound settings">×</button></form>
