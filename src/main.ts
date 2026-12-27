@@ -215,7 +215,7 @@ function preset(i:number){
   Object.assign(sun.shadow.camera,{left:-w,right:w,bottom:-h,top:h,far:aerial?570:56})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=aerial?.09:.009
-  enableStrokes(i<2&&!paused&&!docking&&!pilot)
+  enableStrokes(!launching&&i<2&&!paused&&!docking&&!pilot)
   document.body.classList.toggle("shore",i===4)
   route.hidden=i<2||i===4
   route.classList.toggle('overlay',i===2)
@@ -570,7 +570,7 @@ function frame(now:number){
   const realDt=frozen?0:Math.min(.1,Math.max(0,(now-previous)/1000))
   const dt=view<2?playback.advance(realDt,player,pilot):realDt
   time+=dt
-  if(view<2 && !paused && !stationMenuOpen()){
+  if(!launching && view<2 && !paused && !stationMenuOpen()){
     dispatch.advance(dt,trip)
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
     if(docking){
@@ -634,7 +634,7 @@ function frame(now:number){
   if(canvas.dataset.blade!==wet)canvas.dataset.blade=wet
   uniforms.boardPosition.value.set(x,z)
   uniforms.heading.value=heading
-  if(view===4)sun.target.position.set(launching?0:coastline[coastView].x,13,-95)
+  if(view===4)sun.target.position.set(coastline[coastView].x,13,-95)
   else sun.target.position.set(x,0,z-6)
   sun.position.copy(sun.target.position).addScaledVector(sunlight,view===4?280:26)
   previous=now
@@ -662,11 +662,6 @@ function frame(now:number){
   // Briefly reveal the front seat without changing the player's orbit.
   angle+=.81*reveal
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
-  if(launching){
-    // The title sits over open water on wide screens. Centre the piers on phones.
-    camera.position.set(135,54,38)
-    target.set(-42,10,camera.aspect<1?-39:-25)
-  }
   // Lift the orbit when the yacht would come between the eye and the SUP.
   // Test the whole sight line so a zoomed-out camera also clears the cabin.
   if(view<2 && Math.abs(x-yacht.x)<48 && Math.abs(z-yacht.z+12)<56){
@@ -733,7 +728,8 @@ function frame(now:number){
   renderer.render(scene,camera)
 }
 
-preset(4)
+// Warm up the playable scene behind the menu artwork.
+preset(0)
 requestAnimationFrame(now=>{
   frame(now)
   requestAnimationFrame(()=>launchMenu(audio,quality,saved=>{

@@ -1,6 +1,6 @@
 import {readFileSync, readdirSync, writeFileSync} from 'node:fs'
 let html=readFileSync('dist/index.html','utf8').replace(/\r\n?/g,'\n')
-for(const image of ['coast.jpg','coast-portrait.jpg']){
+for(const image of ['coast.jpg','coast-portrait.jpg','coast-low.jpg','coast-portrait-low.jpg']){
   html=html.replace('/'+image,'data:image/jpeg;base64,'+readFileSync('dist/'+image,'base64'))
 }
 const script=html.match(/<script [^>]*src="\/?(assets\/[^"]+)"[^>]*><\/script>/)

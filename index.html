@@ -336,20 +336,23 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
 #speakerControls svg{width:19px;height:19px;fill:currentColor}
 #soundError{color:#ffce85}
 body.launching>:not(canvas,#launch,script){display:none!important}
-/* Stills from the first aerial frame keep the coast in place during shader setup. */
-body.loading{background:url(/coast.jpg) center/cover no-repeat,linear-gradient(#fdaf85,#508fa7 48%,#054b6a)}
+/* Keep the same artwork behind the loader and the interactive menu. */
+body.launching{--coast:url(/coast.jpg);background:var(--coast) center 26%/cover no-repeat,linear-gradient(#fdaf85,#508fa7 48%,#054b6a)}
+body.launching.low{--coast:url(/coast-low.jpg)}
 body.loading #launchPanel{position:relative}
 body.loading #launchActions[hidden]{display:block;visibility:hidden}
 body.loading #loadState{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);margin:0}
-@media (orientation:portrait){body.loading{background-image:url(/coast-portrait.jpg),linear-gradient(#fdaf85,#508fa7 48%,#054b6a)}}
-body.loading canvas{visibility:hidden}
+@media (orientation:portrait){
+  body.launching{--coast:url(/coast-portrait.jpg);background-position:center 42%}
+  body.launching.low{--coast:url(/coast-portrait-low.jpg)}
+}
+body.launching canvas{visibility:hidden}
 #launch{position:fixed;inset:0;overflow:auto;background:linear-gradient(90deg,#04223877,transparent 58%),linear-gradient(transparent 55%,#03243a77);touch-action:manipulation}
 #launch:not([hidden]){display:flex;align-items:center;padding:22px max(5vw,16px)}
 #launchPanel{width:min(360px,39vw,57dvh);text-align:center;filter:drop-shadow(0 6px 12px #06223f42)}
 #launch h1{margin:0 0 clamp(16px,5dvh,42px);line-height:1}
 #launch h1 svg{display:block;width:100%}
 #launch h1 span{display:inline-block;font-size:clamp(11px,1.3vw,15px);letter-spacing:.28em;font-weight:800;text-transform:uppercase;text-shadow:0 1px 5px #03192c,0 1px 2px #03192c;margin-top:8px}
-#launch a{position:absolute;bottom:5px;right:9px;color:white;font-size:11px;text-shadow:0 1px 3px #001c32}
 #launch button{background:#072940ee;color:white;border:1px solid #ffffff68;min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:750;border-radius:16px;box-shadow:0 3px 0 #03192c88;touch-action:manipulation}
 #launch button[hidden]{display:none}
 #launch button svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round}
@@ -426,9 +429,9 @@ body.loading canvas{visibility:hidden}
       <form method="dialog"><button autofocus>Cancel</button><button type="button" id="replaceSave">New Game</button></form>
     </dialog>
   </div>
-  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 </section>
 <script>
+  try{document.body.classList.toggle('low',localStorage.getItem('suptaxi.graphics.v1')==='light')}catch{}
   // Installed before the module so a failed bundle request also has a way back.
   window.addEventListener('error',function(event){
     if(!document.body.classList.contains('loading'))return
