@@ -13,6 +13,37 @@ try{
   const {AutoClock,autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
   const {station,stationBerth,stationDistance,waitingBoards}=await vite.ssrLoadModule('/src/route.ts')
   const {Shop}=await vite.ssrLoadModule('/src/shop.ts')
+  const {Dispatch}=await vite.ssrLoadModule('/src/dispatch.ts')
+  for(const dt of [.1,.6]){
+    const jobs=new Dispatch(),trip=new Trip()
+    const routes=new Set()
+    for(let n=0;n<12;n++){
+      const phases=[]
+      do{
+        const before=jobs.phase
+        jobs.advance(dt,trip)
+        assert(jobs.elapsed<340,'station taxi stalled during '+jobs.phase)
+        if(before!==jobs.phase)phases.push(jobs.phase)
+      }while(!phases.length || jobs.phase!=='waiting')
+      assert.deepEqual(phases,['rising','launch','pickup','boarding','fare','unloading','return','moor','sitting','waiting'])
+      assert.equal(jobs.driver,n%2)
+      assert.equal(jobs.standing,0)
+      assert.equal(jobs.board.x,waitingBoards[jobs.driver].x)
+      assert.equal(jobs.board.z,waitingBoards[jobs.driver].z)
+      routes.add(jobs.origin+'-'+jobs.destination)
+    }
+    assert.equal(routes.size,12)
+    jobs.reset()
+    trip.reserve(0)
+    const offers=trip.orders(station)
+    for(let t=0;t<400;t+=dt){
+      jobs.advance(dt,trip)
+      if(jobs.phase!=='waiting')assert.notEqual(jobs.origin,trip.origin)
+    }
+    assert(trip.reserved && trip.origin===0 && trip.earnings===startingBalance)
+    assert.deepEqual(trip.orders(station),offers)
+  }
+  console.log('Both station drivers completed all routes and preserved the player reservation')
   {
     const trip=new Trip(),board=new Paddleboard(),shop=new Shop(trip,board)
     assert.equal(shop.water,2)
@@ -628,6 +659,11 @@ try{
     name:'west-pier-fixture',
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
+        window.skipToFare=()=>{
+          for(let i=0;i<3500 && dispatch.phase!=='fare';i++)dispatch.advance(.1,trip)
+          return dispatch.phase
+        }
+        window.taxiTime=()=>dispatch.elapsed
         window.nearStation=()=>{
           player.x=station.x
           player.z=station.z+11
@@ -712,6 +748,21 @@ try{
     await touch.goto(west.resolvedUrls.local[0])
     await touch.waitForFunction(()=>window.approachWest)
     const stationButton=touch.locator('#station')
+    for(const [width,height] of [[390,844],[844,390]]){
+      await touch.setViewportSize({width,height})
+      assert.equal(await touch.evaluate(()=>window.skipToFare()),'fare')
+      const taxi=touch.locator('#minimap .taxi')
+      await taxi.waitFor()
+      const start=await taxi.getAttribute('transform')
+      await touch.waitForFunction(t=>document.querySelector('.taxi').getAttribute('transform')!==t,start)
+      await touch.locator('#pause').tap()
+      const stopped=await touch.evaluate(()=>window.taxiTime())
+      await touch.waitForTimeout(200)
+      assert.equal(await touch.evaluate(()=>window.taxiTime()),stopped)
+      await touch.locator('#pause').tap()
+      await touch.locator('#reset').tap()
+      await taxi.waitFor({state:'hidden'})
+    }
     const openShop=touch.locator('#openShop'),shop=touch.locator('#shop')
     assert(await openShop.isHidden())
     assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Water bottle','Water bottle'])

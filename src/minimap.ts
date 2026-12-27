@@ -27,10 +27,12 @@ export function minimap(button:HTMLButtonElement){
         <rect x="-7" y="-7" width="14" height="14" rx="3" fill="#42e8db" stroke="#08263d" stroke-width="2"/>
         <text y="31">Taxi station</text>
       </g>
+      <circle class="taxi" r="4" fill="#42e8db" stroke="#08263d" stroke-width="2" visibility="hidden"/>
       <path class="player" d="M0 -10 L7 8 L0 5 L-7 8 Z" fill="white" stroke="#071d34" stroke-linejoin="round" stroke-width="2"/>
       <path d="M237 93h13" stroke="white" stroke-width="3" stroke-linecap="round"/>
     </svg><span>Map +</span>`
   const arrow=button.querySelector('.player')!
+  const taxi=button.querySelector('.taxi')!
   const line=button.querySelector('line')!
   const pins=button.querySelectorAll('.pier')
   let active=-1
@@ -38,7 +40,9 @@ export function minimap(button:HTMLButtonElement){
     const expanded=button.getAttribute('aria-expanded')!=='true'
     button.setAttribute('aria-expanded',String(expanded))
   }
-  return (player:Paddleboard,destination:number)=>{
+  return (player:Paddleboard,destination:number,other?:Paddleboard)=>{
+    taxi.setAttribute('visibility',other?'visible':'hidden')
+    if(other)taxi.setAttribute('transform',`translate(${px(other)} ${py(other)})`)
     if(destination!==active){
       pins[active]?.classList.remove('destination')
       active=destination

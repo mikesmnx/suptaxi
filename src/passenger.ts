@@ -193,7 +193,7 @@ export function passengerRig(rider:Rider=riders[0]){
     out.y=deckHeight(out,pier)+.059
   }
 
-  function depart(seconds:number,time:number,destination=0){
+  function depart(seconds:number,time:number,destination=0,offset=0){
     const walk=walks[destination]
     const {path,length,pier}=walk
     const tuck=smoothstep(seconds,.18,.84)
@@ -241,24 +241,33 @@ export function passengerRig(rider:Rider=riders[0]){
       pole.set(.45*s,-.14,1)
       bend(upper,lower,hand.position,.292,.27)
     }
+    root.position.x+=offset*(1-smoothstep(seconds,2.1,4.2))
     return distance<length
   }
   // The station anchors each figure to its own moving support. Only the
   // upper body idles, with fixed contacts for soles, seat and hands.
-  function stationIdle(pose:'board'|'box'|'counter',time:number){
+  function stationIdle(pose:'board'|'box'|'counter',time:number,rise=0,paddle?:T.Group,side=1,pull=0){
     const standing=pose==='counter',onBoard=pose==='board'
     body.rotation.set((standing?-.09:-.04)+.018*sin(time*2.2),.04*sin(time),.016*sin(time*1.6))
+    body.rotation.x-=.32*sin(PI*rise)+rise*(.15+.17*pull)
+    body.rotation.y+=side*.22*pull
     head.rotation.set(.03*cos(time*1.4),.25*sin(time*.78),.04*sin(time*1.7))
     for(const {s,thigh,shin,foot,upper,lower,hand} of sides){
       base.set(s*.102,0,0)
       if(standing)foot.position.set(s*.145,-.701,s*.045)
       else if(onBoard)foot.position.set(s*.137,-.061,-.53+s*.064)
       else foot.position.set(s*.164,-.654,-.26)
+      foot.position.lerp(seat.set(s*.148,-.695,.09*s),rise)
       pole.set(.25*s,1,-1)
       bend(thigh,shin,foot.position,.36,.35)
       base.set(s*.179*width,.438*height,-.009).applyQuaternion(body.quaternion)
       if(standing)hand.position.set(s*.246,.23,-.387)
       else hand.position.set(s*.269,-.084,.055)
+      if(paddle && rise>.6){
+        seat.set(0,s===side?-.56:0,0)
+        root.worldToLocal(paddle.localToWorld(seat))
+        hand.position.lerp(seat,smoothstep(rise,.6,1))
+      }
       pole.set(.5*s,-.2,1)
       bend(upper,lower,hand.position,.292,.27)
     }

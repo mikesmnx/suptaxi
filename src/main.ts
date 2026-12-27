@@ -1,5 +1,6 @@
 import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
+import { Dispatch } from './dispatch'
 import { Trip, berths, autoPercent } from './trip'
 import { atStation, bindShop, Shop } from './shop'
 import { loadProgress, saveProgress } from './progress'
@@ -49,7 +50,8 @@ const walkers=berths.map(():ReturnType<typeof passengerRig>|null=>null)
 const walkingTime=berths.map(()=>0)
 let docking:Docking|null=null
 const pose=rig(sup)
-const animateStation=createStation(scene)
+const dispatch=new Dispatch()
+const animateStation=createStation(scene,dispatch)
 const blade=new T.Vector3()
 let followHeading=startHeading
 const sunlight=new T.Vector3(-.945,.162,-.305).normalize()
@@ -176,6 +178,7 @@ buttons.forEach((b,i)=>b.onclick=()=>{
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
   player.reset()
   trip.reset()
+  dispatch.reset()
   greeted=false
   pilot=undefined
   dockedAt=-10
@@ -383,7 +386,8 @@ window.addEventListener('keydown',e=>{
 const waypoint=new T.Vector3()
 function guide(){
   updateStamina()
-  if(view<2)updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1)
+  if(view<2)updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1,
+    dispatch.phase==='waiting'?undefined:dispatch.board)
   const returning=!!pilot && !trip.auto
   fastForward.hidden=!pilot || paused || view>=2
   if(!fastForward.hidden){
@@ -458,6 +462,7 @@ function frame(now:number){
   const dt=view<2?playback.advance(realDt,player,pilot):realDt
   time+=dt
   if(view<2 && !paused && !stationMenuOpen()){
+    dispatch.advance(dt,trip)
     walkers.forEach((walker,i)=>{if(walker)walkingTime[i]+=dt})
     if(docking){
       player.rest(dt)
