@@ -324,6 +324,7 @@ if(saved.status==='loaded'){
 syncEquipment(stock)
 const audio=bindAudio(()=>stock.speaker)
 player.onBladeEntry=audio.stroke
+player.onBump=()=>audio.cue('Bump')
 document.querySelector<HTMLButtonElement>('#openSound')!.onclick=()=>{
   enableStrokes(false)
   audio.display()
@@ -335,7 +336,7 @@ function commitProgress(){
   syncEquipment(stock)
   audio.display()
 }
-const showShop=bindShop(shop,trip,stock,saveWarning)
+const showShop=bindShop(shop,trip,stock,saveWarning,()=>audio.cue('Purchase'))
 const drink=document.querySelector<HTMLButtonElement>('#drink')!
 const stamina=document.querySelector('#stamina')!
 const bottles=document.querySelector('#bottles')!
@@ -352,7 +353,10 @@ function updateStamina(){
   drink.disabled=paused || view>=2 || stationMenuOpen() || !!docking || !stock.water || level===100
 }
 drink.onclick=()=>{
-  if(!paused && view<2 && !stationMenuOpen() && !docking && stock.useWater())updateStamina()
+  if(!paused && view<2 && !stationMenuOpen() && !docking && stock.useWater()){
+    audio.cue('Sip')
+    updateStamina()
+  }
 }
 shopButton.onclick=()=>{
   if(pilot || trip.onboard || docking || paused || view>=2 || !atStation(player))return
@@ -437,6 +441,7 @@ refreshBalance()
 function finishArrival(){
   const {origin,destination,payout,fare}=trip
   if(!trip.dropOff(player))return
+  audio.cue('Fare')
   commitProgress()
   pilot=undefined
   walkingTime[destination]=0

@@ -38,7 +38,7 @@ export class Shop {
   }
 }
 
-export function bindShop(dialog:HTMLDialogElement,trip:Trip,stock:Shop,saveWarning:HTMLElement){
+export function bindShop(dialog:HTMLDialogElement,trip:Trip,stock:Shop,saveWarning:HTMLElement,onPurchase:()=>void){
   const cash=dialog.querySelector('#shopCash')!
   const message=dialog.querySelector('#shopMessage')!
   const buttons=dialog.querySelectorAll<HTMLButtonElement>('[data-buy]')
@@ -57,6 +57,7 @@ export function bindShop(dialog:HTMLDialogElement,trip:Trip,stock:Shop,saveWarni
     button.onclick=()=>{
       const item=button.dataset.buy as Item
       if(!dialog.open || !stock.buy(item))return
+      onPurchase()
       render()
       message.textContent=saveWarning.textContent || {water:'Water added',speaker:'Speaker added',motor:'Motor fitted'}[item]+' · −€'+prices[item]
     }
