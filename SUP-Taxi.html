@@ -351,7 +351,7 @@ body.launching canvas{visibility:hidden}
 #launch:not([hidden]){display:flex;align-items:center;padding:22px max(5vw,16px)}
 #launchPanel{width:min(360px,39vw,57dvh);text-align:center;filter:drop-shadow(0 6px 12px #06223f42)}
 #launch h1{margin:0 0 clamp(16px,5dvh,42px);line-height:1}
-#launch h1 svg{display:block;width:100%;filter:drop-shadow(0 2px 3px #031b30aa) drop-shadow(0 4px 14px #03233c66)}
+#launch h1 svg{display:block;overflow:visible;width:100%;filter:drop-shadow(0 2px 3px #031b30aa) drop-shadow(0 4px 14px #03233c66)}
 #launch h1 span{display:flex;align-items:center;gap:14px;font-size:clamp(11px,1.1vw,13px);letter-spacing:.26em;font-weight:700;text-transform:uppercase;text-shadow:0 1px 5px #03192c,0 1px 2px #03192c;margin-top:12px}
 #launch h1 span::before,#launch h1 span::after{content:"";flex:1;height:1px;background:#ffffffaa;box-shadow:0 1px 3px #03192c99}
 #launch button{background:#072940ee;color:white;border:1px solid #ffffff68;min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:750;border-radius:16px;box-shadow:0 3px 0 #03192c88;touch-action:manipulation}
@@ -395,12 +395,17 @@ body.launching canvas{visibility:hidden}
 <section id="launch" aria-label="SUP Taxi main menu">
   <div id="launchPanel">
     <h1 aria-label="SUP Taxi">
-      <svg viewBox="0 0 380 74" aria-hidden="true" fill-rule="evenodd">
-        <g transform="translate(3 6)" fill="#fffdf7">
-          <path d="M44 7 38 16C33 12 27 10 21 10C15 10 12 13 12 17C12 21 15 23 26 26C41 30 46 35 46 44C46 56 36 63 23 63C14 63 5 60 0 54L7 45C12 50 18 53 24 53C31 53 34 50 34 46C34 42 31 40 20 37C6 33 0 29 0 18C0 7 9 0 22 0C31 0 38 2 44 7Z"/>
-          <path d="M57 1H69V37C69 48 74 52 82 52S95 48 95 37V1H107V38C107 54 97 63 82 63S57 54 57 38Z"/>
-          <path d="M121 1H144C158 1 167 9 167 22S158 43 144 43H133V62H121ZM133 12V32H144C151 32 155 28 155 22S151 12 144 12Z"/>
+      <svg viewBox="0 0 380 82" aria-hidden="true" fill-rule="evenodd">
+        <g transform="translate(4 4) scale(.99 .91)" fill="#fffdf7">
+          <g transform="rotate(-8 23 30) translate(0 -1)"><path d="M44 7 38 16C33 12 27 10 21 10C15 10 12 13 12 17C12 21 15 23 26 26C41 30 46 35 46 44C46 56 36 63 23 63C14 63 5 60 0 54L7 45C12 50 18 53 24 53C31 53 34 50 34 46C34 42 31 40 20 37C6 33 0 29 0 18C0 7 9 0 22 0C31 0 38 2 44 7Z"/></g>
+          <g transform="translate(0 3)"><path d="M57 1H69V37C69 48 74 52 82 52S95 48 95 37V1H107V38C107 54 97 63 82 63S57 54 57 38Z"/></g>
+          <g transform="rotate(8 144 32)"><path d="M121 1H144C158 1 167 9 167 22S158 43 144 43H133V62H121ZM133 12V32H144C151 32 155 28 155 22S151 12 144 12Z"/></g>
+          <g transform="translate(84 16) rotate(10)" fill="#ffce61">
+          <rect x="-2.2" y="-17" width="4.4" height="32" rx="2"/><rect x="-7" y="-19" width="14" height="5" rx="2.5"/>
+          <path d="M0 9C-5 11 -8 19 -7 28Q0 32 7 28C8 19 5 11 0 9Z"/></g>
         </g>
+        <path fill="#64f8e6" d="M3 62Q85 71 176 59Q171 68 156 69Q76 77 9 68Z"/>
+        <path fill="white" d="M3 62Q85 71 176 59L173 62Q88 73 4 64Z"/>
         <g transform="translate(3 6)" fill="#ffce61">
           <path d="M192 1H240V12H222V62H210V12H192Z"/>
           <path d="M233 62 258 1H269L294 62H281L276 49H251L246 62ZM255 39H272L263.5 16Z"/>
@@ -408,7 +413,7 @@ body.launching canvas{visibility:hidden}
           <path d="M362 1H374V62H362Z"/>
         </g>
       </svg>
-      <span>Molos · Limassol</span>
+      <span>Limassol</span>
     </h1>
     <div id="loadState" role="status"><span>Loading the bay…</span><button hidden onclick="location.reload()">Retry</button></div>
     <div id="launchActions" hidden>
