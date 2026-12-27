@@ -118,10 +118,7 @@ export class Paddleboard {
   // S alone repeats without queuing a tap. A side key can take over
   // before the next simulation step without leaving a second stroke.
   holdBack(id:string,side:Press['side']){
-    if(this.held.has(id))return
-    const press={side,released:false,reverse:true}
-    this.held.set(id,press)
-    if(side!=='both' && this.pending.length<3)this.pending.push(press)
+    this.hold(id,side,true)
   }
   backstroke(side:Side){
     // A direction may arrive after S started the reach but before entry.
@@ -146,18 +143,21 @@ export class Paddleboard {
     }else this.backstroke(back)
   }
   press(id:string,side:Press['side']){
+    this.hold(id,side,false)
+  }
+  private hold(id:string,side:Press['side'],reverse:boolean){
     if(this.held.has(id))return
-    const press={side,released:false}
-    const both=side!=='both' && Array.from(this.held.values()).some(p=>!p.reverse && p.side!=='both' && p.side!==side)
+    const press={side,released:false,reverse}
+    const opposite=side!=='both' && Array.from(this.held.values()).find(p=>p.reverse===reverse && p.side!=='both' && p.side!==side)
     this.held.set(id,press)
-    if(side==='both' && this.held.size>1)return
-    if(both){
-      // A second thumb can land a frame after the first. A chord is one
-      // forward stroke, not two independent taps.
-      if(this.pending.length)this.pending[this.pending.length-1]={side:'both',released:false}
-      else if(this.strokeAge<catchTime && !this.reverse){
+    if(side==='both' && (reverse || this.held.size>1))return
+    if(opposite){
+      // Merge the two thumbs while queued or during the reach, before blade entry.
+      const index=this.pending.indexOf(opposite)
+      if(index>=0)this.pending[index]={side:'both',released:false,reverse}
+      else if(this.strokeAge<catchTime && this.reverse===reverse && !this.guided){
         this.straight=true
-        this.straightIndex=this.side==='left'?1:4
+        if(!reverse)this.straightIndex=this.side==='left'?1:4
       }
       return
     }
@@ -258,11 +258,12 @@ export class Paddleboard {
     // Strong wind blows east. Only moving west adds resistance, never
     // displacing a stopped board or reversing its travel during docking.
     const headwind=this.windDrag*Math.max(0,-Math.sin(this.heading)*Math.sign(this.speed))
+    const impactSpeed=Math.abs(this.speed)
     this.speed*=Math.exp(-drag*(1+headwind*(this.motor ? .05 : .18))*step)
     if(Math.abs(this.speed)<.015){this.speed=0;return}
     let vx=Math.sin(this.heading)*this.speed,vz=-Math.cos(this.heading)*this.speed
     const hit=contactNormal(this.x+vx*step,this.z+vz*step)
-    if(hit && !this.contact && Math.abs(this.speed)>.15)this.onBump?.()
+    if(hit && !this.contact && impactSpeed>.15)this.onBump?.()
     this.contact=!!hit
     if(hit){
       // Project this step onto the tangent. Repeatedly projecting scalar

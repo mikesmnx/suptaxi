@@ -141,7 +141,15 @@ try{
   await page.screenshot({path:'speaker-playing.png'})
   assert(await page.locator('#soundError').isHidden())
   await close.tap()
+  const checkIcon=async color=>{
+    for(const [width,height] of [[1280,720],[390,844]]){
+      await page.setViewportSize({width,height})
+      assert.equal(await quick.locator('svg').evaluate(el=>getComputedStyle(el).fill),color)
+    }
+  }
+  await checkIcon('rgb(16, 47, 69)')
   await quick.tap()
+  await checkIcon('rgb(255, 255, 255)')
   assert.equal(await play.textContent(),'Play')
   await next.tap()
   await page.waitForFunction(()=>songs.length===7)

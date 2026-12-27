@@ -315,7 +315,8 @@ try{
       Object.assign(board,ride.target,{speed:0})
       assert(ride.board(board))
       const fare=ride.fare
-      ride.trackRide(ride.metres/speed,{speed,contact:bump})
+      ride.trackRide(ride.metres/speed,{speed})
+      if(bump)ride.recordImpact()
       assert.equal(ride.tip,Math.round(fare*tipRate*100)/100)
       Object.assign(board,ride.target)
       assert(ride.dropOff(board))
@@ -328,24 +329,24 @@ try{
     assert.equal(ride.streak,0)
     Object.assign(board,ride.target)
     assert(ride.board(board))
-    ride.trackRide(10,{speed:2,contact:false})
+    ride.trackRide(10,{speed:2})
     ride.reset()
     assert.equal(ride.completed,4)
   }
   {
     const ride=new Trip(),board=new Paddleboard()
-    ride.rough=true
+    ride.updateWind(.75)
     const order=ride.orders(board).find(o=>o.origin===1)
     assert.equal(order.fare,30)
     ride.reserve(1)
-    ride.rough=false
+    ride.updateWind(.5)
     assert.equal(ride.fare,30)
     ride.cancel()
     assert.equal(ride.fare,24)
     Object.assign(board,ride.target,{speed:0})
-    ride.rough=true
+    ride.updateWind(.75)
     assert(ride.board(board))
-    ride.rough=false
+    ride.updateWind(.5)
     ride.toggleAuto()
     assert.equal(ride.payout,21)
     const coast=(windDrag,heading,motor=false)=>{
@@ -359,6 +360,62 @@ try{
     assert(coast(1,-Math.PI/2,true)<calm)
   }
   console.log('Free Auto to all pickups, takeover, full manual and 70% assisted payouts passed')
+  for(const speed of [.02,.15,-.15,.1501,-.1501]){
+    const ride=new Trip(),board=new Paddleboard()
+    ride.reserve(0)
+    Object.assign(board,ride.target)
+    assert(ride.board(board))
+    ride.trackRide(ride.metres/1.8,{speed:1.8})
+    board.onBump=()=>ride.recordImpact()
+    Object.assign(board,ride.target,{z:ride.target.z+2.00001,speed,heading:speed<0?Math.PI:0})
+    board.advance(1/120)
+    assert(board.contact)
+    const smooth=Math.abs(speed)<=.15
+    assert.equal(ride.smooth,smooth)
+    assert.equal(ride.tip,smooth?1.2:0)
+    assert(ride.dropOff(board))
+    assert.equal(ride.streak,Number(smooth))
+  }
+  for(const first of ['left','right'])for(const delay of [0,.05]){
+    const board=new Paddleboard(),heading=board.heading
+    const other=first==='left'?'right':'left'
+    board.holdBack(first,first)
+    board.advance(delay)
+    board.holdBack(other,other)
+    board.advance(1.3)
+    assert(board.speed<0)
+    assert.equal(board.heading,heading)
+    board.release(first)
+    board.advance(1)
+    assert.notEqual(board.heading,heading)
+    board.release(other)
+    board.advance(1)
+    assert.equal(board.strokeAge,cycle)
+  }
+  {
+    const {fareWind,previewWind}=await vite.ssrLoadModule('/src/sea.ts')
+    for(const reserve of [true,false])for(const start of [1,undefined])for(const end of [0,undefined]){
+      const ride=new Trip(),board=new Paddleboard(),balance=ride.earnings
+      previewWind(start,30,true)
+      ride.updateWind(fareWind(30))
+      assert.equal(ride.orders(board).find(o=>o.origin===1).fare,start===1?24:30)
+      if(reserve)ride.reserve(1)
+      Object.assign(board,ride.target)
+      if(!reserve)assert(ride.board(board))
+      previewWind(end,60,true)
+      ride.updateWind(fareWind(60))
+      if(reserve)assert(ride.board(board))
+      const expected=start===undefined && end===undefined?30:24
+      assert.equal(ride.fare,expected)
+      Object.assign(board,ride.target)
+      assert(ride.dropOff(board))
+      assert.equal(ride.earnings,balance+expected)
+    }
+    previewWind(1,0,true)
+    previewWind(undefined,0)
+    assert(fareWind(0)<.75)
+    previewWind(undefined,0,true)
+  }
   // A manual crossing through the eastern gap, coasting to the Beach dock.
   {
     const board=new Paddleboard(),job=new Trip()
@@ -954,7 +1011,7 @@ try{
         })
         window.approachWest=()=>{
           // Seed an ordinary East fare independently of the weather clock.
-          trip.rough=false
+          trip.updateWind(.5)
           trip.origin=1
           Object.assign(player,trip.target,{z:trip.target.z+2.55,speed:0})
           trip.board(player)
@@ -1131,6 +1188,7 @@ try{
       await stationButton.tap()
       await touch.locator('#orders').waitFor()
       assert.equal(await list.count(),6)
+      assert(await list.evaluateAll(rows=>rows.every(r=>/€\d+\.\d{2}/.test(r.textContent))))
       assert(await list.evaluateAll(rows=>rows.every(r=>{
         const b=r.getBoundingClientRect()
         return b.left>=0 && b.right<=innerWidth && b.bottom<=innerHeight && b.height>=44 && r.scrollWidth<=r.clientWidth
@@ -1203,6 +1261,7 @@ try{
     await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(24))
     assert.match(await touch.locator('#goal').textContent(),/Pick up/)
     assert(await touch.locator('#receipt').isVisible())
+    assert.doesNotMatch(await touch.locator('#receipt').textContent(),/Streak 0/)
     assert.equal(await touch.evaluate(()=>window.cues.filter(d=>d===12).length),1,'one payout cue')
     assert(await touch.locator('.pad').first().isEnabled())
     await touch.screenshot({path:'arrived.png'})
@@ -1534,7 +1593,7 @@ try{
   await page.locator('#pause').click()
   await shot('Molos-Stage-2')
   await page.getByText('Overhead').click()
-  assert(await page.locator('#route').getByText('198 m',{exact:true}).isVisible())
+  assert(await page.locator('#route').getByText('198 m total',{exact:true}).isVisible())
   assert(await page.locator('#resume').isVisible())
   assert.deepEqual(errors,[])
   console.log('Scene and camera checks passed')
@@ -1713,6 +1772,19 @@ try{
     await phone.keyboard.up('s')
     assert.deepEqual(await phone.evaluate(()=>window.hits),['left','right'])
     assert(parseFloat(await phone.locator('output').textContent())<0)
+    await phone.locator('#reset').tap()
+    await phone.evaluate(()=>{window.hits=[]})
+    const backPoints=await phone.locator('[data-back]').evaluateAll(pads=>pads.map((p,id)=>{
+      const r=p.getBoundingClientRect()
+      return {id,x:r.x+r.width/2,y:r.y+r.height/2}
+    }))
+    const heading=async()=>(await phone.locator('#minimap .player').getAttribute('transform')).split('rotate')[1]
+    const initial=await heading()
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:backPoints})
+    await phone.waitForFunction(()=>window.hits.length>=2)
+    assert.equal(await heading(),initial)
+    assert(parseFloat(await phone.locator('output').textContent())<0)
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     await phone.locator('#reset').tap()
     await phone.evaluate(()=>{window.hits=[]})
     const back=await phone.locator('[data-back=left]').boundingBox()

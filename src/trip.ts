@@ -19,7 +19,11 @@ export class Trip {
   // Each pier keeps its offer until completion, then cycles through the other piers.
   private offers=initialOffers()
   reserved=false
-  rough=false
+  private rough=false
+  updateWind(automaticLevel:number|undefined){
+    this.rough=automaticLevel!==undefined && automaticLevel>=.75
+    if(automaticLevel===undefined)this.lockedRough=false
+  }
   private lockedRough=false
   get bonus(){return this.reserved || this.onboard?this.lockedRough:this.rough}
   private quote(metres:number,bonus:boolean){return price(metres)*(bonus?1.25:1)}
@@ -64,11 +68,13 @@ export class Trip {
   private elapsed=0
   private travelled=0
   private bumped=false
-  trackRide(dt:number,board:Pick<Paddleboard,'contact'|'speed'>){
+  recordImpact(){
+    if(this.onboard)this.bumped=true
+  }
+  trackRide(dt:number,board:Pick<Paddleboard,'speed'>){
     if(!this.onboard || this.assisted)return
     this.elapsed+=dt
     this.travelled+=Math.abs(board.speed)*dt
-    if(board.contact)this.bumped=true
   }
   get smooth(){return !this.bumped}
   get fast(){return this.elapsed>0 && this.elapsed<=this.metres/2.2}

@@ -128,10 +128,10 @@ export function drawRoute(svg:SVGSVGElement,overlay:boolean,board:{x:number,z:nu
     </g>
     <polyline class="harbour-limit" points="${line(harbourLine.map(toMap))}" stroke="#ffbf43" stroke-dasharray="4 4" stroke-width="3"/>
     <path d="M${a} ${b} L${endX} ${endY}" stroke="#fff" stroke-dasharray="4 6" stroke-width="2"/>
-    <g transform="translate(${w-96} ${h-110})">
-      <rect x="-79" y="-13" width="158" height="26" rx="8" fill="#08263de6"/>
-      <text x="-68" y="4" fill="white">To ${landings[destination].name}</text>
-      <text x="68" y="4" text-anchor="end" fill="#ffca53">${Math.round(routeDistance(origin,destination))} m</text>
+    <g transform="translate(${w-116} ${h-110})">
+      <rect x="-99" y="-13" width="198" height="26" rx="8" fill="#08263de6"/>
+      <text x="-88" y="4" fill="white">To ${landings[destination].name}</text>
+      <text x="88" y="4" text-anchor="end" fill="#ffca53">${Math.round(routeDistance(origin,destination))} m total</text>
     </g>
     ${landings.map((p,i)=>marker(toMap(p),p.name,i===2 || (i===1 && scale<.7))).join('')}
     ${marker(toMap(station),'Taxi station')}

@@ -17,7 +17,7 @@ import { yacht, bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, l
 import * as T from 'three'
 import { motorYacht, trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
-import { windAt, wavesAt, swell, previewWind } from './sea'
+import { windAt, wavesAt, swell, previewWind, fareWind } from './sea'
 import { bindAudio } from './audio'
 import { breeze, surface } from './surface'
 import { waterfrontLife } from './activity'
@@ -180,6 +180,10 @@ function chooseWind(mode='auto'){
   windSelect.value=mode
   windMode.textContent=mode==='auto'?'Auto':'Manual'
   previewWind(mode==='auto'?undefined:Number(mode),time,paused)
+  if(mode!=='auto'){
+    trip.updateWind(undefined)
+    if(trip.onboard)updateAuto()
+  }
   dirty=true
 }
 windSelect.onchange=()=>chooseWind(windSelect.value)
@@ -230,7 +234,7 @@ document.querySelector<HTMLButtonElement>('#resume')!.onclick=togglePause
 const controlsHelp=document.querySelector<HTMLDialogElement>('#controlsHelp')!
 document.querySelector<HTMLButtonElement>('#openControls')!.onclick=()=>{
   enableStrokes(false)
-  document.querySelector('#rideStats')!.textContent=trip.completed+' trips · '+trip.streak+' tip streak'
+  document.querySelector('#rideStats')!.textContent=trip.completed+(trip.completed===1?' trip · ':' trips · ')+trip.streak+' tip streak'
   controlsHelp.showModal()
 }
 const resetPrompt=document.querySelector<HTMLDialogElement>('#resetPrompt')!
@@ -332,7 +336,10 @@ if(saved.status==='loaded'){
 syncEquipment(stock)
 const audio=bindAudio(()=>stock.speaker)
 player.onBladeEntry=audio.stroke
-player.onBump=()=>audio.cue('Bump')
+player.onBump=()=>{
+  trip.recordImpact()
+  audio.cue('Bump')
+}
 document.querySelector<HTMLButtonElement>('#openSound')!.onclick=()=>{
   enableStrokes(false)
   audio.display()
@@ -402,7 +409,7 @@ function showOrders(){
     row.setAttribute('aria-current',String(selected))
     row.innerHTML=`<strong>${berths[origin].name} <i>→</i> ${berths[destination].name}</strong>
       <small>${selected?'Selected · ':''}${Math.round(approach)} m to pickup · ${Math.round(metres)} m trip</small>
-      <b>€${fare}${bonus?'<small>+25%</small>':''}</b>`
+      <b>€${fare.toFixed(2)}${bonus?'<small>+25%</small>':''}</b>`
     row.onclick=()=>{
       trip.reserve(origin)
       updateAuto()
@@ -469,7 +476,7 @@ function finishArrival(){
   passengers[origin]=nextPassenger()
   const extras=tip?(smooth && fast?'Smooth + fast':smooth?'Smooth':'Fast')+' tip +€'+tip.toFixed(2):
     payout<fare?'Auto −€'+(fare-payout).toFixed(2):'Manual'
-  receipt.textContent='Trip '+trip.completed+' · +€'+payout.toFixed(2)+' · Streak '+trip.streak+
+  receipt.textContent='Trip '+trip.completed+' · +€'+payout.toFixed(2)+(trip.streak?' · Streak '+trip.streak:'')+
     '\nFare €'+fare.toFixed(2)+(bonus?' · Strong +25%':'')+' · '+extras
   paidUntil=time+5
 }
@@ -585,7 +592,7 @@ function frame(now:number){
     }else{
       const wind=windAt(time)
       // Freeze the displayed quote from the first boarding frame through payout.
-      trip.rough=wind>=.75
+      trip.updateWind(fareWind(time))
       player.windDrag=pilot?0:T.MathUtils.smoothstep(wind,.5,1)
       player.advance(dt,pilot)
       trip.trackRide(dt,player)

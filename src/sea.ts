@@ -21,6 +21,10 @@ export function previewWind(value:number|undefined,time:number,paused=false){
   changedAt=paused?time-1:time
   sampledAt=NaN
 }
+// Ignore residual manual waves while blending back to automatic weather.
+export function fareWind(time:number){
+  return preset===undefined?Math.min(automaticWind(time),windAt(time)):undefined
+}
 export function windAt(time:number){
   return MathUtils.lerp(from,preset??automaticWind(time),MathUtils.smoothstep(time-changedAt,0,.8))
 }
