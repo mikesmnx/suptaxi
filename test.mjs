@@ -1670,7 +1670,7 @@ try{
   for(const [width,height] of [[320,568],[480,320],[568,320],[844,390]]){
     await phone.setViewportSize({width,height})
     assert(await phone.evaluate(()=>{
-      const boxes=[...document.querySelectorAll('header,#telemetry,.credit,#minimap,#weather,#station,#drink,.pad,[data-back]')]
+      const boxes=[...document.querySelectorAll('header,#telemetry,#minimap,#weather,#station,#drink,.pad,[data-back]')]
         .map(el=>el.getBoundingClientRect())
       return boxes.every((a,i)=>a.left>=0 && a.right<=innerWidth && a.top>=0 && a.bottom<=innerHeight &&
         boxes.slice(i+1).every(b=>a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top))
@@ -1692,7 +1692,7 @@ try{
       assert(await map.evaluate(el=>{
         const m=el.getBoundingClientRect()
         return m.left>=0 && m.right<=innerWidth && m.bottom<=innerHeight &&
-          [...document.querySelectorAll('.pad,[data-back],.credit,#station,#pickup,#auto,#fastForward div')].every(other=>{
+          [...document.querySelectorAll('.pad,[data-back],#station,#pickup,#auto,#fastForward div')].every(other=>{
             const b=other.getBoundingClientRect()
             return !b.width || b.left>=m.right || b.right<=m.left || b.top>=m.bottom || b.bottom<=m.top
           })

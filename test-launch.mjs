@@ -9,6 +9,7 @@ try{
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   const fresh=page.locator('#newGame'),resume=page.locator('#continueGame')
+  const credit=page.locator('.credit')
   const sound=page.locator('#menuSound'),graphics=page.locator('#menuGraphics')
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('suptaxi.progress.v1')))
   const buffer=()=>page.locator('canvas').evaluate(canvas=>canvas.width)
@@ -20,6 +21,9 @@ try{
   await page.route('**/assets/index-*.js',route=>route.abort(),{times:1})
   await page.goto(server.resolvedUrls.local[0])
   assert(await page.locator('#launch h1').isVisible())
+  assert(await credit.isVisible())
+  assert.equal(await credit.textContent(),'© OpenStreetMap contributors')
+  assert.equal(await credit.getAttribute('href'),'https://www.openstreetmap.org/copyright')
   await page.getByText('Retry',{exact:true}).tap()
   await fresh.waitFor()
   assert(await resume.isDisabled())
@@ -46,6 +50,10 @@ try{
   await fresh.tap()
   assert.equal(await buffer(),low)
   assert(await page.locator('canvas').isVisible())
+  assert(await credit.isHidden())
+  await page.locator('#minimap').tap()
+  assert(await credit.isHidden())
+  await page.locator('#minimap').tap()
   assert.equal(await page.locator('#quality').inputValue(),'light')
   assert.equal(await page.locator('#mute').textContent(),'Unmute')
   assert.equal((await saved()).cents,1000)
@@ -57,8 +65,14 @@ try{
   },save)
   await reload()
   assert(await resume.isEnabled())
-  for(const [width,height] of [[320,568],[568,320],[844,390],[1280,720],[390,844]]){
+  for(const [width,height] of [[320,568],[480,320],[568,320],[844,390],[1280,720],[390,844]]){
     await page.setViewportSize({width,height})
+    assert(await credit.evaluate(link=>{
+      const r=link.getBoundingClientRect(),panel=document.querySelector('#launchPanel').getBoundingClientRect()
+      return r.height>=44 && innerWidth-r.right>=0 && innerWidth-r.right<=20 &&
+        innerHeight-r.bottom>=0 && innerHeight-r.bottom<=16 && (r.left>=panel.right || r.top>=panel.bottom) &&
+        link.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'Splash credit placement at '+width)
     assert(await page.locator('#launchActions button').evaluateAll(buttons=>buttons.length===4 && buttons.every(button=>{
       const r=button.getBoundingClientRect()
       return r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
@@ -67,6 +81,7 @@ try{
   }
   assert.deepEqual(await saved(),save)
   await resume.tap()
+  assert(await credit.isHidden())
   assert.equal(await page.locator('#balance').textContent(),'€83.15')
   assert(await page.locator('#speakerControls').isVisible())
   await page.waitForFunction(()=>document.querySelector('#bottles').textContent==='5')
@@ -75,6 +90,7 @@ try{
   await page.keyboard.press('Escape')
   await page.locator('#reset').tap()
   await resume.waitFor()
+  assert(await credit.isVisible())
   assert.match(await page.locator('#saveStatus').textContent(),/€83\.15 · 3 trips/)
   assert.deepEqual(await saved(),save)
   await resume.tap()
