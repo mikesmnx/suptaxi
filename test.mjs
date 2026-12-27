@@ -32,6 +32,8 @@ try{
   // Graze the East pier front in both directions, including stern first.
   for(const direction of [1,-1]){
     const board=new Paddleboard()
+    let bumps=0
+    board.onBump=()=>bumps++
     Object.assign(board,{x:1,z:-6.799,heading:Math.PI/2-direction*.25,speed:direction*3})
     for(let i=0;i<60;i++){
       const {x,z,speed}=board
@@ -40,6 +42,7 @@ try{
       assert(Math.abs(board.speed)<=Math.abs(speed))
       assert(Math.hypot(board.x-x,board.z-z)<=Math.abs(speed)/120)
     }
+    assert.equal(bumps,1,'sliding along one pier must produce only one bump')
     assert((board.x-1)*direction>1 && board.speed*direction>1.9)
     assert(Math.abs(board.z+6.799)<1e-8)
   }
@@ -925,6 +928,14 @@ try{
     await west.listen()
     const touch=await browser.newPage({hasTouch:true,viewport:{width:844,height:390}})
     touch.on('pageerror',err=>console.error(err))
+    await touch.addInitScript(()=>{
+      window.cues=[]
+      const start=AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start=function(...args){
+        start.apply(this,args)
+        if(!this.loop)window.cues.push(Math.round(this.buffer.duration*10))
+      }
+    })
     await touch.goto(west.resolvedUrls.local[0])
     await touch.waitForFunction(()=>window.approachWest)
     await touch.locator('#openControls').tap()
@@ -1082,6 +1093,7 @@ try{
     await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(24))
     assert.match(await touch.locator('#goal').textContent(),/Pick up/)
     assert(await touch.locator('#receipt').isVisible())
+    assert.equal(await touch.evaluate(()=>window.cues.filter(d=>d===12).length),1,'one payout cue')
     assert(await touch.locator('.pad').first().isEnabled())
     await touch.screenshot({path:'arrived.png'})
     await touch.waitForFunction(()=>window.walkTime()>=2.2)
@@ -1218,6 +1230,7 @@ try{
     assert.equal(await shop.locator('#waterCount').textContent(),'2/4 aboard')
     await buy('water').tap()
     await buy('water').tap()
+    assert.equal(await touch.evaluate(()=>window.cues.filter(d=>d===10).length),2,'one cue per purchase')
     assert.equal(await shop.locator('#waterCount').textContent(),'4/4 aboard')
     assert(await buy('water').isDisabled())
     assert.equal(await buy('water').textContent(),'Full')
