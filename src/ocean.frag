@@ -117,7 +117,15 @@ void main(){
   }
   // Soften the repeating swell pattern in the drone view.
   float aerial=smoothstep(12.,58.,eye.y);
-  slope*=1.-.58*aerial;
+  if(aerial>0.){
+    // Break the uniform bands into wind patches and short, refracted ripples.
+    vec2 swell=p*.24+noise(p*.064)*2.;
+    float windPatch=noise(p*.055+time*.02);
+    float crest=noise(swell*vec2(1.,3.)-time*.25);
+    vec2 ripple=vec2(noise(swell+time*.11),crest)-.5;
+    slope=mix(slope,slope*.17+ripple*(.09+.18*windPatch)*breeze,aerial);
+    w=mix(w,.45+windPatch*.47+crest*.36,aerial);
+  }
   vec3 n=normalize(vec3(slope.x,1.,slope.y));
   vec3 r=reflect(d,n);
   float near=1.-smoothstep(6.,35.,dist);
@@ -143,6 +151,16 @@ void main(){
   float cove=smoothstep(261.,282.,p.x)*(1.-smoothstep(402.,426.,p.x))*(1.-smoothstep(-60.,-15.,p.y));
   water=mix(water,vec3(.04,.71,.67),.74*cove);
   water+=vec3(.055,.108,.138)*mix(chop*(w-.73),noise(p*.058)-.56,.68*aerial);
+  if(aerial>0.){
+    float shore=p.x< -40.?mix(wall.x,wall.y,(p.x+190.)/150.):
+      p.x<177.?mix(wall.y,wall.z,(p.x+40.)/217.):mix(wall.z,wall.w,(p.x-177.)/83.);
+    float shelf=p.y-shore+noise(p*.09)*11.+noise(p*.31)*3.;
+    float inshore=1.-smoothstep(8.,62.,shelf);
+    float channel=noise(p*.043+slope*1.7);
+    vec3 seabed=mix(vec3(.015,.54,.56),vec3(.11,.87,.76),channel);
+    seabed+=.125*smoothstep(.35,.8,noise(p*.58))*(1.-smoothstep(0.,19.,shelf));
+    water=mix(water,seabed,aerial*inshore*smoothstep(-220.,-180.,p.x));
+  }
   vec2 b=mat2(cos(heading),-sin(heading),sin(heading),cos(heading))*(p-boardPosition);
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));

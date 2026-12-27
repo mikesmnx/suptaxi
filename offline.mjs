@@ -1,5 +1,8 @@
 import {readFileSync, readdirSync, writeFileSync} from 'node:fs'
-const html=readFileSync('dist/index.html','utf8').replace(/\r\n?/g,'\n')
+let html=readFileSync('dist/index.html','utf8').replace(/\r\n?/g,'\n')
+for(const image of ['coast.jpg','coast-portrait.jpg']){
+  html=html.replace('/'+image,'data:image/jpeg;base64,'+readFileSync('dist/'+image,'base64'))
+}
 const script=html.match(/<script [^>]*src="\/?(assets\/[^"]+)"[^>]*><\/script>/)
 if(!script) throw Error('Expected one Vite entry point')
 // The bundled Three.js GLSL chunks contain trailing tabs and spaces.

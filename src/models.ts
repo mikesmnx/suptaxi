@@ -639,11 +639,27 @@ export function scenery(){
       box(x-1,h+1.86,z,8,.27,7,0xffedcd)
       for(const dx of [-4.7,2.7])box(x+dx,h+1,z+3,.17,1.8,.17,0xf5caaa)
     }
+    // Sunlit roof parapets, shaded light wells and rooftop air conditioners.
+    for(const side of [-1,1]){
+      box(x,h+.38,z+side*5.45,12.25,.47,.22,0xffebce)
+      box(x+side*6,h+.38,z,.22,.47,10.75,0xecc39b)
+    }
+    const units=1+Math.abs(x)%3
+    for(let i=0;i<units;i++){
+      const ux=x-4+i*2
+      box(ux,h+.24,z-3.8,1.68,.12,1.65,0x956f60)
+      box(ux,h+.62,z-3.8,1.32,.82,1.25,0xfff3e5)
+      taper(ux,h+1.03,z-3.8,.4,.4,.02,0x53546a,8)
+    }
     const canvas=[0xc95b36,0x208b89,0xe5a036][Math.abs(x)%3]
     // Side windows, rooftop solar tanks and shaded shopfronts.
     for(const side of [-1,1]){
       for(let y=4;y<h-1;y+=3){
-        for(const dz of [-2.7,1.5])box(x+side*6.015,y,z+dz,.08,1.57,1.69,glass?0x405e78:0x606580)
+        for(const dz of [-2.7,1.5]){
+          const pane=(y+dz+x)%5
+          box(x+side*6.015,y,z+dz,.08,1.57,1.69,pane>3?0xffbf76:glass?0x405e78:0x606580)
+          box(x+side*6.13,y-.83,z+dz,.32,.14,1.89,0xffe6c6)
+        }
       }
     }
     for(const offset of [-3.6,3.8]){

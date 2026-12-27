@@ -169,11 +169,13 @@ export function bindAudio(ownsSpeaker:()=>boolean){
     }
     display()
   }
-  mute.onclick=()=>{muted=!muted;saveVolume();display()}
+  function toggleMute(){muted=!muted;saveVolume();display()}
+  mute.onclick=toggleMute
   sliders.forEach(input=>input.oninput=saveVolume)
   display()
   return {
-    display,
+    display,unlock,toggleMute,
+    get muted(){return muted},
     setPaused(value:boolean){paused=value;sync()},
     setWind(value:number){if(Math.abs(value-wind)>.001)mix(value)},
     cue(name:Cue){
