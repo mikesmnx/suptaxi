@@ -1,7 +1,7 @@
 import { AutoClock, autoPilot, stationPilot, stopAtStation } from './auto'
 import { createStation } from './station'
 import { Dispatch } from './dispatch'
-import { Trip, berths, autoPercent } from './trip'
+import { Trip, berths } from './trip'
 import { updateBerth } from './berth'
 import { atStation, bindShop, Shop } from './shop'
 import { loadProgress, saveProgress } from './progress'
@@ -316,6 +316,8 @@ const saved=loadProgress()
 if(saved.status==='loaded'){
   trip.earnings=saved.cents/100
   stock.water=saved.water
+  stock.cooler=saved.cooler
+  trip.license=saved.license
   stock.speaker=saved.speaker
   player.motor=saved.motor
 }else if(saved.status!=='new'){
@@ -420,7 +422,7 @@ function updateAuto(){
     return
   }
   autoDetail.textContent=trip.auto?'On · Take over':trip.payout<trip.fare?'Resume · fee included':
-    '−'+autoPercent+'% (€'+trip.autoFee.toFixed(2)+')'
+    '−'+trip.autoPercent+'% (€'+trip.autoFee.toFixed(2)+')'
 }
 autoButton.onclick=()=>{
   if((!trip.onboard && !trip.reserved) || docking || paused || view>=2)return

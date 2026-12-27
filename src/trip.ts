@@ -1,8 +1,8 @@
 import { landings, routeDistance } from './route'
 import { exitTime, type Paddleboard } from './paddling'
 
-export const startingBalance=100
-export const autoPercent=30
+export const startingBalance=10
+
 export const berthRadius=3.25
 // Leave the centre of each gap free for the passenger getting off.
 export const berths=landings.map(({x,z,name})=>({
@@ -40,7 +40,9 @@ export class Trip {
   get destination(){return this.offers[this.origin]}
   get metres(){return routeDistance(this.origin,this.destination)}
   get fare(){return price(this.metres)}
-  get autoFee(){return this.fare*autoPercent/100}
+  license=false
+  get autoPercent(){return this.license?15:30}
+  get autoFee(){return this.fare*this.autoPercent/100}
   get target(){return this.onboard?berths[this.destination].arrival:berths[this.origin].pickup}
   nearest(player:Pick<Paddleboard,'x'|'z'>){
     if(this.onboard || this.reserved)return
@@ -51,7 +53,7 @@ export class Trip {
   earnings=startingBalance
   private assisted=false
   auto=false
-  get payout(){return this.assisted?this.fare*(100-autoPercent)/100:this.fare}
+  get payout(){return this.assisted?this.fare*(100-this.autoPercent)/100:this.fare}
   toggleAuto(){
     if(!this.onboard && !this.reserved)return
     this.auto=!this.auto

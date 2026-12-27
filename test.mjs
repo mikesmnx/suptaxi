@@ -90,6 +90,7 @@ try{
   {
     const trip=new Trip(),board=new Paddleboard(),shop=new Shop(trip,board)
     assert.equal(shop.water,2)
+    assert.equal(trip.earnings,10)
     trip.earnings=84.8
     assert(!shop.buy('motor'))
     Object.assign(board,stationBerth)
@@ -114,6 +115,15 @@ try{
       assert(Math.abs(board.speed-plain.speed*(mode==='manual'?1.2:1))<1e-8)
       assert.equal(board.heading,plain.heading)
     }
+    Object.assign(board,stationBerth,{speed:0})
+    trip.earnings=128
+    assert(shop.buy('cooler') && !shop.buy('cooler'))
+    assert(shop.buy('water') && shop.capacity===8)
+    assert(shop.buy('license') && !shop.buy('license'))
+    assert.equal(trip.earnings,6)
+    trip.onboard=true
+    trip.toggleAuto()
+    assert.equal(trip.payout,20.4)
     console.log('Station-only sales, funds, inventory, reset and manual motor assist passed')
   }
   for(const fps of [10,30,120]){
