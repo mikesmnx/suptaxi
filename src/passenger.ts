@@ -119,7 +119,7 @@ export function passengerRig(rider:Rider=riders[0]){
     segment(first,base,joint,a)
     segment(second,joint,end,b)
   }
-  function update(pier:Pier,sup:T.Group,time:number,onboard:boolean,docking:Docking|null){
+  function update(pier:Pier,sup:T.Group,time:number,onboard:boolean,docking:Docking|null,platform?:T.Group){
     const exit=docking?.unloading?docking.elapsed:0
     // Rise and pivot on the same foot path as boarding. The climb from
     // the bow has its own push-off, supported by both palms on the timber.
@@ -138,6 +138,10 @@ export function passengerRig(rider:Rider=riders[0]){
     // so the passenger follows pitch, roll and heave through touchdown.
     root.position.set(pier.x,1.38,pier.z-.135)
     root.quaternion.setFromAxisAngle(up,PI)
+    if(platform){
+      root.position.set(0,.92,-.135).applyQuaternion(platform.quaternion).add(platform.position)
+      root.quaternion.premultiply(platform.quaternion)
+    }
     if(brace>0){
       root.position.set(pier.x,.939+.477*lift+.06*sin(PI*lift)-.036*settle,
         pier.z+.313-.448*smoothstep(exit,3.36,3.96))

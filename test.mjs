@@ -376,7 +376,7 @@ try{
   }
   const reserved=new Trip(),candidate=new Paddleboard()
   const offers=reserved.orders(candidate)
-  assert.equal(offers.length,5)
+  assert.equal(offers.length,6)
   assert(offers.every((o,i)=>!i || o.approach>=offers[i-1].approach))
   const dockAt=i=>Object.assign(candidate,{...berths[i].pickup,z:berths[i].pickup.z+2.06})
   reserved.reserve(3)
@@ -403,16 +403,32 @@ try{
   reserved.reset()
   assert(!reserved.reserved)
   console.log('Station reservation, wrong pickup, change, cancellation, reset and payout passed')
+  // A direct manual approach must stop outside the transom, with room to turn.
+  {
+    const {yacht}=await vite.ssrLoadModule('/src/route.ts')
+    const board=new Paddleboard(),job=new Trip()
+    assert(blocked(yacht.x,yacht.z-10))
+    assert(!blocked(yacht.x,yacht.z+9))
+    Object.assign(board,{x:yacht.x,z:yacht.z+9,heading:0})
+    board.press('w','both')
+    board.advance(7)
+    board.release('w')
+    assert(board.contact && !blocked(board.x,board.z))
+    assert(job.board(board))
+    assert.equal(berths[job.origin].name,'Yacht')
+    assert.equal(job.destination,1)
+  }
   const prices=new Map()
   for(const [origin,{pickup}] of berths.entries()){
     const order=new Trip(),seen=new Set()
-    for(let n=1;n<berths.length;n++){
+    for(let n=0;n<(origin===5?5:4);n++){
       const board=new Paddleboard()
       Object.assign(board,{x:pickup.x,z:pickup.z+2.06,heading:0})
       order.nearest(board)
       assert.equal(order.origin,origin)
       const {destination,fare,metres,earnings}=order
       assert.notEqual(origin,destination)
+      assert.notEqual(berths[destination].name,'Yacht','the yacht is pickup only')
       assert(!seen.has(destination))
       seen.add(destination)
       assert.equal(fare,Math.round(4+metres/10))
@@ -439,9 +455,9 @@ try{
     }
   }
   const sorted=[...prices.entries()].sort(([a],[b])=>a-b)
-  assert.equal(sorted.length,10)
-  sorted.slice(1).forEach(([,fare],i)=>assert(fare>sorted[i][1]))
-  console.log('All 20 Auto routes passed',sorted)
+  assert.equal(sorted.length,15)
+  sorted.slice(1).forEach(([,fare],i)=>assert(fare>=sorted[i][1]))
+  console.log('All 25 Auto routes passed',sorted)
   {
     const {updateBerth}=await vite.ssrLoadModule('/src/berth.ts')
     const job=new Trip(),marker=new Vector4()
@@ -937,7 +953,11 @@ try{
           return {anchor:actor.position.toArray(),y:actor.getWorldPosition(new T.Vector3()).y}
         })
         window.approachWest=()=>{
-          trip.onboard=true
+          // Seed an ordinary East fare independently of the weather clock.
+          trip.rough=false
+          trip.origin=1
+          Object.assign(player,trip.target,{z:trip.target.z+2.55,speed:0})
+          trip.board(player)
           player.x=trip.target.x+.72
           player.z=trip.target.z+2.55
           player.speed=.3
@@ -1110,7 +1130,7 @@ try{
       await touch.setViewportSize({width,height})
       await stationButton.tap()
       await touch.locator('#orders').waitFor()
-      assert.equal(await list.count(),5)
+      assert.equal(await list.count(),6)
       assert(await list.evaluateAll(rows=>rows.every(r=>{
         const b=r.getBoundingClientRect()
         return b.left>=0 && b.right<=innerWidth && b.bottom<=innerHeight && b.height>=44 && r.scrollWidth<=r.clientWidth
@@ -1123,11 +1143,23 @@ try{
       assert.equal(await touch.locator('#minimap .destination text').textContent(),'Beach')
       assert.equal(await stationButton.textContent(),'Change order')
       await stationButton.tap()
-      assert(await touch.locator('#orders').evaluate(el=>el.scrollHeight<=el.clientHeight),'all five orders and Cancel must fit')
+      assert(await touch.locator('#orders').evaluate(el=>el.scrollHeight<=el.clientHeight),'all six orders and Cancel must fit')
       await touch.locator('#cancelOrder').tap()
       await touch.waitForFunction(()=>document.querySelector('#station').textContent==='View orders')
     }
     await stationButton.tap()
+    await list.filter({hasText:'Yacht → East pier'}).tap()
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Pick up · Yacht'))
+    assert.equal(await touch.locator('#minimap .destination text').textContent(),'Yacht')
+    await touch.evaluate(()=>window.nearDestination())
+    await touch.locator('#pickup').tap()
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
+    await touch.locator('#reset').tap()
+    await touch.locator('#confirmReset').tap()
+    await touch.evaluate(()=>window.nearStation())
+    await stationButton.tap()
+    await arrival.waitFor()
+    await enterOrders.tap()
     await list.filter({hasText:'Beach → West pier'}).tap()
     await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Change order')
     await stationButton.tap()
@@ -1207,7 +1239,7 @@ try{
     const pickup=touch.locator('#pickup')
     assert.match(await pickup.textContent(),/East pier/)
     const beforeReturn=await touch.evaluate(()=>window.faces())
-    assert.equal(new Set(beforeReturn.visible).size,6)
+    assert.equal(new Set(beforeReturn.visible).size,7)
     await pickup.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
     assert(await stationButton.isHidden())
@@ -1556,7 +1588,7 @@ try{
       return style.visibility==='visible' && style.stroke!=='none' && parseFloat(style.strokeWidth)>0 &&
         r.height>12 && r.top>=0 && r.bottom<=innerHeight && r.left>0 && r.left<innerWidth
     }))
-    assert.deepEqual(await map.locator('text').allTextContents(),['West','East','Palm','Bay','Beach','Taxi station'])
+    assert.deepEqual(await map.locator('text').allTextContents(),['West','East','Palm','Bay','Beach','Yacht','Taxi station'])
     const arrow=map.locator('.player')
     const startMarker=await arrow.getAttribute('transform')
     await map.tap()

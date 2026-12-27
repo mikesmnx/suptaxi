@@ -1,4 +1,4 @@
-import { beach, reefs, lookouts, landings, scenePoint, segments, shore, station, waitingBoards, pierAxis, westLimit, offshoreLimit } from './route'
+import { yacht, beach, reefs, lookouts, landings, scenePoint, segments, shore, station, waitingBoards, pierAxis, westLimit, offshoreLimit } from './route'
 
 export type Side='left'|'right'
 export type AutoStroke={side:Side,yaw:number,power:number}
@@ -29,6 +29,13 @@ function contactNormal(x:number,z:number){
   if(x>421)return {dx:-1,dz:0}
   if(z>offshoreLimit)return {dx:0,dz:-1}
   if(z<landings[0].z && x<pierAxis(z))return {dx:1,dz:pierAxis(0)-pierAxis(1)}
+  // Rounded clearance around the stern, beam and narrowing bow.
+  if(Math.abs(x-yacht.x)<6 && z>yacht.z-27){
+    const hull=boxContact(x-yacht.x,z-yacht.z+9,3.55,9,2)
+    if(hull)return hull
+    const bow=boxContact(x-yacht.x,z-yacht.z+20.5,2.1,2.6,2)
+    if(bow)return bow
+  }
   if(Math.abs(x-station.x)<8 && Math.abs(z-station.z)<8){
     const hit=boxContact(x-station.x,z-station.z,3.2,2,2)
     if(hit)return hit

@@ -13,9 +13,9 @@ import { floatBoard, rig } from './stroke'
 import { boardSpray } from './spray'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
-import { bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings, station, stationDistance, seawall } from './route'
+import { yacht, bearing, drawRoute, mapCenter, mapScale, scenePoint, segments, landings, station, stationDistance, seawall } from './route'
 import * as T from 'three'
-import { trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
+import { motorYacht, trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
 import { windAt, wavesAt, swell, previewWind } from './sea'
 import { bindAudio } from './audio'
@@ -89,6 +89,9 @@ const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
   mesh.scale.setScalar(.78+i*.06)
   return {mesh,x,z}
 })
+const cruiser=surface(motorYacht(),'land')
+cruiser.position.set(yacht.x,0,yacht.z)
+scene.add(cruiser)
 const towers=surface(trilogy(),'tower')
 backdrop.add(towers,distant,surface(harbour(),'land'),...boats.map(b=>b.mesh),...scenery().map(mesh=>surface(mesh,'land')))
 scene.add(surface(promenade(),'land'),surface(timberDecks(),'deck'),surface(breakwaters(),'land'))
@@ -98,6 +101,7 @@ const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
 mirror.texture.colorSpace=T.SRGBColorSpace
 const shadows=segments.map(({a,b})=>new T.Vector4(a.x,a.z,b.x,b.z))
+shadows.push(new T.Vector4(yacht.x,yacht.z-21,yacht.x,yacht.z-2))
 shadows.push(new T.Vector4(station.x-2,station.z,station.x+2,station.z))
 const player=new Paddleboard()
 const enableStrokes=bindStrokes(player)
@@ -451,6 +455,16 @@ function finishArrival(){
   walkingTime[destination]=0
   const previous=walkers[destination]
   if(previous)previous.root.visible=false
+  // Six pickups leave two spare rigs. Rapid trips can finish before
+  // earlier riders reach shore, so reclaim the longest walking rider.
+  if(roster.every(p=>p.root.visible)){
+    let oldest=-1
+    walkers.forEach((walker,i)=>{
+      if(walker && (oldest<0 || walkingTime[i]>walkingTime[oldest]))oldest=i
+    })
+    walkers[oldest]!.root.visible=false
+    walkers[oldest]=null
+  }
   walkers[destination]=passengers[origin]
   passengers[origin]=nextPassenger()
   const extras=tip?(smooth && fast?'Smooth + fast':smooth?'Smooth':'Fast')+' tip +€'+tip.toFixed(2):
@@ -598,9 +612,14 @@ function frame(now:number){
   uniforms.worldToBoard.value.copy(sup.matrix).invert()
   spray.update(sup,player.speed,time,dt)
   animateStation(time)
+  // A moored hull follows long swells but stays fixed in plan.
+  const stern=swell(yacht.x,yacht.z,time),bow=swell(yacht.x,yacht.z-21,time)
+  cruiser.position.y=.35*stern
+  cruiser.rotation.set(.35*(bow-stern)/21,0,.009*Math.sin(time*.91))
   passengers.forEach((passenger,i)=>{
-    if(i===trip.origin)passenger.update(trip.target,sup,time,trip.onboard,docking)
-    else passenger.update(berths[i].pickup,sup,time,false,null)
+    const active=i===trip.origin
+    const target=active?trip.target:berths[i].pickup
+    passenger.update(target,sup,time,active && trip.onboard,active?docking:null,target===yacht?cruiser:undefined)
     const walker=walkers[i]
     if(walker && !walker.depart(walkingTime[i],time,i)){
       walker.root.visible=false
@@ -643,6 +662,23 @@ function frame(now:number){
   // Briefly reveal the front seat without changing the player's orbit.
   angle+=.81*reveal
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
+  // Lift the orbit when the yacht would come between the eye and the SUP.
+  // Test the whole sight line so a zoomed-out camera also clears the cabin.
+  if(view<2 && Math.abs(x-yacht.x)<48 && Math.abs(z-yacht.z+12)<56){
+    let gap=Infinity
+    for(let i=1;i<=24;i++){
+      const dx=Math.abs(x+(camera.position.x-x)*i/24-yacht.x)-3.55
+      const dz=Math.abs(z+(camera.position.z-z)*i/24-yacht.z+11.6)-11.6
+      gap=Math.min(gap,Math.max(dx,dz))
+    }
+    const lift=1-T.MathUtils.smoothstep(gap,-.6,1.9)
+    if(lift>0){
+      const elevation=T.MathUtils.lerp(tilt,Math.max(tilt,1.46),lift)
+      target.lerp(lookAhead.set(x,1,z),lift)
+      const reach=distance*Math.cos(elevation)
+      camera.position.set(Math.sin(angle)*reach,Math.sin(elevation)*distance,Math.cos(angle)*reach).add(target)
+    }
+  }
   if(arrival.open){
     // Frame the two moorings from offshore even after a sideways approach.
     const range=Math.max(10,2.6+10.6/camera.aspect)

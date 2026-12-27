@@ -1,17 +1,17 @@
-import { landings, routeDistance } from './route'
+import { landings, stops, yacht, routeDistance } from './route'
 import { exitTime, type Paddleboard } from './paddling'
 
 export const startingBalance=10
 
 export const berthRadius=3.25
 // Leave the centre of each gap free for the passenger getting off.
-export const berths=landings.map(({x,z,name})=>({
-  name,
-  pickup:{x:x+.9,z:z+2.2},
-  arrival:{x,z:z+2.2}
+export const berths=stops.map(stop=>({
+  name:stop.name,
+  pickup:stop===yacht?yacht:{x:stop.x+.9,z:stop.z+2.2},
+  arrival:{x:stop.x,z:stop.z+2.2}
 }))
 
-const initialOffers=()=>berths.map((_,i)=>i===1?0:(i+1)%berths.length)
+const initialOffers=()=>berths.map((_,i)=>i===1?0:(i+1)%landings.length)
 const price=(metres:number)=>Math.round(4+metres*.1)
 
 export class Trip {
@@ -93,6 +93,8 @@ export class Trip {
     return true
   }
   reset(){
+    this.lockedRough=this.bumped=false
+    this.elapsed=this.travelled=0
     this.streak=0
     this.cancel()
     this.origin=1
@@ -121,10 +123,10 @@ export class Trip {
     this.completed++
     this.streak=this.tip>0?this.streak+1:0
     this.earnings=Math.round((this.earnings+this.payout)*100)/100
-    const next=(this.destination+1)%berths.length
+    const next=(this.destination+1)%landings.length
     const from=this.origin
     this.origin=this.destination
-    this.offers[from]=next===from?(next+1)%berths.length:next
+    this.offers[from]=next===from?(next+1)%landings.length:next
     this.auto=this.assisted=this.onboard=false
     return true
   }

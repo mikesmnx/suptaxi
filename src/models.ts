@@ -815,6 +815,106 @@ export function harbour(){
   return complete()
 }
 
+// Local origin is the centre of the swim platform's outer edge.
+export function motorYacht(){
+  const ivory=0xfff8e8,white=0xfaffff,navy=0x102e49,glass=0x12435c
+  const chrome=0xc4dce4,teak=0xc97f47,gold=0xfaba52,aqua=0x13b1b8
+  const rail=(a:V,b:V,r=.028,color=chrome)=>sweep(a,b,[[0,r],[1,r]],color,8)
+  // Loft the flared hull and raked superstructure between horizontal contours.
+  type Section=[height:number,beam:number,aft:number,fore:number,color:number]
+  function loft(rows:Section[],hull=false){
+    const outline=hull?[[.76,0],[.88,.03],[.99,.23],[1,.54],[.92,.71],[.73,.84],[.45,.93],[.04,1]]
+      :[[.82,0],[.96,.025],[1,.09],[1,.72],[.97,.85],[.88,.94],[.68,.99],[.38,1]]
+    let prev:V[]=[]
+    for(const [y,w,a,b,col] of rows){
+      const half=outline.map(([u,t]):V=>[w*u,y,a+(b-a)*t])
+      const ring=half.concat(half.map(([x,h,z]):V=>[-x,h,z]).reverse())
+      for(let i=0;i<ring.length;i++){
+        const j=(i+1)%ring.length
+        if(prev.length)quad(prev[i],ring[i],ring[j],prev[j],col)
+        if(y===rows.at(-1)![0])tri(ring[i],ring[j],[0,y,(a+b)/2],col)
+      }
+      prev=ring
+    }
+  }
+  loft([[-1,2.4,-1.8,-20,navy],[.21,3.05,-1.5,-21.6,navy],[.29,3.1,-1.48,-21.7,gold],
+    [.95,3.3,-1.5,-22.3,navy],[1.04,3.32,-1.5,-22.4,ivory],[1.62,3.43,-1.6,-22.8,glass],
+    [2.28,3.55,-1.75,-23.2,ivory],[2.37,3.55,-1.75,-23.2,teak]],true)
+  // Teak stern terrace and twin boarding stairs.
+  box(0,.35,-.84,5.55,.97,1.66,ivory)
+  for(let i=0;i<10;i++)box(0,.856,-.083-i*.166,5.54,.05,.158,i%3?teak:0xe8a363)
+  box(0,.64,-.01,5.56,.09,.04,navy)
+  box(0,1.65,-1.49,3.24,1.45,.31,ivory)
+  box(0,1.64,-1.32,2.86,.74,.05,navy)
+  // Raised gold AURA lettering across the transom.
+  const letter=(x:number,points:number[][])=>{
+    for(let i=1;i<points.length;i++){
+      const point=([u,v]:number[]):V=>[x+u,1.44+v,-1.27]
+      rail(point(points[i-1]),point(points[i]),.025,gold)
+    }
+  }
+  for(const x of [-.96,.6]){
+    letter(x,[[0,0],[.18,.4],[.36,0]])
+    letter(x,[[.07,.15],[.29,.15]])
+  }
+  letter(-.44,[[0,.4],[0,.1],[.08,0],[.27,0],[.35,.1],[.35,.4]])
+  letter(.08,[[0,0],[0,.4],[.26,.4],[.33,.33],[.33,.25],[.26,.19],[0,.19]])
+  letter(.08,[[.18,.19],[.35,0]])
+  for(const s of [-1,1]){
+    for(let i=0;i<7;i++){
+      const h=(i+1)*.215
+      box(s*2.08,.88+h/2,-.54-i*.21,.92,h,.23,ivory)
+      box(s*2.08,.89+h,-.54-i*.21,.93,.035,.23,teak)
+    }
+    for(const x of [1.62,2.57]){
+      rail([s*x,1.9,-.47],[s*x,3.18,-1.8],.044)
+      rail([s*x,.88,-.47],[s*x,1.9,-.47])
+      rail([s*x,2.34,-1.8],[s*x,3.18,-1.8])
+    }
+    for(let i=0;i<5;i++)box(s*(3.28+i*.035),1.32,-5-i*1.65,.18,.64,.095,ivory)
+    for(const z of [-6,-10,-14]){
+      const x=s*3.59
+      rail([x,2.85,z],[x,1.55,z],.02,navy)
+      oval(x,1.42,z,.17,.55,.17,white)
+      oval(x,1.82,z,.15,.12,.15,navy)
+    }
+    const edge:V[]=[[2.6,2.37,-1.85],[3.1,2.37,-3],[3.42,2.37,-7],[3.47,2.37,-13],[3.18,2.37,-17],[2.48,2.37,-19.7],[1.5,2.37,-21.6],[0,2.37,-23]]
+    edge.forEach(([x,y,z],i)=>{
+      rail([s*x,y,z],[s*x,y+.82,z])
+      if(i)for(const h of [.4,.82]){
+        const [u,v,w]=edge[i-1]
+        rail([s*u,v+h,w],[s*x,y+h,z],h===.82?.038:.017)
+      }
+    })
+  }
+  for(const level of [0,1]){
+    const y=2.37+level*2.42,w=2.8-level*.48,a=-5-level*3,b=-17+level*.8
+    loft([[y,w,a,b,ivory],[y+.54,w,a,b,ivory],[y+1.97,w-.26,a-.36,b+1.72,glass],
+      [y+2.06,w-.24,a-.36,b+1.72,navy],[y+2.24,w+.28,a+2,b+.5,white],[y+2.42,w+.28,a+2,b+.5,ivory]])
+    for(const s of [-1,1]){
+      for(const z of [a-1.3,a-3.7,b+3.9])rail([s*w,y+.49,z],[s*(w-.24),y+2,z-.5],.075,ivory)
+      rail([s*(w-.32),y,a+1.98],[s*(w-.42),y+2.23,a+.75],.13,white)
+      rail([s*.84,y+.5,a],[s*.84,y+2,a-.36],.045,chrome)
+    }
+    box(0,y+.23,a+2.32,3.64,.46,1.05,white)
+    box(0,y+.5,a+2.32,3.68,.19,1.08,aqua)
+    box(0,y+.77,a+2.77,3.7,.64,.21,ivory)
+    for(const x of [-1.34,1.34])box(x,y+.76,a+2.52,.62,.44,.28,gold)
+  }
+  // Sunbeds, radar arch, satellite domes and twin aerials.
+  for(const s of [-1,1]){
+    box(s*.81,2.57,-18.48,1.5,.35,2.64,ivory)
+    box(s*.81,2.8,-17.63,1.48,.2,.72,aqua)
+    rail([s*1.7,7.15,-11],[s*1.2,8.35,-10],.14,white)
+    oval(s*1.18,8.74,-10,.43,.48,.43,white)
+    rail([s*.6,8.35,-10],[s*.6,10.36,-9.6],.027,navy)
+  }
+  box(0,8.33,-10,3.16,.19,.77,ivory)
+  rail([0,8.38,-10],[0,9.33,-10],.08)
+  box(0,9.33,-10,2.1,.16,.29,white)
+  return complete()
+}
+
 export function sailboat(){
   // Model around a waterline pivot, so the sails heel with the hull.
   sweep([-1.9,.26,0],[1.9,.26,0],[[0,.03,.05],[.21,.26,.56],[.54,.32,.71],[.86,.24,.46],[1,.04,.04]],0x285177,16)

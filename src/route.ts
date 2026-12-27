@@ -32,8 +32,11 @@ export const landings=[
   {...extensions[0][1],name:'Palm pier'}, {...extensions[1][1],name:'Bay pier'},
   {...extensions[2][1],name:'Beach'}
 ]
+// The stern faces open water. Leave nine metres for the Auto approach.
+export const yacht={x:78,z:86,name:'Yacht'}
+export const stops=[...landings,yacht]
 export function routeDistance(from:number,to:number){
-  const a=landings[from],b=landings[to]
+  const a=stops[from],b=stops[to]
   return Math.hypot(a.x-b.x,a.z-b.z)
 }
 // A floating rank offshore of the passenger corridor, with an open central berth.
@@ -97,14 +100,14 @@ export function drawRoute(svg:SVGSVGElement,overlay:boolean,board:{x:number,z:nu
   const scale=mapScale(w,h)
   const point=({x,z}:typeof west)=>[w/2+(x-mapCenter.x)*scale,h/2+(z-mapCenter.z)*scale]
   const line=(points:typeof shore)=>points.map(p=>point(p).join(',')).join(' ')
-  const marker=(p:typeof west,name:string,left=false)=>{
+  const marker=(p:typeof west,name:string,left=false,boat=false)=>{
     const [x,y]=point(p)
     return `<g transform="translate(${x} ${y})">
-      <circle r="10" fill="#ffca53" stroke="#103951" stroke-width="3"/>
-      <circle r="3" fill="#103951"/>
+      ${boat?'<path d="M-12 0H12L6 7H-7ZM-6 0V-7H2L7 0Z" fill="#77e6da" stroke="#103951" stroke-width="2"/>':
+        '<circle r="10" fill="#ffca53" stroke="#103951" stroke-width="3"/><circle r="3" fill="#103951"/>'}
       <text x="${left?-16:16}" text-anchor="${left?'end':'start'}" y="5" fill="white" stroke="#08263d" stroke-width="3" paint-order="stroke">${name}</text></g>`
   }
-  const [a,b]=point(toMap(landings[origin])),[endX,endY]=point(toMap(landings[destination]))
+  const [a,b]=point(toMap(stops[origin])),[endX,endY]=point(toMap(landings[destination]))
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`)
   svg.innerHTML=`
     <g visibility="${overlay?'hidden':'visible'}">
@@ -130,8 +133,9 @@ export function drawRoute(svg:SVGSVGElement,overlay:boolean,board:{x:number,z:nu
       <text x="-68" y="4" fill="white">To ${landings[destination].name}</text>
       <text x="68" y="4" text-anchor="end" fill="#ffca53">${Math.round(routeDistance(origin,destination))} m</text>
     </g>
-    ${landings.map((p,i)=>marker(toMap(p),p.name,i===2)).join('')}
+    ${landings.map((p,i)=>marker(toMap(p),p.name,i===2 || (i===1 && scale<.7))).join('')}
     ${marker(toMap(station),'Taxi station')}
+    ${marker(toMap(yacht),yacht.name,false,true)}
     <g transform="translate(${point(player).join(' ')}) rotate(${(board.heading-bearing)*180/Math.PI})">
       <path d="M0 -10 L7 7 L0 4 L-7 7 Z" fill="#fff" stroke="#103951" stroke-width="2"/>
     </g>

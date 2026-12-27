@@ -1,4 +1,4 @@
-import { beach, harbourLine, landings, lookouts, quay, reefs, scenePoint, segments, shore, station } from './route'
+import { beach, harbourLine, stops, yacht, lookouts, quay, reefs, scenePoint, segments, shore, station } from './route'
 import type { Paddleboard } from './paddling'
 
 // Keep the coastline horizontal and show the whole playable bay at one scale.
@@ -20,9 +20,10 @@ export function minimap(button:HTMLButtonElement){
       </g>
       <polyline class="harbour-limit" points="${points(harbourLine)}" stroke="#ffbf43" stroke-width="2" stroke-dasharray="2 2"/>
       <line stroke="#ffce42" stroke-width="2" stroke-dasharray="3 4" visibility="hidden"/>
-      ${landings.map((p,i)=>`<g class="pier" transform="translate(${px(p)} 0)">
-        <circle cy="${py(p)}" r="5" stroke="#08263d" stroke-width="2"/>
-        <text x="${i===0?-5:i===2?4:0}" y="16">${p.name.replace(' pier','')}</text>
+      ${stops.map((p,i)=>`<g class="${p===yacht?'yacht':'pier'}" transform="translate(${px(p)} 0)">
+        ${p===yacht?`<path transform="translate(0 ${py(p)})" stroke="#08263d" stroke-width="2" d="M-11 0H11L6 6H-7ZM-6 0V-6H2L7 0Z"/>`
+          :`<circle cy="${py(p)}" r="5" stroke="#08263d" stroke-width="2"/>`}
+        <text x="${p===yacht?33:i===0?-5:i===2?4:0}" y="${p===yacht?py(p)+4:16}">${p.name.replace(' pier','')}</text>
       </g>`).join('')}
       <g class="rank" transform="translate(${px(station)} ${py(station)})">
         <rect x="-7" y="-7" width="14" height="14" rx="3" fill="#42e8db" stroke="#08263d" stroke-width="2"/>
@@ -35,7 +36,7 @@ export function minimap(button:HTMLButtonElement){
   const arrow=button.querySelector('.player')!
   const taxi=button.querySelector('.taxi')!
   const line=button.querySelector('line')!
-  const pins=button.querySelectorAll('.pier')
+  const pins=button.querySelectorAll('.pier,.yacht')
   let active=-1
   button.onclick=()=>{
     const expanded=button.getAttribute('aria-expanded')!=='true'
@@ -47,7 +48,7 @@ export function minimap(button:HTMLButtonElement){
     if(destination!==active){
       pins[active]?.classList.remove('destination')
       active=destination
-      const target=landings[active]
+      const target=stops[active]
       line.setAttribute('visibility',target?'visible':'hidden')
       if(target){
         pins[active].classList.add('destination')
