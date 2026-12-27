@@ -351,8 +351,9 @@ body.launching canvas{visibility:hidden}
 #launch:not([hidden]){display:flex;align-items:center;padding:22px max(5vw,16px)}
 #launchPanel{width:min(360px,39vw,57dvh);text-align:center;filter:drop-shadow(0 6px 12px #06223f42)}
 #launch h1{margin:0 0 clamp(16px,5dvh,42px);line-height:1}
-#launch h1 svg{display:block;width:100%}
-#launch h1 span{display:inline-block;font-size:clamp(11px,1.3vw,15px);letter-spacing:.28em;font-weight:800;text-transform:uppercase;text-shadow:0 1px 5px #03192c,0 1px 2px #03192c;margin-top:8px}
+#launch h1 svg{display:block;width:100%;filter:drop-shadow(0 2px 3px #031b30aa) drop-shadow(0 4px 14px #03233c66)}
+#launch h1 span{display:flex;align-items:center;gap:14px;font-size:clamp(11px,1.1vw,13px);letter-spacing:.26em;font-weight:700;text-transform:uppercase;text-shadow:0 1px 5px #03192c,0 1px 2px #03192c;margin-top:12px}
+#launch h1 span::before,#launch h1 span::after{content:"";flex:1;height:1px;background:#ffffffaa;box-shadow:0 1px 3px #03192c99}
 #launch button{background:#072940ee;color:white;border:1px solid #ffffff68;min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:750;border-radius:16px;box-shadow:0 3px 0 #03192c88;touch-action:manipulation}
 #launch button[hidden]{display:none}
 #launch button svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round}
@@ -387,7 +388,7 @@ body.launching canvas{visibility:hidden}
   #launchPanel{width:clamp(256px,36vw,300px)}
   #launch h1{margin-bottom:17px}
   #launch h1 svg{max-height:20dvh;margin:auto;width:min(100%,65dvh)}
-  #launch h1 span{margin-top:2px}
+  #launch h1 span{margin-top:7px}
   #launchOptions,#launch #continueGame,#saveStatus{margin-top:9px}
 }
 @media(max-width:720px){
@@ -398,18 +399,18 @@ body.launching canvas{visibility:hidden}
 <section id="launch" aria-label="SUP Taxi main menu">
   <div id="launchPanel">
     <h1 aria-label="SUP Taxi">
-      <svg viewBox="0 0 380 112" aria-hidden="true">
-        <defs>
-          <linearGradient id="sunGold" x2="0" y2="1"><stop stop-color="#fff28a"/><stop offset="1" stop-color="#ffac27"/></linearGradient>
-          <g id="titleLetters" transform="translate(22 11) skewX(-11)" fill-rule="evenodd">
-            <path fill="white" d="M47 4V19Q36 15 26 15Q19 15 19 19Q19 22 31 25Q50 29 50 44Q50 64 23 64Q11 64 1 60V44Q13 49 24 49Q32 49 32 45Q32 42 21 39Q1 35 1 20Q1 0 28 0Q39 0 47 4ZM54 1H73V39Q73 48 81 48Q90 48 90 39V1H109V39Q109 64 81 64Q54 64 54 39ZM116 1H144Q169 1 169 23T144 46H135V63H116ZM135 16V31H142Q150 31 150 23Q150 16 142 16Z"/>
-            <path fill="url(#sunGold)" d="M181 1H232V17H216V63H197V17H181ZM219 63L241 1H262L281 63H262L259 53H241L238 63ZM245 40H256L251 20ZM269 1H290L299 19L308 1H328L311 31L329 63H308L298 44L288 63H268L287 31ZM332 1H350V63H332Z"/>
-          </g>
-        </defs>
-        <g stroke="#072b45" stroke-width="9" stroke-linejoin="round"><use href="#titleLetters" y="5"/><use href="#titleLetters"/></g>
-        <use href="#titleLetters"/>
-        <path fill="#45e0d1" stroke="#072b45" stroke-width="4" d="M7 98Q59 75 153 89T366 83Q279 115 159 103T7 98Z"/>
-        <path fill="white" d="M24 94Q75 78 173 93T333 88Q273 110 167 97T24 94Z"/>
+      <svg viewBox="0 0 380 74" aria-hidden="true" fill-rule="evenodd">
+        <g transform="translate(3 6)" fill="#fffdf7">
+          <path d="M44 7 38 16C33 12 27 10 21 10C15 10 12 13 12 17C12 21 15 23 26 26C41 30 46 35 46 44C46 56 36 63 23 63C14 63 5 60 0 54L7 45C12 50 18 53 24 53C31 53 34 50 34 46C34 42 31 40 20 37C6 33 0 29 0 18C0 7 9 0 22 0C31 0 38 2 44 7Z"/>
+          <path d="M57 1H69V37C69 48 74 52 82 52S95 48 95 37V1H107V38C107 54 97 63 82 63S57 54 57 38Z"/>
+          <path d="M121 1H144C158 1 167 9 167 22S158 43 144 43H133V62H121ZM133 12V32H144C151 32 155 28 155 22S151 12 144 12Z"/>
+        </g>
+        <g transform="translate(3 6)" fill="#ffce61">
+          <path d="M192 1H240V12H222V62H210V12H192Z"/>
+          <path d="M233 62 258 1H269L294 62H281L276 49H251L246 62ZM255 39H272L263.5 16Z"/>
+          <path d="M299 1H313L325 21L337 1H351L332 31L352 62H338L325 41L312 62H298L318 31Z"/>
+          <path d="M362 1H374V62H362Z"/>
+        </g>
       </svg>
       <span>Molos · Limassol</span>
     </h1>
