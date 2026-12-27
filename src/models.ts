@@ -304,7 +304,8 @@ export function breakwaters(){
   for(let i=1;i<beach.length;i++){
     const a=beach[i-1],b=beach[i]
     quad([a.x,1.24,seawall(a.x)-.4],[b.x,1.24,seawall(b.x)-.4],[b.x,-.02,b.z],[a.x,-.02,a.z],0xedc891)
-    if(i>4 && i<29){
+    // Keep parasols and loungers clear of the Beach jetty.
+    if(i>4 && i<29 && landings.every(p=>Math.abs(p.x-b.x)>3)){
       for(const offset of [2.4,6.2]){
         const y=1.24-1.26*(offset+.4)/(b.z-seawall(b.x)+.4)
         const z=seawall(b.x)+offset
