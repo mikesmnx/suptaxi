@@ -53,7 +53,25 @@ export class Trip {
   earnings=startingBalance
   private assisted=false
   auto=false
-  get payout(){return this.assisted?this.fare*(100-this.autoPercent)/100:this.fare}
+  completed=0
+  streak=0
+  private elapsed=0
+  private travelled=0
+  private bumped=false
+  trackRide(dt:number,board:Pick<Paddleboard,'contact'|'speed'>){
+    if(!this.onboard || this.assisted)return
+    this.elapsed+=dt
+    this.travelled+=Math.abs(board.speed)*dt
+    if(board.contact)this.bumped=true
+  }
+  get smooth(){return !this.bumped}
+  get fast(){return this.elapsed>0 && this.elapsed<=this.metres/2.2}
+  get tip(){
+    // Require a substantial manual passage, not a berth change or reposition.
+    if(!this.onboard || this.assisted || this.travelled<this.metres*.7)return 0
+    return Math.round(this.fare*5*(Number(this.smooth)+Number(this.fast)))/100
+  }
+  get payout(){return this.assisted?this.fare*(100-this.autoPercent)/100:this.fare+this.tip}
   toggleAuto(){
     if(!this.onboard && !this.reserved)return
     this.auto=!this.auto
@@ -69,6 +87,7 @@ export class Trip {
     return true
   }
   reset(){
+    this.streak=0
     this.cancel()
     this.origin=1
     this.offers=initialOffers()
@@ -86,10 +105,14 @@ export class Trip {
     if(this.onboard || this.auto || this.status(player)!=='ready')return false
     this.reserved=false
     this.onboard=true
+    this.elapsed=this.travelled=0
+    this.bumped=false
     return true
   }
   dropOff(player:Paddleboard){
     if(!this.onboard || this.status(player)!=='ready')return false
+    this.completed++
+    this.streak=this.tip>0?this.streak+1:0
     this.earnings=Math.round((this.earnings+this.payout)*100)/100
     const next=(this.destination+1)%berths.length
     const from=this.origin

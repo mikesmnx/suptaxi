@@ -59,6 +59,8 @@ Use **Change order** at the station to switch or cancel. Paddle to the highlight
 
 **Auto to pickup** is free with a reserved order. Paddle yourself or tap the button to travel to the highlighted pier. **Take over** lets you steer, and you can restart Auto for free. Canceling the order also stops pickup Auto. At the pier the board stops and waits for you to confirm boarding. The pickup leg never reduces the fare.
 
+**Tips** apply to manual passenger trips. Avoid hitting obstacles for 5% and finish at an average route speed of at least 2.2 m/s for another 5%. The receipt shows your payout, adjustments and streak. Open **?** for your saved trip total and current streak. Consecutive tipped fares build a streak. An untipped trip, Reset or reload ends it. Cancelling an empty reservation does not count as a trip.
+
 **Passenger Auto** appears once a passenger is seated. Tap **Auto** to let the paddler navigate to the destination and finish the order. Auto deducts 30% of the fare, or 15% with a taxi license. For example, the €24 East–West trip pays **€16.80** after the €7.20 fee. Tap **Take over** to paddle manually. Resuming Auto on the same trip adds no extra fee. Pause and map views suspend Auto along with travel. Reset cancels the order without charging you.
 
 To paddle to the west pier yourself, hold **Right** until the bow points along the coast with land on your right, then hold W or both touch buttons. For the eastbound return, hold **Left** to turn until land is on your left, then paddle straight. Open **Route** or **Overhead** to check your white position arrow. These views and **Shore** suspend travel. Auto resumes on return. For manual travel, press again to paddle.

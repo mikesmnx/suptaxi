@@ -137,7 +137,7 @@ body:has(#route:not([hidden])) #fastForward,body.shore #fastForward{display:none
 #saveWarning{color:#ffda80;font-size:10px}
 #saveWarning:empty{display:none}
 .readings output{font-size:.84em}
-#receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:nowrap;pointer-events:none}
+#receipt{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:pre-line;text-align:center;line-height:1.45;pointer-events:none}
 #pickup:not([hidden]) ~ #receipt{margin-bottom:54px}
 body:has(#route:not([hidden])) #receipt,body.shore #receipt{display:none}
 @media(max-width:570px){:is(#receipt,#auto){bottom:193px;font-size:13px}}
@@ -441,6 +441,7 @@ body:has(#route:not([hidden]),dialog[open]) #weather,body.shore #weather{display
       <p><strong>Turn</strong> Tap for a sharp turn. Hold one side for gentler, repeated strokes.</p>
       <p><strong>Forward</strong> Hold W or both paddle buttons.</p>
       <p><strong>Brake and reverse</strong> Hold S or both Back buttons. Tap Back on one side or hold S and tap A or D to turn the nose left or right.</p>
+      <p><strong id="rideStats"></strong><br>Manual tips reward smooth and fast rides, 5% each.</p>
       <p><strong>Pause</strong> Press P or tap Pause.</p>
     </div>
   </section>

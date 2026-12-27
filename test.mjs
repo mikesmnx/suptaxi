@@ -305,6 +305,30 @@ try{
     assert(trip.dropOff(board))
     assert.equal(trip.earnings,startingBalance+(paidAuto?fare*70/100:fare))
   }
+  {
+    const ride=new Trip(),board=new Paddleboard()
+    for(const [bump,speed,tipRate,streak] of [[false,3,.1,1],[true,3,.05,2],[true,1.8,0,0],[false,1.8,.05,1]]){
+      const start=ride.earnings
+      Object.assign(board,ride.target,{speed:0})
+      assert(ride.board(board))
+      const fare=ride.fare
+      ride.trackRide(ride.metres/speed,{speed,contact:bump})
+      assert.equal(ride.tip,Math.round(fare*tipRate*100)/100)
+      Object.assign(board,ride.target)
+      assert(ride.dropOff(board))
+      assert(!ride.dropOff(board))
+      assert.equal(ride.earnings,Math.round((start+fare*(1+tipRate))*100)/100)
+      assert.equal(ride.streak,streak)
+    }
+    ride.reset()
+    assert.equal(ride.completed,4)
+    assert.equal(ride.streak,0)
+    Object.assign(board,ride.target)
+    assert(ride.board(board))
+    ride.trackRide(10,{speed:2,contact:false})
+    ride.reset()
+    assert.equal(ride.completed,4)
+  }
   console.log('Free Auto to all pickups, takeover, full manual and 70% assisted payouts passed')
   const reserved=new Trip(),candidate=new Paddleboard()
   const offers=reserved.orders(candidate)
