@@ -175,6 +175,17 @@ export function bindAudio(ownsSpeaker:()=>boolean){
   display()
   return {
     display,unlock,toggleMute,
+    stopMusic(){
+      playing=false
+      pending=undefined
+      if(song){
+        song.onended=null
+        song.stop()
+        song=undefined
+      }
+      index=offset=0
+      display()
+    },
     get muted(){return muted},
     setPaused(value:boolean){paused=value;sync()},
     setWind(value:number){if(Math.abs(value-wind)>.001)mix(value)},

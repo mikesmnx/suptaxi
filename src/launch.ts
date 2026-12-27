@@ -4,7 +4,7 @@ import { loadProgress } from './progress'
 type Save=Extract<ReturnType<typeof loadProgress>,{status:'loaded'}>
 
 // The scene draws its first board frame before the buttons become interactive.
-export function launchMenu(audio:ReturnType<typeof bindAudio>,quality:HTMLSelectElement,start:(save?:Save)=>void){
+export function launchMenu(audio:ReturnType<typeof bindAudio>,quality:HTMLSelectElement,start:(save?:Save)=>void,saved=loadProgress()){
   const root=document.querySelector<HTMLElement>('#launch')!
   const resume=root.querySelector<HTMLButtonElement>('#continueGame')!
   const fresh=root.querySelector<HTMLButtonElement>('#newGame')!
@@ -12,7 +12,8 @@ export function launchMenu(audio:ReturnType<typeof bindAudio>,quality:HTMLSelect
   const graphics=root.querySelector<HTMLButtonElement>('#menuGraphics')!
   const confirm=root.querySelector<HTMLDialogElement>('#replaceGame')!
   const message=root.querySelector<HTMLElement>('#saveStatus')!
-  const saved=loadProgress()
+  document.body.classList.add('launching')
+  root.hidden=false
   resume.disabled=saved.status!=='loaded'
   if(saved.status==='loaded'){
     message.textContent='€'+(saved.cents/100).toFixed(2)+' · '+saved.completed+(saved.completed===1?' trip':' trips')

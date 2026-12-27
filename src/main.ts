@@ -5,7 +5,7 @@ import { Trip, berths } from './trip'
 import { updateBerth } from './berth'
 import { atStation, bindShop, Shop } from './shop'
 import { launchMenu } from './launch'
-import { saveProgress } from './progress'
+import { saveProgress, snapshot } from './progress'
 import { boardEquipment } from './equipment'
 import { minimap } from './minimap'
 import { riders, riderQueue } from './riders'
@@ -250,6 +250,11 @@ document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
 }
 document.querySelector<HTMLButtonElement>('#confirmReset')!.onclick=resetGame
 function resetGame(){
+  launching=true
+  if(paused)togglePause()
+  audio.setPaused(true)
+  audio.stopMusic()
+  time=0
   player.reset()
   spray.reset()
   trip.reset()
@@ -266,6 +271,8 @@ function resetGame(){
   followHeading=startHeading
   speed.textContent='0.0 m/s'
   preset(0)
+  // Keep Continue available even when the browser blocks storage.
+  launchMenu(audio,quality,startGame,{status:'loaded',...snapshot(trip,stock)})
 }
 canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
 canvas.onpointermove=e=>{
@@ -385,8 +392,7 @@ cancelOrder.onclick=()=>{
   orders.close()
 }
 controlsHelp.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
-// Confirmation already restored input in preset(). A delayed close event
-// must not clear the first stroke pressed immediately after a reset.
+// Only cancelling the prompt should return control directly to the board.
 resetPrompt.onclose=()=>{
   if(resetPrompt.returnValue!=='reset')enableStrokes(!stationMenuOpen() && view<2 && !paused && !docking && !pilot)
   resetPrompt.returnValue=''
@@ -732,22 +738,26 @@ function frame(now:number){
 preset(0)
 requestAnimationFrame(now=>{
   frame(now)
-  requestAnimationFrame(()=>launchMenu(audio,quality,saved=>{
-    if(saved){
-      trip.earnings=saved.cents/100
-      stock.water=saved.water
-      stock.cooler=saved.cooler
-      trip.license=saved.license
-      trip.completed=saved.completed
-      stock.speaker=saved.speaker
-      player.motor=saved.motor
-      refreshBalance()
-      syncEquipment(stock)
-      audio.display()
-    }else commitProgress()
-    launching=false
-    previous=performance.now()
-    preset(0)
-    dirty=true
-  }))
+  requestAnimationFrame(()=>launchMenu(audio,quality,startGame))
 })
+
+const initialProgress=snapshot(trip,stock)
+function startGame(saved?:typeof initialProgress){
+  const progress=saved??initialProgress
+  trip.earnings=progress.cents/100
+  stock.water=progress.water
+  stock.cooler=progress.cooler
+  trip.license=progress.license
+  trip.completed=progress.completed
+  stock.speaker=progress.speaker
+  player.motor=progress.motor
+  if(saved){
+    refreshBalance()
+    syncEquipment(stock)
+    audio.display()
+  }else commitProgress()
+  launching=false
+  previous=performance.now()
+  preset(0)
+  dirty=true
+}
