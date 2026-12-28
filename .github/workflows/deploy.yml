@@ -1,0 +1,83 @@
+name: Deploy SUP Taxi
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suptaxi-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Test launch, touch controls and saved games in Chrome
+        run: node test-launch.mjs
+      - name: Package only the static website
+        working-directory: dist
+        run: tar -cf ../site.tar -- *
+      - name: Check release validation and rotation
+        run: python3 deploy/test_publish.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suptaxi
+          path: site.tar
+          retention-days: 3
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: production
+      url: https://suptaxi.summonsense.com/
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: suptaxi
+      - name: Prevent an old run from replacing a newer release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Publish to the Droplet
+        env:
+          DEPLOY_KEY: ${{ secrets.SUPTAXI_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          keys=$(mktemp -d)
+          trap 'rm -f "$keys/id" "$keys/hosts"; rmdir "$keys"' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$keys/id"
+          unset DEPLOY_KEY
+          echo '167.99.102.215 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICbfue4QQJhrzzIpbY/3h+vpNOuBaVAxHMSYt3oca9BD' > "$keys/hosts"
+          checksum=$(sha256sum site.tar | cut -d' ' -f1)
+          ssh -T -i "$keys/id" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keys/hosts" \
+            -o ConnectTimeout=15 suptaxi-deploy@167.99.102.215 \
+            "publish $GITHUB_SHA $checksum" < site.tar
+      - name: Verify the live HTML and JavaScript over HTTPS
+        run: |
+          set -euo pipefail
+          url=https://suptaxi.summonsense.com
+          curl -fsS --retry 3 "$url/" -o live.html
+          tar -xOf site.tar index.html | cmp - live.html
+          bundle=$(grep -oE 'assets/index-[a-zA-Z0-9_-]+\.js' live.html | head -1)
+          curl -fsS --retry 3 "$url/$bundle" -o live.js
+          tar -xOf site.tar "$bundle" | cmp - live.js
