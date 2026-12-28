@@ -4,12 +4,13 @@ The [deployment workflow](../.github/workflows/deploy.yml) publishes pushes to
 `main` at https://suptaxi.summonsense.com/. To redeploy the current revision,
 run **Deploy SUP Taxi** on `main` in GitHub Actions. Older revisions are rejected.
 
-The build job uses Node 22, runs the Chrome launch tests, packages the files
+The workflow uses Node 22, runs the Chrome launch tests, packages the files
 inside `dist/`, and tests the receiver against that archive. Run `npm run build`
 and `npm test` locally for the complete game suite. The standalone HTML file,
 test screenshots, and server scripts are excluded from the site.
 
-The production job runs separately. Its environment is restricted to `main`.
+The archive stays on the runner. The production environment is restricted to
+`main` and only the publish step receives the key.
 `SUPTAXI_DEPLOY_KEY` is the environment secret for the forced SSH command on
 `suptaxi-deploy@167.99.102.215`. The workflow pins the host key. It checks the
 live HTML and entry script against the archive after switching releases.
