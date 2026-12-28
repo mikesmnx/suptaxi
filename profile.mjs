@@ -42,8 +42,8 @@ const probe=`
         followHeading=0
         yaw=.52+(point===bay?Math.PI:0)+.33*Math.sin(motion)
         pitch=.177
-        time=7+t
-        previewWind(wind,time,true)
+        // Sample the steady part of each automatic wind condition.
+        time=(wind?30:90)+t
         boardChanged=false
         frame(previous+1000/60)
       }

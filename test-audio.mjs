@@ -69,6 +69,8 @@ try{
   const close=page.locator('#sound form button:last-child')
   await settings.tap()
   await page.waitForFunction(()=>loops.length===3 && loops.every(n=>n.context.state==='running'))
+  // The offline game starts in light wind. The clock fixture tests both extremes.
+  await page.waitForFunction(()=>Math.abs(gains[4].value-.63)<.01 && Math.abs(gains[5].value-.39)<.01 && Math.abs(gains[6].value-.1825)<.01)
   assert(await play.isDisabled())
   assert(await page.locator('#speakerControls').isHidden())
   for(const [width,height] of [[320,568],[568,320],[390,844],[844,390]]){
@@ -97,10 +99,6 @@ try{
   await page.waitForFunction(()=>splashes.some(seconds=>Math.abs(seconds-1.3)<.03))
   await page.waitForTimeout(1000)
   assert.equal(await page.evaluate(()=>splashes.length),3,'one splash per stroke and one sip')
-  await page.locator('#windSelect').selectOption('0')
-  await page.waitForFunction(()=>gains[4].value>.84 && gains[5].value<.01 && gains[6].value<.01)
-  await page.locator('#windSelect').selectOption('1')
-  await page.waitForFunction(()=>gains[4].value<.42 && gains[5].value>.77 && gains[6].value>.72)
   await page.locator('#pause').tap()
   await page.waitForFunction(()=>loops[0].context.state==='suspended')
   await page.locator('#pause').tap()
@@ -120,7 +118,7 @@ try{
     assert(await page.locator('#speakerControls').evaluate(el=>{
       const r=el.getBoundingClientRect()
       return r.width>=88 && r.height>=44 && r.left>=0 && r.right<=innerWidth &&
-        [...document.querySelectorAll('.pad,[data-back],#drink,#station')].every(button=>{
+        [...document.querySelectorAll('.pad,[data-back],#drink,#station,#minimap,#story')].every(button=>{
           const b=button.getBoundingClientRect()
           return b.left>=r.right || b.right<=r.left || b.top>=r.bottom || b.bottom<=r.top
         })

@@ -4,6 +4,7 @@ uniform mat3 basis;
 uniform vec3 eye;
 uniform vec2 size;
 uniform sampler2D reflection;
+uniform sampler2D submerged;
 uniform float time,heading,speed;
 uniform float wind;
 uniform vec4 swells[3];
@@ -15,6 +16,7 @@ uniform mat4 worldToBoard;
 uniform vec2 pressure[9];
 uniform vec2 pierMin,pierMax;
 uniform vec4 moorings;
+uniform vec4 lookouts;
 uniform vec4 landings[LANDING_COUNT];
 uniform vec4 decks[DECK_COUNT];
 uniform vec4 wall;
@@ -148,7 +150,8 @@ void main(){
   float shore=p.x< -40.?mix(wall.x,wall.y,(p.x+190.)/150.):
       p.x<177.?mix(wall.y,wall.z,(p.x+40.)/217.):mix(wall.z,wall.w,(p.x-177.)/83.);
   // Pier tips are about 70 m offshore. The yacht hull starts beyond 140 m.
-  float shallow=(1.-smoothstep(82.,130.,p.y-shore))*(1.-smoothstep(6.,35.,dist));
+  float reef=1.-smoothstep(9.,19.,length(p-lookouts.xy));
+  float shallow=max(reef,1.-smoothstep(82.,130.,p.y-shore))*(1.-smoothstep(6.,35.,dist));
   vec3 water=mix(vec3(.028,.35,.42),vec3(.064,.31,.456),smoothstep(0.,28.,dist));
   if(shallow>0.){
     vec2 bed=p+d.xz*1.6+slope*1.3;
@@ -167,6 +170,14 @@ void main(){
     float mask=(1.-smoothstep(radius-.04,radius+.01,stone))*step(.6,hash(floor(cell)));
     floorCol=mix(floorCol,vec3(.035,.255,.24)+vec3(.44,.38,.18)*max(0.,.34-delta.x-delta.y)*(.24+noise(bed*8.)),mask);
     water=mix(water,floorCol,shallow);
+    // Refract the turtles under the surface, before reflections, glints and foam.
+    if(reef>0.){
+      vec2 through=uv+vec2(0.,-.28/max(dist,1.))+slope*vec2(.014,.025);
+      vec4 animal=texture(submerged,through);
+      vec3 shell=pow(ACESFilmicToneMapping(animal.rgb),vec3(.4545));
+      shell*=vec3(.67,.92,.89);
+      water=mix(water,shell,animal.a*reef*.84*(1.-smoothstep(20.,48.,dist)));
+    }
   }
   float cove=smoothstep(261.,282.,p.x)*(1.-smoothstep(402.,426.,p.x))*(1.-smoothstep(-60.,-15.,p.y));
   water=mix(water,vec3(.04,.71,.67),.74*cove);
@@ -179,6 +190,9 @@ void main(){
   vec2 yachtGap=max(abs(p-moorings.xy)-vec2(0.,9.5),0.);
   vec2 stationGap=max(abs(p-moorings.zw)-vec2(2.,0.),0.);
   float closest=min(dot(yachtGap,yachtGap),dot(stationGap,stationGap));
+  vec2 turtleGap=max(abs(p-lookouts.xy)-vec2(3.1,1.),0.);
+  vec2 dolphinGap=max(abs(p-lookouts.zw)-vec2(3.1,1.),0.);
+  closest=min(closest,min(dot(turtleGap,turtleGap),dot(dolphinGap,dolphinGap)));
   if(all(greaterThanEqual(p,pierMin)) && all(lessThanEqual(p,pierMax))){
     for(int i=0;i<DECK_COUNT;i++){
       vec2 start=decks[i].xy,delta=decks[i].zw-start;

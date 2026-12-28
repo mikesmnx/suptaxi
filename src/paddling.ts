@@ -1,4 +1,4 @@
-import { yacht, beach, reefs, lookouts, landings, scenePoint, segments, shore, station, waitingBoards, pierAxis, westLimit, offshoreLimit } from './route'
+import { yacht, beach, reefs, lookouts, landings, wildlife, scenePoint, segments, shore, station, waitingBoards, pierAxis, westLimit, offshoreLimit } from './route'
 
 export type Side='left'|'right'
 export type AutoStroke={side:Side,yaw:number,power:number}
@@ -9,6 +9,7 @@ const coast=shore.map(scenePoint)
 const step=1/120
 export const switchTime=.1,catchTime=.2,exitTime=.54,cycle=.65
 const shoreEdges=[beach,...lookouts]
+const platforms=[...landings,...wildlife]
 const obstacles=[
   ...shoreEdges.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b,width:0}))),
   ...reefs.flatMap(path=>path.slice(1).map((b,i)=>({a:path[i],b,width:2.1}))),
@@ -53,7 +54,7 @@ function contactNormal(x:number,z:number){
       if(z<a.z+t*(b.z-a.z))return {dx:a.z-b.z,dz:b.x-a.x}
     }
   }
-  for(const p of landings){
+  for(const p of platforms){
     const hit=boxContact(x-p.x,z-p.z,4,2.2,2)
     if(hit)return hit
   }

@@ -1050,6 +1050,42 @@ export function harbour(){
 }
 
 // Local origin is the centre of the swim platform's outer edge.
+// Both observation decks share the shore landing's footprint and boarding height.
+export function lookoutDeck(accent:number){
+  const rail=0xf5ebca,navy=0x14344b,wood=0xb8713c
+  box(0,.68,0,7.88,.84,4.26,navy)
+  box(0,.97,0,7.94,.13,4.32,accent)
+  for(let i=0;i<22;i++)box(0,1.18,2.1-.2*i,8,.16,.193,[0xd79959,0xe5ac6d,0xce8947][i%3])
+  for(const s of [-1,1]){
+    for(const z of [-1.97,0,1.97]){
+      taper(s*3.79,-.56,z,.14,.12,2.88,wood)
+      taper(s*3.79,2.22,z,.145,.14,.12,rail)
+    }
+    for(const y of [1.71,2.14]){
+      box(s*3.79,y,0,.065,.065,3.98,rail)
+      box(0,y,-1.97,7.65,.065,.065,rail)
+    }
+    // Narrow front rails leave both transfer lanes clear.
+    taper(s*1.72,1.24,2.02,.08,.07,.94,wood)
+    box(s*2.75,2.13,2,2.18,.09,.09,rail)
+    for(const x of [1.85,3.33]){
+      taper(s*x,-.5,2,.19,.18,1.61,navy)
+      taper(s*x,.57,2,.197,.19,.23,rail)
+    }
+    box(s*1.53,2.13,-1.87,.14,1.8,.14,wood)
+    box(s*1.53,3.04,-1.87,.18,.1,.18,rail)
+  }
+  box(0,2.68,-1.84,3.73,1.03,.15,navy)
+  box(0,3.2,-1.84,3.94,.09,.28,accent)
+  box(0,2.16,-1.84,3.81,.06,.2,accent)
+  // Rescue ring with four white bands on the starboard rail.
+  for(let i=0;i<32;i++){
+    const p=(j:number):V=>[2.81+.35*cos(j*PI/16),1.85+.35*sin(j*PI/16),2.106]
+    sweep(p(i),p(i+1),[[0,.079],[1,.079]],i%8<2?rail:0xff562e,8)
+  }
+  return complete()
+}
+
 export function motorYacht(){
   const ivory=0xfff8e8,white=0xfaffff,navy=0x102e49,glass=0x12435c
   const chrome=0xc4dce4,teak=0xc97f47,gold=0xfaba52,aqua=0x13b1b8

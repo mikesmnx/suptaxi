@@ -135,11 +135,25 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 #saveWarning{color:#ffda80;font-size:10px}
 #saveWarning:empty{display:none}
 .readings output{font-size:.84em}
-#receipt{width:max-content;max-width:94vw;position:fixed;left:50%;transform:translateX(-50%);bottom:84px;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:pre-line;text-align:center;line-height:1.45;pointer-events:none}
-#pickup:not([hidden]) ~ #receipt{margin-bottom:54px}
-@media(max-width:570px){#receipt{bottom:142px;font-size:13px}}
-@media(max-height:500px) and (min-width:630px){#receipt{bottom:18px}}
-#minimap{position:fixed;left:12px;top:76px;width:254px;padding:0;overflow:hidden;background:linear-gradient(#126781,#082c4b 85%);border:1px solid #ffffff80;border-radius:16px;box-shadow:0 3px 14px #002b4755}
+#fareNotes{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;display:grid;justify-items:center;gap:8px;pointer-events:none;width:min(352px,94vw)}
+#receipt{max-width:100%;padding:12px 18px;border-radius:26px;background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;white-space:pre-line;text-align:center;line-height:1.45}
+#story{position:relative;background:#fffaf0;color:#092b40;padding:12px 17px 12px 42px;border-radius:18px;box-shadow:0 3px 16px #04203955;line-height:1.4;text-wrap:pretty}
+#story::before{content:'“';font:900 46px/1 Georgia,serif;position:absolute;left:12px;top:6px;color:#007d78}
+#story::after{content:'';position:absolute;bottom:-8px;left:calc(50% - 9px);border:9px solid transparent;border-bottom:0;border-top-color:#fffaf0}
+#pickup:not([hidden]) ~ #fareNotes{margin-bottom:60px}
+@media(max-width:570px){#fareNotes{bottom:142px;font-size:13px}}
+@media(max-height:500px) and (min-width:461px){
+  #fareNotes{bottom:18px;font-size:12px;width:min(346px,100vw - 176px)}
+  #story{padding:8px 12px 8px 32px}
+  #story::before{font-size:35px;left:9px}
+  #receipt{padding:5px 12px;line-height:1.25}
+}
+@media(max-height:365px) and (min-width:461px){
+  #fareNotes:has(#story:not([hidden])) #receipt{position:absolute;bottom:calc(100dvh - 174px);padding:4px 8px;font-size:11px}
+}
+#mapPanel{position:fixed;left:12px;top:76px;display:grid;justify-items:start;gap:8px;pointer-events:none}
+#mapPanel>*{pointer-events:auto}
+#minimap{width:254px;padding:0;overflow:hidden;background:linear-gradient(#126781,#082c4b 85%);border:1px solid #ffffff80;border-radius:16px;box-shadow:0 3px 14px #002b4755}
 #minimap svg{display:block;width:100%;fill:white}
 #minimap text{font:700 13px system-ui;text-anchor:middle;stroke:#08263d;stroke-width:3px;paint-order:stroke}
 #minimap .destination{fill:#ffce42}
@@ -148,20 +162,26 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 #minimap[aria-expanded=false]{width:72px;height:44px;background:#08263de8}
 #minimap[aria-expanded=false] span{display:inline}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none),(max-height:500px){
-  #minimap{left:10px;top:60px;width:196px;border-radius:12px}
+  #mapPanel{left:10px;top:60px}
+  #minimap{width:196px;border-radius:12px}
 }
 @media(max-width:730px){
   #minimap{width:178px}
-  body:has(#minimap[aria-expanded=true]) #fastForward div{top:166px}
+  :where(body:has(#minimap[aria-expanded=true])) #fastForward div{top:166px}
 }
 @media(max-height:310px){#minimap{width:152px}}
-@media(min-width:540px) and (max-width:730px) and (max-height:500px){
-  body:has(#minimap[aria-expanded=true]) #fastForward div{top:58px;grid-template-columns:24px auto 38px;column-gap:5px;padding-left:6px}
+@media(min-width:461px) and (max-width:730px) and (max-height:500px){
+  #fastForward div{top:58px;grid-template-columns:24px auto 38px;column-gap:5px;padding-left:6px}
   #fastForward strong{font-size:11px}
   #fastForward span{font-size:17px;line-height:38px}
 }
+@media(min-width:461px) and (max-width:539px) and (max-height:500px){
+  #fastForward div{left:calc(50% + 28px);grid-template-columns:auto 38px}
+  #fastForward div svg{display:none}
+}
 @media(min-width:461px) and (max-width:629px) and (max-height:345px){
-  #minimap{top:54px;width:160px}
+  #mapPanel{top:54px;gap:5px}
+  #minimap{width:160px}
 }
 #station.orders{background:#ffca53;color:#08263d}
 :is(#orders,#shop){width:min(440px,96vw);max-width:96vw;max-height:96dvh;padding:18px;border:1px solid #ffffff50;border-radius:22px;background:linear-gradient(155deg,#103e56,#061f35);color:white;box-shadow:0 12px 48px #001c36aa;overscroll-behavior:contain}
@@ -179,7 +199,7 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 #orderList b small{display:block;text-align:right;color:#77e6da}
 #orderList i{font-style:normal;color:#77e6da}
 #cancelOrder{color:#ffda80;width:100%;margin-top:5px}
-@media(max-height:460px),(max-width:380px){
+@media(max-height:680px),(max-width:380px){
   :is(#orders,#shop){padding:10px 12px}
   :is(#orders,#shop) h2{font-size:17px;margin-bottom:8px}
   :is(#closeOrders,#closeShop){top:4px;right:5px}
@@ -189,14 +209,17 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
   #orderList small{font-size:11px}
   #cancelOrder{margin:0}
 }
-@media(max-height:460px) and (min-width:500px){
+@media(max-height:500px) and (min-width:460px){
   #orders{width:min(660px,96vw)}
-  #orderList{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-  #orderList button{padding:5px 8px;font-size:13px}
-  #orderList b{font-size:16px}
+  #orderList{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  #orderList button{padding:3px 7px;font-size:13px}
+  #orderList b{font-size:15px}
+  #cancelOrder{position:absolute;right:56px;top:4px;width:auto;font-size:12px}
 }
-@media(max-width:460px){
-  #pickup:not([hidden]) ~ #receipt{margin-bottom:52px}
+@media(max-height:500px) and (max-width:540px){
+  #orderList button{font-size:11px;padding-inline:5px}
+  #orderList small{font-size:10px}
+  #orderList b{font-size:13px}
 }
 #openShop{position:fixed;top:128px;right:22px;min-height:44px;background:#08263df5;color:#84f1de;border:1px solid #84f1de}
 #openShop svg{vertical-align:middle;margin-right:6px}
@@ -244,11 +267,11 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
   #drink{top:109px;right:10px;width:112px}
   #openShop:not([hidden])~#drink{top:160px}
 }
-@media(max-height:500px) and (min-width:500px){
+@media(max-height:500px) and (min-width:461px){
   #openShop{top:58px;right:140px}
   #drink,#openShop:not([hidden])~#drink{top:108px;right:10px}
 }
-@media(max-height:365px) and (min-width:500px){
+@media(max-height:365px) and (min-width:540px){
   #drink,#openShop:not([hidden])~#drink{right:86px}
 }
 #arrival{position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto;width:min(370px,94vw);max-width:94vw;padding:14px;border:1px solid #ffffff59;background:#08263df5;box-shadow:0 6px 24px #00213f55;color:white;border-radius:22px}
@@ -268,34 +291,19 @@ body:has(#arrival[open]) :is(.pad,[data-back],aside,#minimap,#drink,#waypoint,#s
   #arrival form{top:9px;right:9px}
   #arrival div button{min-height:44px}
 }
-#weather{position:fixed;left:12px;top:190px;display:flex;padding:2px;border-radius:26px;background:#08263de8;box-shadow:0 2px 10px #002b4733}
-#windPicker{position:relative;display:grid;align-content:center;width:88px;height:44px;padding-left:13px;border-radius:22px;font-size:12px;line-height:15px;background:#ffffff12}
-#windPicker::after{content:'';position:absolute;top:17px;right:10px;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#windPicker:focus-within{outline:2px solid #ffca53}
-#windPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
-#windMode{color:#ffda80}
-#liveWind{font-size:10px}
+#weather{display:flex;padding:2px;border-radius:26px;background:#08263de8;box-shadow:0 2px 10px #002b4733}
+#liveWind{align-self:center;width:88px;padding-left:8px;text-align:center;font-size:12px}
 #weather button{width:44px;height:44px;padding:0;display:grid;place-items:center}
 #speakerControls:not([hidden]){display:flex}
 body:has(dialog[open]) #weather{display:none}
-@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none),(max-height:500px){
-  #weather{left:10px;top:147px}
-}
-@media(max-width:730px){
-  #weather{top:139px}
-}
 @media(max-width:730px) and (min-height:501px){
-  #fastForward:not([hidden])~#weather{top:232px}
+  #fastForward:not([hidden])~#mapPanel #weather{position:fixed;left:10px;top:232px}
 }
 @media(max-height:370px),(max-width:569px) and (max-height:400px){
-  #weather{left:102px}
+  #weather{margin-left:92px}
 }
 @media(min-width:461px) and (max-width:629px) and (max-height:345px){
-  #weather{left:84px;top:126px}
-  #speakerControls{position:fixed;right:146px;top:158px;border-radius:26px;background:#08263de8}
-}
-@media(min-width:461px) and (max-width:539px) and (max-height:345px){
-  #drink,#openShop:not([hidden])~#drink{right:86px;top:108px}
+  #weather{margin-left:74px}
 }
 #openSound{color:#83f0dc}
 #openSound svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -437,17 +445,10 @@ body.launching canvas{visibility:hidden}
 </div>
 <header><svg width="16" height="21" viewBox="0 0 16 21" aria-hidden="true"><path fill="#ffca26" fill-rule="evenodd" d="M8 21Q0 12 0 8a8 8 0 1 1 16 0q0 4-8 13M8 4a4 4 0 1 0 .01 0"/></svg><span id="goal"></span></header>
 <svg id="waypoint" hidden aria-hidden="true" viewBox="0 0 40 40"><path d="M5 13L20 28L35 13" fill="none" stroke="#ffca26" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div id="mapPanel">
 <button id="minimap" aria-label="Minimap" aria-expanded="true"></button>
 <div id="weather" role="group" aria-label="Wind and sound">
-  <label id="windPicker">
-    <span id="windMode" aria-hidden="true">Auto</span><span id="liveWind">Light wind</span>
-    <select id="windSelect" aria-label="Wind mode" aria-describedby="liveWind">
-      <option value="auto">Auto</option>
-      <option value="0">Calm</option>
-      <option value="0.5">Light</option>
-      <option value="1">Strong</option>
-    </select>
-  </label>
+  <span id="liveWind">Light wind</span>
   <button id="openSound" title="Sound settings" aria-label="Sound settings" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m0-6-6 6"/></svg>
   </button>
@@ -455,6 +456,7 @@ body.launching canvas{visibility:hidden}
     <button id="quickPlay" aria-label="Play music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg></button>
     <button id="nextSong" aria-label="Next track" title="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16l12-8Zm13 0h3v16h-3Z"/></svg></button>
   </span>
+</div>
 </div>
 <dialog id="sound" aria-labelledby="soundTitle">
   <form method="dialog"><h2 id="soundTitle">Sound</h2><button type="button" id="mute">Mute all</button><button aria-label="Close sound settings">×</button></form>
@@ -464,7 +466,7 @@ body.launching canvas{visibility:hidden}
   <section><div>Wireless speaker<small id="track"></small></div><button id="playMusic" disabled>Play</button></section>
   <p id="soundError" role="status" hidden>Audio unavailable. Reload to try again.</p>
 </dialog>
-<button id="pickup" hidden aria-keyshortcuts="E">Pick up · E</button>
+<button id="pickup" hidden aria-keyshortcuts="E" aria-describedby="story">Pick up · E</button>
 <button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
 <button id="openShop" hidden aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7H17L18 18H2Z M7 9V5a3 3 0 0 1 6 0v4"/></svg>Shop</button>
 <dialog id="arrival" aria-labelledby="arrivalTitle">
@@ -526,7 +528,10 @@ body.launching canvas{visibility:hidden}
   <form method="dialog"><button autofocus>Cancel</button><button id="confirmReset" value="reset">Reset</button></form>
 </dialog>
 <aside>W forward · <span id="steerHint"></span> · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
-<div id="receipt" role="status" hidden></div>
+<div id="fareNotes">
+  <div id="receipt" role="status" hidden></div>
+  <div id="story" role="status" hidden></div>
+</div>
 <div id="telemetry"><div class="readings"><strong id="balance" aria-label="Balance"></strong><output aria-label="Speed" aria-live="off">0.0 m/s</output><small id="saveWarning" role="status"></small></div><button id="pause" aria-label="Pause" aria-keyshortcuts="P" title="Pause or resume (P)"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="bars" d="M3 1h4v16H3zM11 1h4v16h-4z"/><path class="play" d="M3 1v16l13-8Z"/></svg></button><button id="openControls" title="Controls and settings" aria-label="Controls and settings" aria-haspopup="dialog">?</button><button id="reset">Reset</button></div>
 <dialog id="controlsHelp" aria-labelledby="controlsTitle">
   <form method="dialog"><h2 id="controlsTitle">Controls &amp; settings</h2><button autofocus>Done</button></form>

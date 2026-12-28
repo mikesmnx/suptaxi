@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { riders, type Rider } from './riders'
 import { passengerParts } from './sculpt'
-import { decks, extensions, landings } from './route'
+import { decks, extensions, stops, wildlife, yacht } from './route'
 import { surface } from './surface'
 import { cycle, type Paddleboard } from './paddling'
 
@@ -47,9 +47,19 @@ const straightPaths=extensions.map(([start,pier])=>new T.CatmullRomCurve3([
   point({x:pier.x,z:pier.z-1.6}),
   point(start)
 ]))
-const walks=[westPath,eastPath,...straightPaths].map((path,i)=>{
+// The stern walk is in hull coordinates. Climb the port steps to the aft deck.
+const sternPath=new T.CatmullRomCurve3([
+  point({x:-1.2,z:-.41}),point({x:-1.57,z:-.2}),point({x:-1.91,z:-.2}),
+  point({x:-2.08,z:-.36}),point({x:-2.08,z:-.76}),point({x:-2.08,z:-1.89}),
+  point({x:-2.12,z:-3.86})
+])
+const lookoutPaths=wildlife.map(({x,z})=>new T.CatmullRomCurve3([
+  point({x:x-.3,z:z+1.79}),point({x:x-.85,z:z+1.35}),
+  point({x:x-1.42,z}),point({x:x-2.85,z:z-.85})
+]))
+const walks=[westPath,eastPath,...straightPaths,sternPath,...lookoutPaths].map((path,i)=>{
   path.arcLengthDivisions=1200
-  return {path,length:path.getLength(),pier:landings[i]}
+  return {path,length:path.getLength(),pier:stops[i],offshore:path===sternPath || lookoutPaths.includes(path)}
 })
 
 const seated=3.55
@@ -81,7 +91,12 @@ export class Docking {
 export function passengerRig(rider:Rider=riders[0]){
   const p=passengerParts(rider)
   const {width,height}=rider
-  function deckHeight(p:T.Vector3,pier:Pier){
+  function deckHeight(p:T.Vector3,pier:Pier,foot=false){
+    if(pier===yacht){
+      // Plant soles on individual treads but raise the hips continuously.
+      const step=p.x< -1.65?(-.33-p.z)/.21:0
+      return .881+.215*T.MathUtils.clamp(foot?Math.round(step):step,0,7)
+    }
     return Math.abs(p.x-pier.x)<4 && Math.abs(p.z-pier.z)<2.2?1.26:1.24
   }
   const mesh=(smooth:typeof p.head)=>surface({hard:new Float32Array(),smooth},smooth===p.head?'head':'joint')
@@ -138,13 +153,16 @@ export function passengerRig(rider:Rider=riders[0]){
     // so the passenger follows pitch, roll and heave through touchdown.
     root.position.set(pier.x,1.38,pier.z-.135)
     root.quaternion.setFromAxisAngle(up,PI)
-    if(platform){
-      root.position.set(0,.92,-.135).applyQuaternion(platform.quaternion).add(platform.position)
-      root.quaternion.premultiply(platform.quaternion)
-    }
     if(brace>0){
       root.position.set(pier.x,.939+.477*lift+.06*sin(PI*lift)-.036*settle,
         pier.z+.313-.448*smoothstep(exit,3.36,3.96))
+    }
+    if(platform){
+      root.position.x-=yacht.x
+      root.position.z-=yacht.z
+      root.position.y-=(1.26-.881)*(brace>0?lift:1)
+      root.position.applyQuaternion(platform.quaternion).add(platform.position)
+      root.quaternion.premultiply(platform.quaternion)
     }
     if(lowerBody>0){
       const load=sin(PI*smoothstep(elapsed,1.98,2.93))
@@ -179,6 +197,7 @@ export function passengerRig(rider:Rider=riders[0]){
         .102+.098*lean-.25*reach*turn)
       if(support>0){
         seat.set(pier.x-s*.271,1.295,pier.z-.11)
+        if(platform)seat.set(pier.x-yacht.x-s*.271,.916,-.11).applyQuaternion(platform.quaternion).add(platform.position)
         root.worldToLocal(seat)
         hand.position.lerp(seat,support)
       }
@@ -194,17 +213,17 @@ export function passengerRig(rider:Rider=riders[0]){
     path.getTangentAt(u,tangent)
     out.x-=s*.107*tangent.z
     out.z+=s*.107*tangent.x
-    out.y=deckHeight(out,pier)+.059
+    out.y=deckHeight(out,pier,true)+.059
   }
 
-  function depart(seconds:number,time:number,destination=0,offset=0){
+  function depart(seconds:number,time:number,destination=0,offset=0,platform?:T.Group){
     const walk=walks[destination]
     const {path,length,pier}=walk
     const tuck=smoothstep(seconds,.18,.84)
     const pivot=smoothstep(seconds,.69,1.31)
     const stand=smoothstep(seconds,1.23,2.1)
     const push=sin(PI*smoothstep(seconds,.92,2.05))
-    const stride=.48
+    const stride=pier===yacht?.21:.48
     const steps=Math.max(0,seconds-2.1)/.42
     const distance=Math.min(length,steps*stride)
     const gait=smoothstep(steps,0,1)*(1-smoothstep(distance,length-.8,length))
@@ -227,10 +246,12 @@ export function passengerRig(rider:Rider=riders[0]){
       const phase=smoothstep(steps-beat,0,1)
       footprint(walk,(beat-1)*stride,s,from)
       footprint(walk,(beat+1)*stride,s,to)
-      // The planks are 2 cm higher than the connecting walkway.
-      const rise=Math.abs(from.y-to.y)
+      // Lift each foot clear of the stair riser before advancing it.
+      const rise=to.y-from.y
+      const height=from.y
       from.lerp(to,phase)
-      from.y+=(.096-rise)*sin(PI*phase)
+      if(rise>.1)from.y=height+rise*smoothstep(phase,0,.4)
+      from.y+=.08*sin(PI*phase)
       root.worldToLocal(from)
       const plant=smoothstep(seconds,1.02,1.32)
       foot.position.set(.126*s,-.48+.447*tuck,-.358-.055*tuck).lerp(from,plant)
@@ -246,7 +267,12 @@ export function passengerRig(rider:Rider=riders[0]){
       bend(upper,lower,hand.position,.292,.27)
     }
     root.position.x+=offset*(1-smoothstep(seconds,2.1,4.2))
-    return distance<length
+    if(platform){
+      root.position.applyQuaternion(platform.quaternion).add(platform.position)
+      root.quaternion.premultiply(platform.quaternion)
+    }
+    // At sea, stay to watch until the next arrival or the rig is needed again.
+    return walk.offshore || distance<length
   }
   // The station anchors each figure to its own moving support. Only the
   // upper body idles, with fixed contacts for soles, seat and hands.

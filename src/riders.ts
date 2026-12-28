@@ -8,7 +8,9 @@ export const riders=[
   {style:'braid',skin:0xffbf94,hair:0xa43e1d,shirt:0x242e58,vest:0xf05182,shorts:0x305585,width:.93,height:1.04},
   {style:'quiff',skin:0xcd8055,hair:0x49302a,shirt:0xffdd47,vest:0x2652a1,shorts:0x229c99,width:1.13,height:1.08},
   {style:'visor',skin:0xf4a373,hair:0xffc258,shirt:0xbb3153,vest:0x7142b9,shorts:0x273150,width:.98,height:.98},
-  {style:'curls',skin:0x683725,hair:0x241b1e,shirt:0x153768,vest:0x94cc32,shorts:0x306493,width:1.08,height:1.03}
+  {style:'curls',skin:0x683725,hair:0x241b1e,shirt:0x153768,vest:0x94cc32,shorts:0x306493,width:1.08,height:1.03},
+  {style:'crop',skin:0xac6546,hair:0x241d24,shirt:0xfff0d7,vest:0x9056c1,shorts:0x243b52,width:1.1,height:.96},
+  {style:'bun',skin:0xf7ba82,hair:0x903d28,shirt:0x16b8c5,vest:0xffae22,shorts:0x402c53,width:.95,height:1.02}
 ] as const
 
 export type Rider={

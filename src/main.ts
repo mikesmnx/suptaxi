@@ -14,11 +14,12 @@ import { floatBoard, rig } from './stroke'
 import { boardSpray } from './spray'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
-import { yacht, segments, landings, station, stationDistance, seawall } from './route'
+import { yacht, segments, landings, stops, turtle, dolphin, station, stationDistance, seawall } from './route'
+import { wildlifeStops } from './wildlife'
 import * as T from 'three'
 import { motorYacht, trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
-import { windAt, wavesAt, swell, previewWind, fareWind } from './sea'
+import { windAt, wavesAt, swell } from './sea'
 import { bindAudio } from './audio'
 import { breeze, surface } from './surface'
 import { waterfrontLife } from './activity'
@@ -140,6 +141,9 @@ const cruiser=surface(vessel.body,'hull')
 cruiser.add(surface(vessel.windows,'glass'),surface(vessel.rails,'chrome'))
 cruiser.position.set(yacht.x,0,yacht.z)
 scene.add(cruiser)
+const underwater=new T.Scene()
+const reefView=new T.WebGLRenderTarget(1,1)
+const animateWildlife=wildlifeStops(scene,underwater)
 backdrop.add(shoreline(surface(harbour(),'land')),...boats.map(b=>b.mesh))
 const boulevard=scenery()
 // These lots lie inland beyond the light's reach, even at the seawall.
@@ -196,10 +200,11 @@ const uniforms={
   heading:{value:startHeading},landings:{value:pads},
   pierMin:{value:pierBounds.min},pierMax:{value:pierBounds.max},
   moorings:{value:new T.Vector4(yachtCenter.x,yachtCenter.y,rank.x,rank.y)},
+  lookouts:{value:new T.Vector4(turtle.x,turtle.z,dolphin.x,dolphin.z)},
   decks:{value:shadows},
   wall:{value:new T.Vector4(seawall(-190),seawall(-40),seawall(177),seawall(260))},
   eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
-  reflection:{value:mirror.texture},size:{value:new T.Vector2()}
+  reflection:{value:mirror.texture},submerged:{value:null as T.Texture|null},size:{value:new T.Vector2()}
 }
 const sea=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
   uniforms,defines:{DECK_COUNT:shadows.length,LANDING_COUNT:landings.length},glslVersion:T.GLSL3,
@@ -225,6 +230,7 @@ function resize(){
   renderer.getDrawingBufferSize(uniforms.size.value)
   const reflectionScale=light?.35:.5
   mirror.setSize(Math.max(1,Math.round(canvas.width*reflectionScale)),Math.max(1,Math.round(canvas.height*reflectionScale)))
+  reefView.setSize(mirror.width,mirror.height)
   camera.aspect=canvas.width/canvas.height
   camera.updateProjectionMatrix()
   reflected.copy(camera)
@@ -238,20 +244,7 @@ quality.onchange=()=>{
 const boardOrbit=[.52,.177,5.82]
 let [yaw,pitch,radius]=boardOrbit,time=0,paused=false
 const weather=document.querySelector<HTMLElement>('#weather')!
-const windSelect=weather.querySelector<HTMLSelectElement>('#windSelect')!
-const windMode=weather.querySelector<HTMLElement>('#windMode')!
 const liveWind=weather.querySelector<HTMLElement>('#liveWind')!
-function chooseWind(mode='auto'){
-  windSelect.value=mode
-  windMode.textContent=mode==='auto'?'Auto':'Manual'
-  previewWind(mode==='auto'?undefined:Number(mode),time,paused)
-  if(mode!=='auto'){
-    trip.updateWind(undefined)
-    if(trip.onboard)updateAuto()
-  }
-  dirty=true
-}
-windSelect.onchange=()=>chooseWind(windSelect.value)
 function resetCamera(){
   [yaw,pitch,radius]=boardOrbit
   enableStrokes(!launching && !paused && !docking && !pilot)
@@ -291,7 +284,6 @@ function resetGame(){
   spray.reset()
   trip.reset()
   dispatch.reset()
-  chooseWind()
   greeted=false
   pilot=undefined
   dockedAt=-10
@@ -321,6 +313,7 @@ canvas.onwheel=e=>{
 const goal=document.querySelector('#goal')!
 const marker=document.querySelector<SVGSVGElement>('#waypoint')!
 const pickup=document.querySelector<HTMLButtonElement>('#pickup')!
+const story=document.querySelector<HTMLElement>('#story')!
 const returnButton=document.querySelector<HTMLButtonElement>('#station')!
 const fastForward=document.querySelector<HTMLElement>('#fastForward')!
 const rateLabel=fastForward.querySelector('span')!
@@ -439,7 +432,7 @@ function showOrders(){
     const selected=trip.reserved && trip.origin===origin
     row.setAttribute('aria-current',String(selected))
     row.innerHTML=`<strong>${berths[origin].name} <i>→</i> ${berths[destination].name}</strong>
-      <small>${selected?'Selected · ':''}${Math.round(approach)} m to pickup · ${Math.round(metres)} m trip</small>
+      <small>${Math.round(approach)} m to pickup · ${Math.round(metres)} m trip</small>
       <b>€${fare.toFixed(2)}${bonus?'<small>+25%</small>':''}</b>`
     row.onclick=()=>{
       trip.reserve(origin)
@@ -493,7 +486,7 @@ function finishArrival(){
   walkingTime[destination]=0
   const previous=walkers[destination]
   if(previous)previous.root.visible=false
-  // Six pickups leave two spare rigs. Rapid trips can finish before
+  // Eight pickups leave two spare rigs. Rapid trips can finish before
   // earlier riders reach shore, so reclaim the longest walking rider.
   if(roster.every(p=>p.root.visible)){
     let oldest=-1
@@ -517,6 +510,7 @@ function startDocking(){
   docking=new Docking(player,trip.onboard)
   paidUntil=0
   pickup.hidden=true
+  story.hidden=true
 }
 function boardPassenger(){
   if(!paused && !stationMenuOpen() && !docking && !pilot && !trip.onboard && trip.status(player)==='ready')startDocking()
@@ -576,6 +570,8 @@ function guide(){
   }
   pickup.hidden=!!pilot || trip.onboard || !!docking || paused || status==='away'
   pickup.disabled=status!=='ready'
+  story.hidden=pickup.hidden || pickup.disabled
+  if(!story.hidden && story.textContent!==trip.story)story.textContent=trip.story
   const prompt=status==='slow'?'Slow down':'To '+berths[trip.destination].name+' · '+Math.round(trip.metres)+' m · €'+trip.fare+(trip.bonus?' (+25%)':'')+(matchMedia('(hover:none) and (pointer:coarse) and (any-hover:none)').matches?'':' · E')
   if(pickup.textContent!==prompt)pickup.textContent=prompt
   const {x,z}=returning?station:trip.target
@@ -595,7 +591,7 @@ function guide(){
     left>meter.left-18?meter.bottom+22:0,
     badge && left>badge.left-18 && left<badge.right+18?badge.bottom+22:0)
   const top=T.MathUtils.clamp(offscreen?innerHeight*.42:(1-waypoint.y)*innerHeight/2,minTop,innerHeight-88)
-  marker.toggleAttribute('hidden',!!docking)
+  marker.toggleAttribute('hidden',!!docking || !pickup.hidden && !pickup.disabled)
   marker.style.transform='translate('+(left-18)+'px,'+(top-18)+'px) rotate('+(offscreen?-90*side:0)+'deg)'
 }
 const target=new T.Vector3(),mirrorTarget=new T.Vector3(),lookAhead=new T.Vector3()
@@ -625,7 +621,7 @@ function frame(now:number){
     }else{
       const wind=windAt(time)
       // Freeze the displayed quote from the first boarding frame through payout.
-      trip.updateWind(fareWind(time))
+      trip.updateWind(wind)
       player.windDrag=pilot?0:T.MathUtils.smoothstep(wind,.5,1)
       player.advance(dt,pilot)
       trip.trackRide(dt,player)
@@ -656,12 +652,14 @@ function frame(now:number){
   const stern=swell(yacht.x,yacht.z,time),bow=swell(yacht.x,yacht.z-21,time)
   cruiser.position.y=.35*stern
   cruiser.rotation.set(.35*(bow-stern)/21,0,.009*Math.sin(time*.91))
+  animateWildlife(time,x,z)
   passengers.forEach((passenger,i)=>{
     const active=i===trip.origin
     const target=active?trip.target:berths[i].pickup
-    passenger.update(target,sup,time,active && trip.onboard,active?docking:null,target===yacht?cruiser:undefined)
+    const berth=active && trip.onboard?trip.destination:i
+    passenger.update(target,sup,time,active && trip.onboard,active?docking:null,stops[berth]===yacht?cruiser:undefined)
     const walker=walkers[i]
-    if(walker && !walker.depart(walkingTime[i],time,i)){
+    if(walker && !walker.depart(walkingTime[i],time,i,0,stops[i]===yacht?cruiser:undefined)){
       walker.root.visible=false
       walkers[i]=null
     }
@@ -681,8 +679,12 @@ function frame(now:number){
   const blend=player.travelView**2*(3-2*player.travelView)
   const reveal=docking?T.MathUtils.smoothstep(docking.elapsed,0,1.32):
     1-T.MathUtils.smoothstep(time-dockedAt,1.8,3.1)
+  // Leave the water on either side of the lookout in view on a narrow phone.
+  const lookout=(1-reveal)*(1-T.MathUtils.smoothstep(Math.min(
+    Math.hypot(x-turtle.x,z-turtle.z),Math.hypot(x-dolphin.x,z-dolphin.z)),6,21))
   const distance=(radius+T.MathUtils.lerp(.46,2.35,blend))*(1-.24*reveal)*Math.max(1,Math.min(2.4,.82/camera.aspect))
-  const tilt=Math.min(1.52,pitch+blend*.135)
+    +lookout*Math.min(24,7.8/camera.aspect)
+  const tilt=Math.min(1.52,pitch+blend*.135+lookout*.11)
   const horizontal=distance*Math.cos(tilt)
   target.set(-.16*Math.min(1,camera.aspect),1.28,-.93)
   target.applyAxisAngle(camera.up,rotation)
@@ -756,6 +758,14 @@ function frame(now:number){
   renderer.setRenderTarget(mirror)
   waterClip.constant=0
   renderer.render(scene,reflected)
+  // Only the water shader sees the submerged animals. Keep them out of the
+  // mirror and skip this pass entirely when away from the reef.
+  if(underwater.visible){
+    waterClip.constant=2
+    renderer.setRenderTarget(reefView)
+    renderer.render(underwater,camera)
+  }
+  uniforms.submerged.value=underwater.visible?reefView.texture:null
   waterClip.constant=1
   renderer.setRenderTarget(null)
   mainOnly.visible=true

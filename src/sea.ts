@@ -3,7 +3,7 @@ import { MathUtils, Vector4 } from 'three'
 // Each 30-second window holds a condition for 12 seconds, then eases
 // into the next. The game clock pauses and accelerates with the player.
 const winds=[.5,1,.5,0]
-function automaticWind(time:number){
+export function windAt(time:number){
   const index=Math.floor(time/30)%winds.length
   return MathUtils.lerp(winds[index],winds[(index+1)%winds.length],MathUtils.smoothstep(time%30,12,30))
 }
@@ -12,22 +12,6 @@ function automaticWind(time:number){
 // travelling waves instead of changing their frequency under the board.
 const waves=[new Vector4(.54,1.06),new Vector4(1.48,-.71),new Vector4(.36,-.59)]
 let sampledAt=NaN
-// An undefined preset returns control to the automatic weather cycle.
-let preset:number|undefined
-let from=0,changedAt=-1
-export function previewWind(value:number|undefined,time:number,paused=false){
-  from=windAt(time)
-  preset=value
-  changedAt=paused?time-1:time
-  sampledAt=NaN
-}
-// Ignore residual manual waves while blending back to automatic weather.
-export function fareWind(time:number){
-  return preset===undefined?Math.min(automaticWind(time),windAt(time)):undefined
-}
-export function windAt(time:number){
-  return MathUtils.lerp(from,preset??automaticWind(time),MathUtils.smoothstep(time-changedAt,0,.8))
-}
 export function wavesAt(time:number){
   if(time!==sampledAt){
     sampledAt=time

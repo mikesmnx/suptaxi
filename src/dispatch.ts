@@ -1,7 +1,7 @@
 import { autoPilot } from './auto'
 import { cycle, Paddleboard } from './paddling'
 import { Docking } from './passenger'
-import { landings, waitingBoards } from './route'
+import { eligibleRoute, landings, waitingBoards } from './route'
 import type { Trip } from './trip'
 
 type Phase='waiting'|'rising'|'launch'|'pickup'|'boarding'|'fare'|'unloading'|'return'|'moor'|'sitting'
@@ -10,6 +10,7 @@ const ease=(t:number)=>t*t*(3-2*t)
 // passenger, reservation, fare and next offer belong exclusively to Trip.
 export const guestOffset=-1.02
 const seats=landings.map(p=>({x:p.x+guestOffset,z:p.z+2.2}))
+const routes=seats.map((_,from)=>seats.map((_,i)=>(from+1+i)%seats.length).filter(to=>eligibleRoute(from,to)))
 export class Dispatch {
   phase:Phase='waiting'
   elapsed=0
@@ -60,7 +61,8 @@ export class Dispatch {
       Object.assign(this.board,{x,z,heading:-side*.15})
       this.origin=this.round%seats.length
       if((trip.onboard || trip.reserved) && this.origin===trip.origin)this.origin=(this.origin+1)%seats.length
-      this.destination=(this.origin+1+Math.floor(this.round/seats.length)%(seats.length-1))%seats.length
+      const options=routes[this.origin]
+      this.destination=options[Math.floor(this.round/seats.length)%options.length]
       this.walkTime=Infinity
       this.round++
       this.enter('rising')

@@ -32,10 +32,17 @@ export const landings=[
 ]
 // The stern faces open water. Leave nine metres for the Auto approach.
 export const yacht={x:78,z:86,name:'Yacht'}
-export const stops=[...landings,yacht]
+export const turtle={x:308,z:32,name:'Turtle Stop'}
+export const dolphin={x:-160,z:70,name:'Dolphin Stop'}
+export const wildlife=[turtle,dolphin]
+export const stops=[...landings,yacht,...wildlife]
 export function routeDistance(from:number,to:number){
   const a=stops[from],b=stops[to]
   return Math.hypot(a.x-b.x,a.z-b.z)
+}
+// Walking is an option only between shore landings.
+export function eligibleRoute(from:number,to:number){
+  return from!==to && (from>=landings.length || to>=landings.length || routeDistance(from,to)>=175)
 }
 // A floating rank offshore of the passenger corridor, with an open central berth.
 export const station={x:(landings[0].x+landings[1].x)/2,z:37}

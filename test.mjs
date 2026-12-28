@@ -11,7 +11,7 @@ const balanceAfter=amount=>'€'+(startingBalance+amount).toFixed(2)
 try{
   const {Paddleboard,blocked,cycle,switchTime}=await vite.ssrLoadModule('/src/paddling.ts')
   const {AutoClock,autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
-  const {station,stationBerth,stationDistance,waitingBoards,westLimit,offshoreLimit,shortJetty,belvedere,pierAxis}=await vite.ssrLoadModule('/src/route.ts')
+  const {routeDistance,station,stationBerth,stationDistance,waitingBoards,westLimit,offshoreLimit,shortJetty,belvedere,pierAxis}=await vite.ssrLoadModule('/src/route.ts')
   {
     assert.equal(westLimit,berths[0].arrival.x-4)
     for(let z=-80;z<=offshoreLimit;z++){
@@ -76,9 +76,10 @@ try{
       assert.equal(jobs.standing,0)
       assert.equal(jobs.board.x,waitingBoards[jobs.driver].x)
       assert.equal(jobs.board.z,waitingBoards[jobs.driver].z)
+      assert(routeDistance(jobs.origin,jobs.destination)>=175)
       routes.add(jobs.origin+'-'+jobs.destination)
     }
-    assert.equal(routes.size,20)
+    assert.equal(routes.size,14)
     jobs.reset()
     trip.reserve(0)
     const offers=trip.orders(station)
@@ -436,28 +437,22 @@ try{
     assert.equal(board.strokeAge,cycle)
   }
   {
-    const {fareWind,previewWind}=await vite.ssrLoadModule('/src/sea.ts')
-    for(const reserve of [true,false])for(const start of [1,undefined])for(const end of [0,undefined]){
+    const {windAt}=await vite.ssrLoadModule('/src/sea.ts')
+    for(const reserve of [true,false])for(const start of [0,30])for(const end of [60,150]){
       const ride=new Trip(),board=new Paddleboard(),balance=ride.earnings
-      previewWind(start,30,true)
-      ride.updateWind(fareWind(30))
-      assert.equal(ride.orders(board).find(o=>o.origin===1).fare,start===1?24:30)
+      ride.updateWind(windAt(start))
+      const expected=start===30?30:24
+      assert.equal(ride.orders(board).find(o=>o.origin===1).fare,expected)
       if(reserve)ride.reserve(1)
       Object.assign(board,ride.target)
       if(!reserve)assert(ride.board(board))
-      previewWind(end,60,true)
-      ride.updateWind(fareWind(60))
+      ride.updateWind(windAt(end))
       if(reserve)assert(ride.board(board))
-      const expected=start===undefined && end===undefined?30:24
       assert.equal(ride.fare,expected)
       Object.assign(board,ride.target)
       assert(ride.dropOff(board))
       assert.equal(ride.earnings,balance+expected)
     }
-    previewWind(1,0,true)
-    previewWind(undefined,0)
-    assert(fareWind(0)<.75)
-    previewWind(undefined,0,true)
   }
   // A manual crossing through the eastern gap, coasting to the Beach dock.
   {
@@ -476,7 +471,7 @@ try{
   }
   const reserved=new Trip(),candidate=new Paddleboard()
   const offers=reserved.orders(candidate)
-  assert.equal(offers.length,6)
+  assert.equal(offers.length,8)
   assert(offers.every((o,i)=>!i || o.approach>=offers[i-1].approach))
   const dockAt=i=>Object.assign(candidate,{...berths[i].pickup,z:berths[i].pickup.z+2.06})
   reserved.reserve(3)
@@ -521,14 +516,26 @@ try{
   const prices=new Map()
   for(const [origin,{pickup}] of berths.entries()){
     const order=new Trip(),seen=new Set()
-    for(let n=0;n<(origin===5?5:4);n++){
+    const expected=new Set([...berths.keys()].filter(to=>origin!==to && (origin>=5 || to>=5 || routeDistance(origin,to)>=175)))
+    assert.equal(expected.size,[6,5,5,6,7,7,7,7][origin])
+    const initial=order.orders(pickup).find(o=>o.origin===origin).destination
+    order.reserve(origin)
+    const initialStory=order.story
+    order.cancel()
+    for(let n=0;n<expected.size;n++){
       const board=new Paddleboard()
       Object.assign(board,{x:pickup.x,z:pickup.z+2.06,heading:0})
       order.nearest(board)
       assert.equal(order.origin,origin)
       const {destination,fare,metres,earnings}=order
       assert.notEqual(origin,destination)
-      assert.notEqual(berths[destination].name,'Yacht','the yacht is pickup only')
+      assert(expected.has(destination))
+      const line=order.story
+      assert(line.toLowerCase().includes(berths[destination].name.toLowerCase()))
+      order.reserve((origin+1)%berths.length)
+      order.cancel()
+      order.nearest(board)
+      assert.equal(order.story,line)
       assert(!seen.has(destination))
       seen.add(destination)
       assert.equal(fare,Math.round(4+metres/10))
@@ -553,11 +560,15 @@ try{
       assert.equal(order.earnings,Math.round(earnings*100+fare*70)/100)
       assert(!order.dropOff(board))
     }
+    assert.deepEqual(seen,expected)
+    order.reserve(origin)
+    assert.equal(order.destination,initial)
+    assert.notEqual(order.story,initialStory)
   }
   const sorted=[...prices.entries()].sort(([a],[b])=>a-b)
-  assert.equal(sorted.length,15)
+  assert.equal(sorted.length,25)
   sorted.slice(1).forEach(([,fare],i)=>assert(fare>=sorted[i][1]))
-  console.log('All 25 Auto routes passed',sorted)
+  console.log('All 50 eligible Auto routes passed',sorted)
   {
     const {updateBerth}=await vite.ssrLoadModule('/src/berth.ts')
     const job=new Trip(),marker=new Vector4()
@@ -722,6 +733,37 @@ try{
     }
   }
   console.log('Docking, boarding and west pier disembarkation passed')
+  const {stops,yacht}=await vite.ssrLoadModule('/src/route.ts')
+  for(const stop of stops.slice(5)){
+    const index=stops.indexOf(stop),pier=berths[index].arrival
+    const board=new Paddleboard()
+    Object.assign(board,{x:pier.x,z:pier.z+2.55,heading:0})
+    const arrival=new Docking(board,true)
+    const hull=stop===yacht?new Group():undefined
+    hull?.position.set(stop.x,.08,stop.z)
+    hull?.rotation.set(.009,0,-.008)
+    assert(blocked(stop.x,stop.z))
+    for(let i=0;i<255;i++){
+      arrival.advance(1/60,board,pier)
+      floatBoard(sup,board,i/60)
+      passenger.update(pier,sup,i/60,true,arrival,hull)
+      assert(!blocked(board.x,board.z))
+    }
+    const previous=passenger.root.position.clone()
+    for(let i=0;i<720;i++){
+      assert(passenger.depart(i/60,i/60,index,0,hull))
+      const p=passenger.root.position
+      assert(p.distanceTo(previous)<(i?.06:.001),'offshore arrival jump at '+stop.name+' '+i)
+      previous.copy(p)
+    }
+    if(hull){
+      const deck=hull.worldToLocal(previous)
+      assert(deck.y>3 && deck.z< -2 && deck.x< -1.9)
+    }else{
+      assert(Math.abs(previous.x-stop.x)<4 && Math.abs(previous.z-stop.z)<2.2 && previous.y>1.92)
+    }
+  }
+  console.log('Yacht stair climb and wildlife deck disembarkation passed')
   const group=new Group(),blade=new Vector3(),pose=rig(group)
   const {paddleLength}=await vite.ssrLoadModule('/src/sculpt.ts')
   const stance=group.getObjectByName('Stance').children[0].geometry.getAttribute('position')
@@ -1066,6 +1108,7 @@ try{
           })
         }
         window.windLevel=()=>uniforms.wind.value
+        window.setGameTime=seconds=>{time=seconds}
         window.skipToFare=()=>{
           for(let i=0;i<3500 && dispatch.phase!=='fare';i++)dispatch.advance(.1,trip)
           return dispatch.phase
@@ -1121,7 +1164,7 @@ try{
         window.lineup=()=>{
           paused=true
           const studio=new T.Scene()
-          const lens=new T.OrthographicCamera(-3.65,3.65,1.08,-1.08,.1,30)
+          const lens=new T.OrthographicCamera(-4.55,4.55,1.35,-1.35,.1,30)
           lens.position.set(0,2.4,8)
           lens.lookAt(0,1.35,0)
           const light=new T.DirectionalLight(0xffe2bf,2.7)
@@ -1135,7 +1178,7 @@ try{
           studio.add(floor)
           studio.background=new T.Color(0xaccfe4)
           roster.forEach((p,i)=>{
-            p.update({x:(i-3.5)*.88,z:.135},sup,i*.6,false,null)
+            p.update({x:(i-(roster.length-1)/2)*.88,z:.135},sup,i*.6,false,null)
             p.root.visible=true
             const bench=new T.Mesh(new T.BoxGeometry(.8,.71,.65),new T.MeshStandardMaterial({color:0xd29154}))
             bench.position.set(p.root.position.x,.855,-.185)
@@ -1158,6 +1201,13 @@ try{
     touch.on('pageerror',err=>console.error(err))
     await touch.addInitScript(()=>{
       window.cues=[]
+      window.gains=[]
+      const createGain=AudioContext.prototype.createGain
+      AudioContext.prototype.createGain=function(){
+        const node=createGain.call(this)
+        window.gains.push(node.gain)
+        return node
+      }
       const start=AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start=function(...args){
         start.apply(this,args)
@@ -1192,20 +1242,21 @@ try{
     await touch.locator('#quality').selectOption('full')
     await touch.waitForFunction(()=>graphics()[0]===422 && graphics()[1]===1536)
     await touch.keyboard.press('Escape')
-    const wind=touch.locator('#windSelect')
-    assert.equal(await wind.inputValue(),'auto')
+    assert.equal(await touch.locator('#weather select').count(),0)
     assert.equal(await touch.locator('#liveWind').textContent(),'Light wind')
-    await wind.selectOption('1')
+    await touch.evaluate(()=>window.setGameTime(30))
     await touch.waitForFunction(()=>window.windLevel()===1)
+    await touch.waitForFunction(()=>gains[4].value<.42 && gains[5].value>.77 && gains[6].value>.72)
     assert(await touch.evaluate(()=>shadowGridAligned()),'High quality shadow texels drifted')
     assert(await touch.evaluate(()=>window.hullAligned()),'Strong wind deck mask lost the board')
     assert.equal(await touch.locator('#liveWind').textContent(),'Strong wind')
-    await wind.selectOption('auto')
-    await touch.waitForFunction(()=>window.windLevel()<1)
-    await wind.selectOption('0')
+    await touch.evaluate(()=>window.setGameTime(90))
+    await touch.waitForFunction(()=>window.windLevel()===0)
+    await touch.waitForFunction(()=>gains[4].value>.84 && gains[5].value<.01 && gains[6].value<.01)
+    assert.equal(await touch.locator('#liveWind').textContent(),'Calm')
     await resetAndContinue(touch)
-    assert.equal(await wind.inputValue(),'auto')
-    assert.equal(await touch.locator('#windMode').textContent(),'Auto')
+    await touch.waitForFunction(()=>window.windLevel()===.5)
+    assert.equal(await touch.locator('#liveWind').textContent(),'Light wind')
     const stationButton=touch.locator('#station')
     for(const [width,height] of [[390,844],[844,390]]){
       await touch.setViewportSize({width,height})
@@ -1222,7 +1273,7 @@ try{
       await resetAndContinue(touch)
       await taxi.waitFor({state:'hidden'})
     }
-    await wind.selectOption('0')
+    await touch.evaluate(()=>window.setGameTime(90))
     await touch.waitForFunction(()=>window.windLevel()===0)
     const openShop=touch.locator('#openShop'),shop=touch.locator('#shop')
     assert(await openShop.isHidden())
@@ -1278,11 +1329,11 @@ try{
     await touch.waitForFunction(()=>!document.querySelector('.pad').disabled)
     assert(await arrival.isHidden())
     const list=touch.locator('#orderList button')
-    for(const [width,height] of [[390,844],[320,568],[568,320],[844,390]]){
+    for(const [width,height] of [[390,844],[320,568],[480,320],[568,320],[844,390]]){
       await touch.setViewportSize({width,height})
       await stationButton.tap()
       await touch.locator('#orders').waitFor()
-      assert.equal(await list.count(),6)
+      assert.equal(await list.count(),8)
       assert(await list.evaluateAll(rows=>rows.every(r=>/€\d+\.\d{2}/.test(r.textContent))))
       assert(await list.evaluateAll(rows=>rows.every(r=>{
         const b=r.getBoundingClientRect()
@@ -1296,7 +1347,7 @@ try{
       assert.equal(await touch.locator('#minimap .destination text').textContent(),'Beach')
       assert.equal(await stationButton.textContent(),'Change order')
       await stationButton.tap()
-      assert(await touch.locator('#orders').evaluate(el=>el.scrollHeight<=el.clientHeight),'all six orders and Cancel must fit')
+      assert(await touch.locator('#orders').evaluate(el=>el.scrollHeight<=el.clientHeight),'all eight orders and Cancel must fit')
       await touch.locator('#cancelOrder').tap()
       await touch.waitForFunction(()=>document.querySelector('#station').textContent==='View orders')
     }
@@ -1329,7 +1380,7 @@ try{
     await stationButton.tap()
     await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Auto to station')
     assert.equal(await touch.locator('#minimap .destination').count(),0)
-    console.log('Station picker, changes and cancellation passed at four phone sizes')
+    console.log('Station picker, changes and cancellation passed at five phone sizes')
     assert(await touch.locator('#fastForward').isHidden())
     await resetAndContinue(touch)
     const begin=async()=>{
@@ -1373,7 +1424,7 @@ try{
     assert.equal(await touch.locator('#balance').textContent(),balanceAfter(24))
     const auto=touch.locator('#auto')
     assert(await auto.isHidden())
-    await wind.selectOption('0')
+    await touch.evaluate(()=>window.setGameTime(90))
     await touch.waitForFunction(()=>window.windLevel()===0)
     await touch.evaluate(()=>window.autoWest())
     await auto.waitFor({state:'visible'})
@@ -1391,7 +1442,7 @@ try{
     const pickup=touch.locator('#pickup')
     assert.match(await pickup.textContent(),/East pier/)
     const beforeReturn=await touch.evaluate(()=>window.faces())
-    assert.equal(new Set(beforeReturn.visible).size,7)
+    assert.equal(new Set(beforeReturn.visible).size,9)
     await pickup.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('East pier'))
     assert(await stationButton.isHidden())
@@ -1403,21 +1454,21 @@ try{
     await touch.evaluate(()=>window.nearDestination())
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Getting off'))
     await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(64.8))
-    assert.match(await pickup.textContent(),/Palm pier.*111 m.*€15/)
+    assert.match(await pickup.textContent(),/Yacht.*124 m.*€16/)
     const afterReturn=await touch.evaluate(()=>window.faces())
     assert.equal(afterReturn.walking[1],beforeReturn.waiting[0])
     assert.equal(afterReturn.waiting[1],beforeReturn.waiting[1])
     assert(!beforeReturn.visible.includes(afterReturn.waiting[0]))
     await touch.screenshot({path:'east-return.png'})
     await pickup.tap()
-    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Palm pier'))
-    assert.match(await auto.textContent(),/30%.*4\.50/)
+    await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Yacht'))
+    assert.match(await auto.textContent(),/30%.*4\.80/)
     await touch.evaluate(()=>window.nearDestination())
-    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(79.8))
-    assert.match(await pickup.textContent(),/Bay pier.*268 m.*€31/)
+    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(80.8))
+    assert.match(await pickup.textContent(),/East pier.*124 m.*€16/)
     assert.equal(await touch.locator('#minimap .destination').count(),0)
     assert.equal(await touch.locator('#minimap .pier').count(),5)
-    await touch.screenshot({path:'palm-arrival.png'})
+    await touch.screenshot({path:'yacht-arrival.png'})
     await resetAndContinue(touch)
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
@@ -1458,7 +1509,7 @@ try{
     await pickup.waitFor({state:'visible',timeout:90000})
     assert(await auto.isHidden())
     assert.equal(await touch.locator('output').textContent(),'0.0 m/s')
-    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(79.8))
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(80.8))
     assert.match(await pickup.textContent(),/Bay pier.*€31/)
     assert.equal(await touch.evaluate(()=>seatShadow()),false)
     await pickup.tap()
@@ -1467,7 +1518,7 @@ try{
     assert.equal(await touch.evaluate(()=>seatShadow()),true)
     assert(await touch.evaluate(()=>shadowGridAligned()),'Shadow texels drifted at Bay pier')
     await touch.evaluate(()=>window.nearDestination())
-    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(110.8))
+    await touch.waitForFunction(expected=>document.querySelector('#balance').textContent===expected,balanceAfter(111.8))
     assert.equal(await touch.evaluate(()=>seatShadow()),false)
     console.log('Free pickup, cancellation, portrait and landscape takeover and full manual fare passed')
     const reloadAndCheck=async amount=>{
@@ -1479,8 +1530,8 @@ try{
       assert(await touch.locator('#receipt').isHidden())
       assert(await touch.locator('#auto').isHidden())
     }
-    await reloadAndCheck(110.8)
-    await reloadAndCheck(110.8)
+    await reloadAndCheck(111.8)
+    await reloadAndCheck(111.8)
     assert(await openShop.isHidden())
     await resetAndContinue(touch)
     await touch.evaluate(()=>window.nearStation())
@@ -1508,10 +1559,10 @@ try{
     await touch.setViewportSize({width:390,height:844})
     await buy('motor').tap()
     assert(await buy('motor').isDisabled())
-    assert.equal(await shop.locator('#shopCash').textContent(),balanceAfter(36.8))
+    assert.equal(await shop.locator('#shopCash').textContent(),balanceAfter(37.8))
     await touch.screenshot({path:'shop-owned.png'})
     await touch.locator('#closeShop').tap()
-    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(36.8))
+    assert.equal(await touch.locator('#balance').textContent(),balanceAfter(37.8))
     await touch.waitForFunction(()=>!document.querySelector('.pad').disabled)
     await openShop.tap()
     assert(await buy('motor').isDisabled())
@@ -1525,7 +1576,7 @@ try{
     console.log('Shop purchases and touch layouts passed')
     for(const [width,height] of [[390,844],[844,390]]){
       await touch.setViewportSize({width,height})
-      await reloadAndCheck(36.8)
+      await reloadAndCheck(37.8)
       assert.deepEqual(await touch.evaluate(()=>window.equipment()),[...Array(4).fill('Water bottle'),'Wireless speaker','SUP motor'])
       assert(await touch.evaluate(()=>window.hasMotor()))
     }
@@ -1550,8 +1601,8 @@ try{
       await touch.screenshot({path:'stamina-'+width+'.png'})
     }
     await drinkAfterStroke(390,844,3)
-    await reloadAndCheck(36.8)
-    await reloadAndCheck(36.8)
+    await reloadAndCheck(37.8)
+    await reloadAndCheck(37.8)
     assert.deepEqual(await touch.evaluate(()=>window.equipment()),[...Array(3).fill('Water bottle'),'Wireless speaker','SUP motor'])
     await touch.evaluate(()=>window.nearStation())
     await stationButton.tap()
@@ -1566,9 +1617,38 @@ try{
     await drinkAfterStroke(568,320,2)
     await drinkAfterStroke(568,320,1)
     await drinkAfterStroke(568,320,0)
-    await reloadAndCheck(36.8)
+    await reloadAndCheck(37.8)
     assert.deepEqual(await touch.evaluate(()=>window.equipment()),['Wireless speaker','SUP motor'])
     console.log('Repeated reloads preserve fares, purchases, fitted motor and remaining bottles in both phone orientations')
+    await touch.evaluate(()=>window.nearStation())
+    await stationButton.tap()
+    await touch.locator('#arrivalOrders').tap()
+    await list.filter({hasText:'Bay pier → Turtle Stop'}).tap()
+    await touch.evaluate(()=>window.nearDestination())
+    const story=touch.locator('#story')
+    for(const [name,marker] of [['Turtle Stop','Turtle'],['Dolphin Stop','Dolphin']]){
+      await story.waitFor()
+      assert((await story.innerText()).includes(name))
+      for(const [width,height] of [[320,568],[568,320]]){
+        await touch.setViewportSize({width,height})
+        assert(await story.evaluate(el=>{
+          const r=el.getBoundingClientRect()
+          return r.top>=0 && r.left>=0 && r.right<=innerWidth &&
+            r.bottom<document.querySelector('#pickup').getBoundingClientRect().top
+        }))
+      }
+      const before=await touch.locator('#balance').textContent()
+      await pickup.tap()
+      assert(await story.isHidden())
+      await touch.waitForFunction(name=>document.querySelector('#goal').textContent.includes(name),name)
+      assert.equal(await touch.locator('#minimap .destination text').textContent(),marker)
+      await touch.evaluate(()=>window.nearDestination())
+      await touch.waitForFunction(before=>document.querySelector('#balance').textContent!==before,before)
+      await story.waitFor()
+      assert(await touch.locator('#receipt').isVisible())
+    }
+    assert.match(await story.textContent(),/yacht/i)
+    console.log('Reserved and direct stories, wildlife arrivals and payouts passed')
     const lineup=await touch.evaluate(()=>window.lineup())
     await writeFile('passengers.png',Buffer.from(lineup.split(',')[1],'base64'))
     await touch.close()
@@ -1649,7 +1729,9 @@ try{
   await page.waitForSelector('#pickup:enabled',{state:'visible',timeout:30000})
   await page.keyboard.up('w')
   await shot('boarding')
+  assert.match(await page.locator('#story').innerText(),/West pier/)
   await page.keyboard.press('e')
+  assert(await page.locator('#story').isHidden())
   await page.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Boarding'))
   await page.keyboard.press('e')
   await page.keyboard.press('a')
@@ -1713,6 +1795,12 @@ try{
   await style.evaluate((el,text)=>el.textContent=text,original)
   for(const [width,height] of [[320,568],[480,320],[568,320],[844,390]]){
     await phone.setViewportSize({width,height})
+    assert(await phone.locator('#minimap').evaluate(map=>{
+      const bounds=map.getBoundingClientRect()
+      const labels=[...map.querySelectorAll('text')].map(el=>el.getBoundingClientRect())
+      return labels.every((a,i)=>a.left>bounds.left && a.right<bounds.right && a.top>bounds.top && a.bottom<bounds.bottom &&
+        labels.slice(i+1).every(b=>a.right<b.left || b.right<a.left || a.bottom<b.top || b.bottom<a.top))
+    }),'Minimap labels overlap or extend off the map at '+width)
     assert(await phone.evaluate(()=>{
       const boxes=[...document.querySelectorAll('header,#telemetry,#minimap,#weather,#station,#drink,.pad,[data-back]')]
         .map(el=>el.getBoundingClientRect())
@@ -1750,7 +1838,7 @@ try{
       return style.visibility==='visible' && style.stroke!=='none' && parseFloat(style.strokeWidth)>0 &&
         r.height>12 && r.top>=0 && r.bottom<=innerHeight && r.left>0 && r.left<innerWidth
     }))
-    assert.deepEqual(await map.locator('text').allTextContents(),['West','East','Palm','Bay','Beach','Yacht','Taxi station'])
+    assert.deepEqual(await map.locator('text').allTextContents(),['West','East','Palm','Bay','Beach','Yacht','Turtle','Dolphin','Taxi station'])
     const arrow=map.locator('.player')
     const startMarker=await arrow.getAttribute('transform')
     await map.tap()

@@ -277,6 +277,10 @@ export function passengerParts(rider:Rider){
       }
       if(high)contour([[0,.042,0,.136,.14],[0,.079,0,.14,.147]],vest,.1)
     }
+    if(style==='bun'){
+      oval(0,.122,.104,.079,.075,.079,hair)
+      oval(0,.093,.092,.073,.028,.071,vest)
+    }
     if(style==='quiff'){
       for(let i=-3;i<=3;i++){
         const x=i*.032
