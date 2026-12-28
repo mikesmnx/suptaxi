@@ -1,6 +1,6 @@
 import {readFileSync, readdirSync, writeFileSync} from 'node:fs'
 let html=readFileSync('dist/index.html','utf8').replace(/\r\n?/g,'\n')
-html=html.replace(/<script id="site-analytics">[\s\S]*?<\/script>/,'')
+html=html.replace(/<script async src="https:\/\/www\.googletagmanager\.com\/gtm\.js\?[^"]+"><\/script>\s*<script>[\s\S]*?<\/script>/,'')
 const icon='assets/paddle-v1.svg'
 html=html.replace('/'+icon,'data:image/svg+xml;base64,'+readFileSync('dist/'+icon,'base64'))
 for(const image of ['coast.avif','coast-portrait.avif','coast-low.avif','coast-portrait-low.avif']){

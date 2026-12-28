@@ -422,18 +422,11 @@ body.launching canvas{visibility:hidden}
     state.querySelector('button').hidden=false
   },true)
 </script>
-<script id="site-analytics">
-  // Send cookieless page views only on the hosted game. Respect opt-outs.
-  if(location.origin==='https://suptaxi.summonsense.com' && !navigator.globalPrivacyControl && navigator.doNotTrack!=='1'){
-    window.dataLayer=window.dataLayer||[]
-    function gtag(){window.dataLayer.push(arguments)}
-    gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'})
-    window.dataLayer.push({'gtm.start':Date.now(),event:'gtm.js'})
-    const tag=document.createElement('script')
-    tag.async=true
-    tag.src='https://www.googletagmanager.com/gtm.js?id=GTM-KTZ6SVPN'
-    document.head.append(tag)
-  }
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KTZ6SVPN"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
 </script>
 <canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <div id="fastForward" hidden>

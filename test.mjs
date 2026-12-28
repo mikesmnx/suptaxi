@@ -1164,6 +1164,7 @@ try{
         if(!this.loop)window.cues.push(Math.round(this.buffer.duration*10))
       }
     })
+    await touch.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
     await touch.goto(west.resolvedUrls.local[0])
     await touch.locator('#newGame').tap()
     await touch.waitForFunction(()=>window.approachWest)
@@ -1577,6 +1578,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
   await page.goto(server.resolvedUrls.local[0])
   await page.locator('#newGame').click()
   await page.waitForTimeout(1000)
@@ -1693,6 +1695,7 @@ try{
   const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   phone.setDefaultTimeout(9000)
   phone.on('pageerror',e=>errors.push(e.message))
+  await phone.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
   await phone.goto(server.resolvedUrls.local[0])
   await phone.locator('#newGame').tap({timeout:30000})
   // Chromium emulates a touch-only primary pointer. Simulate an additional

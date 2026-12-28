@@ -7,6 +7,7 @@ import {chromium} from 'playwright-core'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage({hasTouch:true,viewport:{width:390,height:844}})
+  await page.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
   page.on('pageerror',console.error)
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.text().slice(0,200))})
   await page.addInitScript(()=>{

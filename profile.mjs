@@ -82,6 +82,7 @@ try{
     })
     page.on('pageerror',err=>{throw err})
     if(low)await page.addInitScript(()=>localStorage.setItem('suptaxi.graphics.v1','light'))
+    await page.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
     await page.goto(server.resolvedUrls.local[0])
     await page.locator('#newGame').click()
     const cdp=await page.context().newCDPSession(page)
