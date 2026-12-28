@@ -83,6 +83,19 @@ sun.shadow.camera.updateProjectionMatrix()
 // Stabilize the shadow grid along the two axes of the light's view plane.
 const lightRight=new T.Vector3().crossVectors(sun.up,sunlight).normalize()
 const lightUp=new T.Vector3().crossVectors(sunlight,lightRight)
+// Waterfront batches are built in world coordinates. Their bounding spheres
+// often cover the bay even when the light misses the entire strip.
+const casters:T.Mesh[]=[]
+const shadowBox=new T.Box3()
+function shoreline(group:T.Group){
+  for(const child of group.children){
+    if(child instanceof T.Mesh){
+      child.geometry.computeBoundingBox()
+      casters.push(child)
+    }
+  }
+  return group
+}
 function trackSun(x:number,z:number){
   const center=sun.target.position.set(x,0,z-6)
   const {left,right,top,bottom}=sun.shadow.camera
@@ -91,6 +104,18 @@ function trackSun(x:number,z:number){
   center.addScaledVector(lightRight,Math.round(u/dx)*dx-u)
   center.addScaledVector(lightUp,Math.round(v/dy)*dy-v)
   sun.position.copy(center).addScaledVector(sunlight,26)
+  sun.updateMatrixWorld()
+  sun.target.updateMatrixWorld()
+  sun.shadow.updateMatrices(sun)
+  const frustum=sun.shadow.getFrustum()
+  const camera=sun.shadow.camera
+  shadowBox.min.set(left,bottom,-camera.far)
+  shadowBox.max.set(right,top,-camera.near)
+  shadowBox.applyMatrix4(camera.matrixWorld)
+  for(const mesh of casters){
+    const bounds=mesh.geometry.boundingBox!
+    mesh.castShadow=shadowBox.intersectsBox(bounds) && frustum.intersectsBox(bounds)
+  }
 }
 const quality=document.querySelector<HTMLSelectElement>('#quality')!
 const qualityKey='suptaxi.graphics.v1'
@@ -100,9 +125,10 @@ try{
 sun.shadow.normalBias=.022
 sun.shadow.bias=-.00035
 const backdrop=new T.Group()
+const mainOnly=new T.Group()
 const spray=boardSpray()
-backdrop.add(spray.drops)
-const animateWaterfront=waterfrontLife(backdrop)
+mainOnly.add(spray.drops)
+const animateWaterfront=waterfrontLife(backdrop,mainOnly)
 const distant=surface(horizon(),'terrain')
 const boats=[[-55,-29],[-72,-26],[-93,-44]].map(([x,z],i)=>{
   const mesh=surface(sailboat(),'land')
@@ -114,19 +140,47 @@ const cruiser=surface(vessel.body,'hull')
 cruiser.add(surface(vessel.windows,'glass'),surface(vessel.rails,'chrome'))
 cruiser.position.set(yacht.x,0,yacht.z)
 scene.add(cruiser)
-const towers=surface(trilogy(),'tower')
-backdrop.add(towers,distant,surface(harbour(),'land'),...boats.map(b=>b.mesh))
+backdrop.add(shoreline(surface(harbour(),'land')),...boats.map(b=>b.mesh))
 const boulevard=scenery()
-backdrop.add(surface(boulevard.windows,'glass'),...boulevard.land.map(mesh=>surface(mesh,'land')))
-scene.add(surface(promenade(),'land'),surface(timberDecks(),'deck'),surface(breakwaters(),'land'))
-scene.add(surface(walkways(),'deck'),backdrop,land,sup,bounce,sun,sun.target,new T.HemisphereLight(0xe5f2ff,0x8496ab,1.85))
+// These lots lie inland beyond the light's reach, even at the seawall.
+function inland(group:T.Group){
+  for(const mesh of group.children)mesh.castShadow=false
+  return group
+}
+backdrop.add(inland(surface(trilogy(),'tower')),inland(surface(boulevard.windows,'glass')),
+  inland(surface(boulevard.offices,'foliage')),inland(surface(boulevard.blocks,'land')),
+  inland(surface(boulevard.church,'land')))
+mainOnly.add(inland(surface(boulevard.hillside,'foliage')),distant)
+for(const mesh of [...boulevard.trees,boulevard.median,promenade()])backdrop.add(shoreline(surface(mesh,'foliage')))
+scene.add(shoreline(surface(timberDecks(),'deck')))
+for(const mesh of breakwaters())scene.add(shoreline(surface(mesh,'land')))
+for(const mesh of walkways())scene.add(shoreline(surface(mesh,'deck')))
+scene.add(backdrop,land,sup,bounce,sun,sun.target,new T.HemisphereLight(0xe5f2ff,0x8496ab,1.85))
 const camera=new T.PerspectiveCamera(53.13,1,.04,740)
 const reflected=camera.clone()
 const mirror=new T.WebGLRenderTarget(1,1)
 mirror.texture.colorSpace=T.SRGBColorSpace
-const shadows=segments.map(({a,b})=>new T.Vector4(a.x,a.z,b.x,b.z))
-shadows.push(new T.Vector4(yacht.x,yacht.z-21,yacht.x,yacht.z-2))
-shadows.push(new T.Vector4(station.x-2,station.z,station.x+2,station.z))
+// Project the piers once along the fixed sunlight. Keep the two offshore
+// moorings separate so their shadows don't extend the loops across the bay.
+const shadowOffset=new T.Vector2(sunlight.x,sunlight.z).multiplyScalar(-1.15/sunlight.y)
+const pierBounds=new T.Box2()
+function projected({x,z}:{x:number,z:number}){
+  return new T.Vector2(x,z).add(shadowOffset)
+}
+const shadows=segments.map(({a,b})=>{
+  const start=projected(a),end=projected(b)
+  pierBounds.expandByPoint(start).expandByPoint(end)
+  return new T.Vector4(start.x,start.y,end.x,end.y)
+})
+const pads=landings.map(p=>{
+  const center=new T.Vector2(p.x,p.z),shade=projected(p)
+  pierBounds.union(new T.Box2().setFromCenterAndSize(center,new T.Vector2(8,4.4)))
+  pierBounds.union(new T.Box2().setFromCenterAndSize(shade,new T.Vector2(6.2,2)))
+  return new T.Vector4(center.x,center.y,shade.x,shade.y)
+})
+// Covers both the 2.4 m contact fade and the sqrt(5) m shadow fade.
+pierBounds.expandByScalar(2.4)
+const yachtCenter=projected({x:yacht.x,z:yacht.z-11.5}),rank=projected(station)
 const player=new Paddleboard()
 const enableStrokes=bindStrokes(player)
 const speed=document.querySelector('output')!
@@ -139,7 +193,9 @@ const uniforms={
   worldToBoard:{value:new T.Matrix4()},
   pressure:{value:spray.pressure},
   berth:{value:new T.Vector4()},
-  heading:{value:startHeading},landings:{value:landings.map(p=>new T.Vector2(p.x,p.z))},
+  heading:{value:startHeading},landings:{value:pads},
+  pierMin:{value:pierBounds.min},pierMax:{value:pierBounds.max},
+  moorings:{value:new T.Vector4(yachtCenter.x,yachtCenter.y,rank.x,rank.y)},
   decks:{value:shadows},
   wall:{value:new T.Vector4(seawall(-190),seawall(-40),seawall(177),seawall(260))},
   eye:{value:camera.position},basis:{value:new T.Matrix3()},time:{value:0},
@@ -152,7 +208,8 @@ const sea=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({
 }))
 sea.frustumCulled=false
 sea.renderOrder=-1
-scene.add(sea)
+mainOnly.add(sea)
+scene.add(mainOnly)
 let dirty=true
 function resize(){
   dirty=true
@@ -166,7 +223,7 @@ function resize(){
   const scale=Math.min(devicePixelRatio,light?1:Infinity,1600/innerWidth,1080/innerHeight)
   renderer.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false)
   renderer.getDrawingBufferSize(uniforms.size.value)
-  const reflectionScale=light?.5:.75
+  const reflectionScale=light?.35:.5
   mirror.setSize(Math.max(1,Math.round(canvas.width*reflectionScale)),Math.max(1,Math.round(canvas.height*reflectionScale)))
   camera.aspect=canvas.width/canvas.height
   camera.updateProjectionMatrix()
@@ -472,6 +529,19 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyF')drink.click()
 })
 const waypoint=new T.Vector3()
+const badgePanel=rateLabel.parentElement!
+function measureHud(){
+  return {
+    map:mapButton.getBoundingClientRect(),wind:weather.getBoundingClientRect(),
+    meter:drink.getBoundingClientRect(),badge:fastForward.hidden?null:badgePanel.getBoundingClientRect(),
+    expanded:mapButton.ariaExpanded,shopHidden:shopButton.hidden,badgeHidden:fastForward.hidden,dialog:stationMenuOpen()
+  }
+}
+let hud:ReturnType<typeof measureHud>|undefined
+function invalidateHud(){hud=undefined}
+const hudObserver=new ResizeObserver(invalidateHud)
+for(const element of [mapButton,weather,drink,badgePanel])hudObserver.observe(element)
+window.addEventListener('resize',invalidateHud)
 function guide(){
   updateStamina()
   updateMap(player,trip.onboard?trip.destination:trip.reserved?trip.origin:-1,
@@ -516,10 +586,10 @@ function guide(){
   const inset=innerHeight<=345?102:34
   const left=offscreen?(side<0?inset:innerWidth-inset):(waypoint.x+1)*innerWidth/2
   // A turn indicator can land behind the map even when the target is offscreen.
-  const map=mapButton.getBoundingClientRect()
-  const wind=weather.getBoundingClientRect()
-  const meter=drink.getBoundingClientRect()
-  const badge=fastForward.hidden?null:rateLabel.parentElement!.getBoundingClientRect()
+  // CSS can move the drink, wind and speed panels without resizing them.
+  if(!hud || hud.expanded!==mapButton.ariaExpanded || hud.shopHidden!==shopButton.hidden ||
+     hud.dialog!==stationMenuOpen() || hud.badgeHidden!==fastForward.hidden)hud=measureHud()
+  const {map,wind,meter,badge}=hud
   const minTop=Math.max(80,left<map.right+18?map.bottom+22:0,
     left>wind.left-18 && left<wind.right+18?wind.bottom+22:0,
     left>meter.left-18?meter.bottom+22:0,
@@ -680,14 +750,15 @@ function frame(now:number){
   mirrorTarget.copy(target)
   mirrorTarget.y*=-1
   reflected.lookAt(mirrorTarget)
-  sea.visible=false
+  // The mirror also renders the shared shadow map. Only non-casters go here.
+  mainOnly.visible=false
   renderer.shadowMap.needsUpdate=true
   renderer.setRenderTarget(mirror)
   waterClip.constant=0
   renderer.render(scene,reflected)
   waterClip.constant=1
   renderer.setRenderTarget(null)
-  sea.visible=true
+  mainOnly.visible=true
   renderer.render(scene,camera)
 }
 

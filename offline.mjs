@@ -1,7 +1,8 @@
 import {readFileSync, readdirSync, writeFileSync} from 'node:fs'
 let html=readFileSync('dist/index.html','utf8').replace(/\r\n?/g,'\n')
-for(const image of ['coast.jpg','coast-portrait.jpg','coast-low.jpg','coast-portrait-low.jpg']){
-  html=html.replace('/'+image,'data:image/jpeg;base64,'+readFileSync('dist/'+image,'base64'))
+for(const image of ['coast.avif','coast-portrait.avif','coast-low.avif','coast-portrait-low.avif']){
+  if(!html.includes('/'+image))throw Error('Missing splash URL: '+image)
+  html=html.replace('/'+image,'data:image/avif;base64,'+readFileSync('dist/'+image,'base64'))
 }
 const script=html.match(/<script [^>]*src="\/?(assets\/[^"]+)"[^>]*><\/script>/)
 if(!script) throw Error('Expected one Vite entry point')

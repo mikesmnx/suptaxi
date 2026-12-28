@@ -5,11 +5,12 @@ import detail from './detail.glsl?raw'
 export const breeze={value:new T.Vector2()}
 
 // Keep flat faces separate from the shared rings of the sculpted surfaces.
-type Finish='crew'|'deck'|'land'|'joint'|'tower'|'glass'|'terrain'|'hull'|'chrome'|'head'
-export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:Finish,onboard={value:false}){
+type Finish='crew'|'deck'|'land'|'foliage'|'joint'|'tower'|'glass'|'terrain'|'hull'|'chrome'|'head'
+type Batch=ReturnType<typeof board> & {solid?:boolean}
+export function surface({hard,smooth,flex,solid}:Batch,kind:Finish,onboard={value:false}){
   const group=new T.Group()
   const material=new T.MeshStandardMaterial({
-    side:T.DoubleSide,vertexColors:true,roughness:kind==='glass' ? .21 : kind==='chrome' ? .24 : .78,
+    side:solid || !hard.length?T.FrontSide:T.DoubleSide,vertexColors:true,roughness:kind==='glass' ? .21 : kind==='chrome' ? .24 : .78,
     metalness:kind==='chrome' ? .72 : 0,shadowSide:T.DoubleSide
   })
   material.customProgramCacheKey=()=>kind
@@ -107,7 +108,16 @@ export function surface({hard,smooth,flex}:ReturnType<typeof board>,kind:Finish,
     if(!terrain)geometry.computeVertexNormals()
     const sway=vertices===hard && flex && moving
     if(sway)geometry.setAttribute('flex',new T.BufferAttribute(flex,1))
-    const mesh=new T.Mesh(geometry,sway||terrain||material)
+    // Closed tree crowns share a batch with thin fronds. Open-ended launch
+    // hulls and mixed scenery still need both sides, including in the mirror.
+    let finish=sway||terrain||material
+    if(kind==='foliage' && vertices===smooth.vertices && material.side===T.DoubleSide){
+      finish=material.clone()
+      finish.side=T.FrontSide
+      finish.customProgramCacheKey=material.customProgramCacheKey
+      finish.onBeforeCompile=material.onBeforeCompile
+    }
+    const mesh=new T.Mesh(geometry,finish)
     mesh.castShadow=mesh.receiveShadow=!terrain
     group.add(mesh)
   }

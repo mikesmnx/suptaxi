@@ -308,14 +308,14 @@ body:has(dialog[open]) #weather{display:none}
 #soundError{color:#ffce85}
 body.launching>:not(canvas,#launch,script){display:none!important}
 /* Keep the same artwork behind the loader and the interactive menu. */
-body.launching{--coast:url(/coast.jpg);background:var(--coast) center 26%/cover no-repeat,linear-gradient(#fdaf85,#508fa7 48%,#054b6a)}
-body.launching.low{--coast:url(/coast-low.jpg)}
+body.launching{--coast:url(/coast.avif);background:var(--coast) center 26%/cover no-repeat,linear-gradient(#fdaf85,#508fa7 48%,#054b6a)}
+body.launching.low{--coast:url(/coast-low.avif)}
 body.loading #launchPanel{position:relative}
 body.loading #launchActions[hidden]{display:block;visibility:hidden}
 body.loading #loadState{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);margin:0}
 @media (orientation:portrait){
-  body.launching{--coast:url(/coast-portrait.jpg);background-position:center 42%}
-  body.launching.low{--coast:url(/coast-portrait-low.jpg)}
+  body.launching{--coast:url(/coast-portrait.avif);background-position:center 42%}
+  body.launching.low{--coast:url(/coast-portrait-low.avif)}
 }
 body.launching canvas{visibility:hidden}
 #launch{position:fixed;inset:0;overflow:auto;background:linear-gradient(90deg,#04223877,transparent 58%),linear-gradient(transparent 55%,#03243a77);touch-action:manipulation}

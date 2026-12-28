@@ -13,7 +13,9 @@ uniform vec2 boardPosition;
 uniform vec4 berth; // centre xz, radius, cue (hidden / approach / brake / ready)
 uniform mat4 worldToBoard;
 uniform vec2 pressure[9];
-uniform vec2 landings[LANDING_COUNT];
+uniform vec2 pierMin,pierMax;
+uniform vec4 moorings;
+uniform vec4 landings[LANDING_COUNT];
 uniform vec4 decks[DECK_COUNT];
 uniform vec4 wall;
 out vec4 color;
@@ -173,24 +175,26 @@ void main(){
   float hull=length(b/vec2(.49,2.));
   water*=1.-.55*(1.-smoothstep(.88,1.44,hull));
   water+=.18*exp(-abs(hull-1.06)*20.)*w;
-  // Project the deck at mean elevation onto the sea along the light.
-  vec2 shadow=-sun.xz*1.15/sun.y;
-  float closest=100.;
-  for(int i=0;i<DECK_COUNT;i++){
-    vec2 start=decks[i].xy,delta=decks[i].zw-start;
-    vec2 offset=p-start-shadow;
-    vec2 gap=offset-delta*clamp(dot(offset,delta)/dot(delta,delta),0.,1.);
-    closest=min(closest,dot(gap,gap));
+  // The yacht and station cast axis-aligned line shadows.
+  vec2 yachtGap=max(abs(p-moorings.xy)-vec2(0.,9.5),0.);
+  vec2 stationGap=max(abs(p-moorings.zw)-vec2(2.,0.),0.);
+  float closest=min(dot(yachtGap,yachtGap),dot(stationGap,stationGap));
+  if(all(greaterThanEqual(p,pierMin)) && all(lessThanEqual(p,pierMax))){
+    for(int i=0;i<DECK_COUNT;i++){
+      vec2 start=decks[i].xy,delta=decks[i].zw-start;
+      vec2 offset=p-start;
+      vec2 gap=offset-delta*clamp(dot(offset,delta)/dot(delta,delta),0.,1.);
+      closest=min(closest,dot(gap,gap));
+    }
+    float underDeck=6.;
+    for(int i=0;i<LANDING_COUNT;i++){
+      vec2 lip=max(abs(p-landings[i].xy)-vec2(4.,2.2),0.);
+      underDeck=min(underDeck,dot(lip,lip));
+      vec2 gap=max(abs(p-landings[i].zw)-vec2(3.1,1.),0.);
+      closest=min(closest,dot(gap,gap));
+    }
+    water*=.52+.48*smoothstep(0.,2.4,sqrt(underDeck));
   }
-  float underDeck=6.;
-  for(int i=0;i<LANDING_COUNT;i++){
-    vec2 lip=max(abs(p-landings[i])-vec2(4.,2.2),0.);
-    underDeck=min(underDeck,dot(lip,lip));
-    vec2 gap=max(abs(p-landings[i]-shadow)-vec2(3.1,1.),0.);
-    closest=min(closest,dot(gap,gap));
-  }
-  // Occlusion directly below the landing is independent of the cast shadow.
-  water*=.52+.48*smoothstep(0.,2.4,sqrt(underDeck));
   water*=mix(vec3(.44,.55,.69),vec3(1.),smoothstep(1.2,5.,closest));
   vec2 reflectedUV=clamp(uv+slope*vec2(.066,.2),.001,.999);
   vec4 mirror=texture(reflection,vec2(reflectedUV.x,1.-reflectedUV.y));

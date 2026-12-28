@@ -37,14 +37,14 @@ export function sailing(i:number,t:number){
   return {x,z,yaw:Math.atan2(-rz*cos(a),-rx*sin(a))}
 }
 
-export function waterfrontLife(parent:T.Group){
-  // Pack the visible parts into three reusable buffers for both render passes.
+export function waterfrontLife(parent:T.Group,mainOnly:T.Group){
+  // The passing boats still appear in the mirror. Pedestrians and traffic don't.
   const material=new T.MeshLambertMaterial()
   function pool(geometry:T.BufferGeometry,capacity:number){
     const mesh=new T.InstancedMesh(geometry,material,capacity)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
-    parent.add(mesh)
+    mainOnly.add(mesh)
     return mesh
   }
   const block=pool(new T.BoxGeometry(),1024)
@@ -55,7 +55,7 @@ export function waterfrontLife(parent:T.Group){
   const bounds=new T.Sphere(),view=new T.Frustum(),matrix=new T.Matrix4()
   function place(x:number,y:number,z:number,yaw:number,r=2){
     bounds.center.set(x,y+1,z)
-    bounds.radius=r+y+2 // include the mirrored view below sea level
+    bounds.radius=r+y+2
     if(!view.intersectsSphere(bounds))return false
     root.position.set(x,y,z)
     root.rotation.y=yaw

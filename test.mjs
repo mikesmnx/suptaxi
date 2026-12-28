@@ -957,10 +957,11 @@ try{
     for(let z=8;z>-55;z--)assert(!blocked(x,z),'blocked gap between breakwaters')
   }
   console.log('Timber decks, beach and breakwater passages checked')
-  const {hard,smooth}=walkways()
+  const piers=walkways()
+  assert.equal(piers.length,landings.length)
   // Verify the walk against the actual deck faces and railing triangles.
   const planks=[],rails=[]
-  for(let i=0;i<hard.length;i+=18){
+  for(const {hard} of piers)for(let i=0;i<hard.length;i+=18){
     const tri=new Triangle()
     tri.a.fromArray(hard,i)
     tri.b.fromArray(hard,i+6)
@@ -1007,9 +1008,11 @@ try{
       tri.c.fromArray(v,c*6)
       assert(!approach.intersectsTriangle(tri) && !gap.intersectsTriangle(tri),'blocked landing at '+x)
     }
-    for(let i=0;i<hard.length/6;i+=3)check(hard,i,i+1,i+2)
-    const indices=smooth.indices
-    for(let i=0;i<indices.length;i+=3)check(smooth.vertices,indices[i],indices[i+1],indices[i+2])
+    for(const {hard,smooth} of piers){
+      for(let i=0;i<hard.length/6;i+=3)check(hard,i,i+1,i+2)
+      const indices=smooth.indices
+      for(let i=0;i<indices.length;i+=3)check(smooth.vertices,indices[i],indices[i+1],indices[i+2])
+    }
   }
   console.log('All platform approaches clear')
 }finally{await vite.close()}
@@ -1036,6 +1039,17 @@ try{
     transform(code,id){
       if(id.endsWith('/src/main.ts'))return code+`
         window.graphics=()=>[mirror.width,sun.shadow.map?.width,renderer.info.render.frame]
+        window.guideReads=0
+        for(const element of [mapButton,weather,drink,badgePanel]){
+          const bounds=element.getBoundingClientRect.bind(element)
+          element.getBoundingClientRect=()=>{window.guideReads++;return bounds()}
+        }
+        window.checkHud=()=>hud && [mapButton,weather,drink,fastForward.hidden?null:badgePanel].every((el,i)=>{
+          const cached=[hud.map,hud.wind,hud.meter,hud.badge][i]
+          if(!el)return !cached
+          const actual=Element.prototype.getBoundingClientRect.call(el)
+          return cached && ['left','right','bottom'].every(key=>actual[key]===cached[key])
+        })
         window.seatShadow=()=>onboard.value
         window.shadowGridAligned=()=>{
           // The world origin stays on the same sub-texel coordinates as the board moves.
@@ -1153,16 +1167,29 @@ try{
     await touch.goto(west.resolvedUrls.local[0])
     await touch.locator('#newGame').tap()
     await touch.waitForFunction(()=>window.approachWest)
+    const checkHud=async()=>{
+      // Allow the resize notification from a map toggle to reach the next guide.
+      await touch.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
+      await touch.waitForFunction(()=>window.checkHud())
+      const {reads,frame}=await touch.evaluate(()=>({reads:guideReads,frame:graphics()[2]}))
+      await touch.waitForFunction(start=>graphics()[2]>=start+8,frame)
+      assert.equal(await touch.evaluate(()=>guideReads),reads,'steady guide forced layout reads')
+    }
+    await checkHud()
+    await touch.locator('#minimap').tap()
+    await checkHud()
+    await touch.locator('#minimap').tap()
+    await checkHud()
     await touch.locator('#openControls').tap()
     await touch.locator('#quality').selectOption('light')
-    await touch.waitForFunction(()=>graphics()[0]===422 && graphics()[1]===768)
+    await touch.waitForFunction(()=>graphics()[0]===295 && graphics()[1]===768)
     assert(await touch.evaluate(()=>shadowGridAligned()),'Low quality shadow texels drifted')
     const idleFrame=await touch.evaluate(()=>graphics()[2])
     await touch.mouse.move(100,50)
     await touch.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
     assert.equal(await touch.evaluate(()=>graphics()[2]),idleFrame,'idle hover rendered a frozen scene')
     await touch.locator('#quality').selectOption('full')
-    await touch.waitForFunction(()=>graphics()[0]===633 && graphics()[1]===1536)
+    await touch.waitForFunction(()=>graphics()[0]===422 && graphics()[1]===1536)
     await touch.keyboard.press('Escape')
     const wind=touch.locator('#windSelect')
     assert.equal(await wind.inputValue(),'auto')
@@ -1203,9 +1230,11 @@ try{
     await stationButton.tap()
     await touch.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Taxi station'))
     assert(await touch.locator('#fastForward').isVisible())
+    await touch.waitForFunction(()=>window.checkHud())
     assert(await touch.locator('.pad').first().isDisabled())
     await stationButton.tap()
     await touch.locator('#fastForward').waitFor({state:'hidden'})
+    await touch.waitForFunction(()=>window.checkHud())
     assert(await touch.locator('.pad').first().isEnabled())
     await stationButton.tap()
     await touch.locator('#pause').tap()

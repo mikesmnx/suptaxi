@@ -48,8 +48,9 @@ float finish=roughness;
       diffuseColor.rgb*=1.-.4*joint*min(1.,.07/width);
     }
   }
-#elif defined(ON_LAND)
+#elif defined(ON_LAND) || defined(ON_FOLIAGE)
   finish=mix(.3,.78,smoothstep(.06,.48,p.y));
+  #ifdef ON_FOLIAGE
   // Break up the canopy with small clusters of leaves and shaded lower branches.
   if(diffuseColor.g>1.22*max(diffuseColor.r,diffuseColor.b) && p.y>1.6){
     float leaves=sin(dot(p,vec3(7.,4.,8.)))*sin(dot(p,vec3(-4.,11.,6.)));
@@ -57,4 +58,5 @@ float finish=roughness;
     float contrast=smoothstep(.04,.55,edge)*(1.-smoothstep(.07,.38,length(fwidth(p))));
     diffuseColor.rgb*=(.94+.37*contrast*leaves)*mix(.53,1.22,smoothstep(2.,7.,p.y));
   }
+  #endif
 #endif
