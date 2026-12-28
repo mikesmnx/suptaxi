@@ -36,9 +36,9 @@ export function launchMenu(audio:ReturnType<typeof bindAudio>,quality:HTMLSelect
     if(root.hidden)return
     audio.setPaused(false)
     audio.unlock()
-    start(save)
     root.hidden=true
     document.body.classList.remove('launching','low')
+    start(save)
   }
   fresh.onclick=()=>play()
   resume.onclick=()=>{if(saved.status==='loaded')play(saved)}

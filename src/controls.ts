@@ -4,7 +4,9 @@ export function bindStrokes(board:Paddleboard){
   const pads=document.querySelectorAll<HTMLButtonElement>('[data-stroke]')
   const keys:Record<string,Side>={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'}
   const active=new Map<string,Side>()
-  const backPads=document.querySelectorAll<HTMLButtonElement>('[data-back]')
+  const buttons=document.querySelectorAll<HTMLButtonElement>('#paddles button')
+  const drivePads=document.querySelectorAll<HTMLButtonElement>('[data-drive]')
+  let drive:{id:string,pad:HTMLButtonElement}|undefined
   const steering=document.querySelector<HTMLSelectElement>('#steering')!
   const storageKey='suptaxi.steering'
   try{
@@ -41,56 +43,73 @@ export function bindStrokes(board:Paddleboard){
   function highlight(){
     for(const pad of pads)pad.classList.toggle('held',keys[turnKey]===pad.dataset.stroke ||
       [...active.values()].includes(pad.dataset.stroke as Side))
+    for(const pad of drivePads)pad.classList.toggle('held',drive?.pad===pad)
+  }
+  function paddleSide(side:Side){
+    return steering.value==='standard'?(side==='left'?'right':'left'):side
+  }
+  function setDrive(){
+    const reverse=drive?.pad.dataset.drive==='backward'
+    // Keep a thumb already on a turn button steering across direction changes.
+    for(const [id,side] of active)board.redirect(id,reverse?side:paddleSide(side),reverse)
+    if(drive)board.press(drive.id,'both',reverse)
+    highlight()
   }
   function press(id:string,side:Side){
     if(!enabled)return
     active.set(id,side)
-    if(held.has('KeyS')){
+    if(drive?.pad.dataset.drive==='backward')board.holdBack(id,side)
+    else if(held.has('KeyS')){
       board.release('KeyS')
       board.backstroke(side)
     }
     // Backstrokes already turn toward their paddle side in both modes.
-    else board.press(id,steering.value==='standard'?(side==='left'?'right':'left'):side)
+    else board.press(id,paddleSide(side))
     highlight()
   }
   function release(id:string){
     const wasSide=active.delete(id)
     board.release(id)
+    if(id===drive?.id){
+      drive=undefined
+      setDrive()
+      return
+    }
     if(wasSide && held.has('KeyS') && !active.size)board.holdBack('KeyS','both')
     highlight()
   }
   function clear(){
     held.clear()
     turnKey=''
+    drive=undefined
     active.clear()
     board.clear()
     highlight()
   }
-  for(const pad of pads){
+  for(const pad of buttons){
     const side=pad.dataset.stroke as Side
-    pad.onpointerdown=e=>{
-      if(e.button!==0)return
-      pad.setPointerCapture(e.pointerId)
-      press(String(e.pointerId),side)
-    }
-    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>release(String(e.pointerId))
-    pad.oncontextmenu=e=>e.preventDefault()
-    pad.onclick=e=>{
-      if(e.detail===0){press('assist',side);release('assist')}
-    }
-  }
-  for(const pad of backPads){
-    const side=pad.dataset.back as Side
+    const back=pad.dataset.back as Side
     pad.onpointerdown=e=>{
       if(!enabled || e.button!==0)return
       pad.setPointerCapture(e.pointerId)
-      board.holdBack(String(e.pointerId),side)
+      const id=String(e.pointerId)
+      if(side)press(id,side)
+      else if(back)board.holdBack(id,back)
+      else{
+        if(drive)board.release(drive.id)
+        drive={id,pad}
+        setDrive()
+      }
     }
     pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>release(String(e.pointerId))
-    pad.onclick=e=>{
-      if(enabled && e.detail===0)board.backstroke(side)
-    }
     pad.oncontextmenu=e=>e.preventDefault()
+    pad.onclick=e=>{
+      if(!enabled || e.detail!==0)return
+      if(side)press('assist',side)
+      else if(back)board.backstroke(back)
+      else board.press('assist','both',pad.dataset.drive==='backward')
+      release('assist')
+    }
   }
   window.addEventListener('keydown',e=>{
     if(!enabled||e.ctrlKey||e.altKey||e.metaKey)return
@@ -139,7 +158,6 @@ export function bindStrokes(board:Paddleboard){
   return (allow:boolean)=>{
     enabled=allow
     clear()
-    for(const pad of pads)pad.disabled=!allow
-    for(const pad of backPads)pad.disabled=!allow
+    for(const pad of buttons)pad.disabled=!allow
   }
 }

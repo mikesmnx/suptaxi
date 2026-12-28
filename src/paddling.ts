@@ -123,7 +123,7 @@ export class Paddleboard {
   // S alone repeats without queuing a tap. A side key can take over
   // before the next simulation step without leaving a second stroke.
   holdBack(id:string,side:Press['side']){
-    this.hold(id,side,true)
+    this.hold(id,side,true,side==='both')
   }
   backstroke(side:Side){
     // A direction may arrive after S started the reach but before entry.
@@ -147,20 +147,27 @@ export class Paddleboard {
       this.reverse=true
     }else this.backstroke(back)
   }
-  press(id:string,side:Press['side']){
-    this.hold(id,side,false)
+  press(id:string,side:Press['side'],reverse=false){
+    this.hold(id,side,reverse)
+  }
+  redirect(id:string,side:Side,reverse:boolean){
+    const press=this.held.get(id)
+    if(!press)return
+    // Change the next stroke without interrupting a pull already in the water.
+    press.side=side
+    press.reverse=reverse
   }
   // Keep a brief keyboard tap until the next stroke, even between frames.
   steer(side:Side|undefined){
     this.turnSide=side
     if(side)this.turnTap=side
   }
-  private hold(id:string,side:Press['side'],reverse:boolean){
+  private hold(id:string,side:Press['side'],reverse:boolean,repeatOnly=false){
     if(this.held.has(id))return
     const press={side,released:false,reverse}
     const opposite=side!=='both' && Array.from(this.held.values()).find(p=>p.reverse===reverse && p.side!=='both' && p.side!==side)
     this.held.set(id,press)
-    if(side==='both' && (reverse || this.held.size>1))return
+    if(repeatOnly || (side==='both' && this.held.size>1))return
     if(opposite){
       // Merge the two thumbs while queued or during the reach, before blade entry.
       const index=this.pending.indexOf(opposite)

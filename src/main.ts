@@ -247,7 +247,7 @@ const weather=document.querySelector<HTMLElement>('#weather')!
 const liveWind=weather.querySelector<HTMLElement>('#liveWind')!
 function resetCamera(){
   [yaw,pitch,radius]=boardOrbit
-  enableStrokes(!launching && !paused && !docking && !pilot)
+  enableStrokes(!launching && !welcome.open && !paused && !docking && !pilot)
 }
 const pausePanel=document.querySelector<HTMLElement>('#pausePanel')!
 const pauseButton=document.querySelector<HTMLButtonElement>('#pause')!
@@ -261,6 +261,7 @@ function togglePause(){
 }
 pauseButton.onclick=togglePause
 document.querySelector<HTMLButtonElement>('#resume')!.onclick=togglePause
+const welcome=document.querySelector<HTMLDialogElement>('#welcome')!
 const controlsHelp=document.querySelector<HTMLDialogElement>('#controlsHelp')!
 document.querySelector<HTMLButtonElement>('#openControls')!.onclick=()=>{
   enableStrokes(false)
@@ -336,7 +337,8 @@ const shopButton=document.querySelector<HTMLButtonElement>('#openShop')!
 const arrival=document.querySelector<HTMLDialogElement>('#arrival')!
 let greeted=false
 const sound=document.querySelector<HTMLDialogElement>('#sound')!
-const stationMenuOpen=()=>arrival.open || orders.open || shop.open || sound.open || resetPrompt.open || controlsHelp.open
+const modalOpen=()=>welcome.open || orders.open || shop.open || sound.open || resetPrompt.open || controlsHelp.open
+const stationMenuOpen=()=>arrival.open || modalOpen()
 function checkArrival(){
   // Require a real departure before showing the choice again. A small
   // speed change or switching between station menus isn't a new visit.
@@ -416,7 +418,7 @@ cancelOrder.onclick=()=>{
   cancelReservation()
   orders.close()
 }
-controlsHelp.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && !paused && !docking && !pilot)
+welcome.onclose=controlsHelp.onclose=sound.onclose=arrival.onclose=orders.onclose=shop.onclose=()=>enableStrokes(!stationMenuOpen() && !paused && !docking && !pilot)
 // Only cancelling the prompt should return control directly to the board.
 resetPrompt.onclose=()=>{
   if(resetPrompt.returnValue!=='reset')enableStrokes(!stationMenuOpen() && !paused && !docking && !pilot)
@@ -561,7 +563,7 @@ function guide(){
   const browse=!pilot && atStation(player)
   shopButton.hidden=returnButton.hidden || !browse
   const action=returning?'Take over':browse?(trip.reserved?'Change order':'View orders'):
-    trip.reserved?'Cancel order':'Auto to station'
+    trip.reserved?'Cancel order':'Visit shop'
   if(returnButton.textContent!==action){
     returnButton.textContent=action
     returnButton.title=action
@@ -579,7 +581,7 @@ function guide(){
   const behind=waypoint.z>=0,side=waypoint.x<0?-1:1
   waypoint.applyMatrix4(camera.projectionMatrix)
   const offscreen=behind || Math.abs(waypoint.x)>1-80/innerWidth
-  const inset=innerHeight<=345?102:34
+  const inset=34
   const left=offscreen?(side<0?inset:innerWidth-inset):(waypoint.x+1)*innerWidth/2
   // A turn indicator can land behind the map even when the target is offscreen.
   // CSS can move the drink, wind and speed panels without resizing them.
@@ -600,7 +602,7 @@ let previous=performance.now()
 window.addEventListener('click',()=>{if(!launching)dirty=true})
 function frame(now:number){
   requestAnimationFrame(frame)
-  const frozen=launching||paused||orders.open||shop.open||sound.open||resetPrompt.open||controlsHelp.open
+  const frozen=launching||paused||modalOpen()
   if(frozen && !dirty){previous=now;return}
   dirty=false
   const realDt=frozen?0:Math.min(.1,Math.max(0,(now-previous)/1000))
@@ -794,7 +796,10 @@ function startGame(saved?:typeof initialProgress){
     refreshBalance()
     syncEquipment(stock)
     audio.display()
-  }else commitProgress()
+  }else{
+    commitProgress()
+    welcome.showModal()
+  }
   launching=false
   previous=performance.now()
   resetCamera()

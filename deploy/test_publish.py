@@ -18,7 +18,7 @@ class ReleaseTest(unittest.TestCase):
                 self.assertTrue(current.readlink().name.startswith(f"{i:040x}-"))
             self.assertEqual(len(list(root.glob("*-*"))), KEEP)
             self.assertEqual((current / "index.html").read_bytes(), Path("dist/index.html").read_bytes())
-            for asset in ("assets/paddle-v1.svg", "assets/sup-taxi-v1.png"):
+            for asset in ("assets/paddle-v1.svg", "assets/sup-taxi-v2.png"):
                 self.assertEqual((current / asset).read_bytes(), (Path("dist") / asset).read_bytes())
 
             active = current.readlink()

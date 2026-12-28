@@ -1277,6 +1277,7 @@ try{
     await touch.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
     await touch.goto(west.resolvedUrls.local[0])
     await touch.locator('#newGame').tap()
+    await touch.locator('#welcome button').tap()
     await touch.waitForFunction(()=>window.approachWest)
     const checkHud=async()=>{
       // Allow the resize notification from a map toggle to reach the next guide.
@@ -1382,7 +1383,7 @@ try{
     assert.equal(await shop.locator('[data-buy]:enabled').count(),[2,20,50].filter(cost=>cost<=startingBalance).length)
     await touch.locator('#closeShop').tap()
     await touch.evaluate(()=>window.nearStation())
-    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Auto to station')
+    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Visit shop')
     await touch.evaluate(()=>window.driftIn())
     await arrival.waitFor()
     await touch.getByRole('button',{name:'Close station'}).tap()
@@ -1438,7 +1439,7 @@ try{
     await touch.evaluate(()=>window.nearStation())
     await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Cancel order')
     await stationButton.tap()
-    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Auto to station')
+    await touch.waitForFunction(()=>document.querySelector('#station').textContent==='Visit shop')
     assert.equal(await touch.locator('#minimap .destination').count(),0)
     console.log('Station picker, changes and cancellation passed at five phone sizes')
     assert(await touch.locator('#fastForward').isHidden())
@@ -1555,7 +1556,7 @@ try{
       assert(await auto.evaluate(el=>{
         const a=el.getBoundingClientRect()
         return a.width>0 && a.height>=44 && a.left>=0 && a.right<=innerWidth &&
-          [...document.querySelectorAll('.pad,[data-back],#station,#minimap,#fastForward div')].every(other=>{
+          [...document.querySelectorAll('#paddles button,#station,#minimap,#fastForward div')].every(other=>{
             const b=other.getBoundingClientRect()
             return !b.width || b.left>=a.right || b.right<=a.left || b.top>=a.bottom || b.bottom<=a.top
           })
@@ -1649,7 +1650,7 @@ try{
       assert(await drink.evaluate(el=>{
         const a=el.getBoundingClientRect()
         return a.height>=44 && a.right<=innerWidth &&
-          [...document.querySelectorAll('.pad,[data-back],#station,#minimap,#fastForward div,#openShop,#telemetry')].every(other=>{
+          [...document.querySelectorAll('#paddles button,#station,#minimap,#fastForward div,#openShop,#telemetry')].every(other=>{
             const b=other.getBoundingClientRect()
             return !b.width || b.left>=a.right || b.right<=a.left || b.top>=a.bottom || b.bottom<=a.top
           })
@@ -1689,13 +1690,16 @@ try{
     for(const [name,marker] of [['Turtle Stop','Turtle'],['Dolphin Stop','Dolphin']]){
       await story.waitFor()
       assert((await story.innerText()).includes(name))
-      for(const [width,height] of [[320,568],[568,320]]){
+      for(const [width,height] of [[320,568],[390,844],[480,320],[568,320],[844,390]]){
         await touch.setViewportSize({width,height})
         assert(await story.evaluate(el=>{
-          const r=el.getBoundingClientRect()
-          return r.top>=0 && r.left>=0 && r.right<=innerWidth &&
-            r.bottom<document.querySelector('#pickup').getBoundingClientRect().top
-        }))
+          const r=el.getBoundingClientRect(),pickup=document.querySelector('#pickup').getBoundingClientRect()
+          return r.bottom<pickup.top && [r,pickup].every(a=>a.top>=0 && a.left>=0 && a.right<=innerWidth &&
+            [...document.querySelectorAll('#paddles button')].every(button=>{
+              const b=button.getBoundingClientRect()
+              return a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top
+            }))
+        }),'Passenger story and pickup clear the controls at '+width)
       }
       const before=await touch.locator('#balance').textContent()
       await pickup.tap()
@@ -1721,6 +1725,7 @@ try{
   await page.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
   await page.goto(server.resolvedUrls.local[0])
   await page.locator('#newGame').click()
+  await page.locator('#welcome button').click()
   await page.waitForTimeout(1000)
   assert.deepEqual(errors,[])
   const shot=async name=>page.screenshot({path:name+'.png'})
@@ -1728,6 +1733,7 @@ try{
   await shot('board')
   const startArrow=await page.locator('#minimap .player').getAttribute('transform')
   assert.equal(await page.locator('#steering').inputValue(),'standard')
+  assert(await page.locator('[data-drive=forward]').isHidden())
   await page.setViewportSize({width:900,height:540})
   assert.match(await page.locator('aside').innerText(),/A\/D - turn · Shift \+ W\/S - acceleration/)
   assert(await page.locator('aside').evaluate(el=>{
@@ -1858,6 +1864,7 @@ try{
   await page.context().setOffline(true)
   await page.goto(new URL('./SUP-Taxi.html',import.meta.url).href)
   await page.locator('#newGame').click()
+  await page.locator('#welcome button').click()
   await page.locator('#pause').click()
   await shot('Molos-Stage-2')
   assert(await page.locator('#resume').isVisible())
@@ -1869,6 +1876,7 @@ try{
   await phone.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
   await phone.goto(server.resolvedUrls.local[0])
   await phone.locator('#newGame').tap({timeout:30000})
+  await phone.locator('#welcome button').tap()
   assert.equal(await phone.locator('#steering').inputValue(),'standard')
   await phone.locator('#openControls').tap()
   await phone.locator('#steering').selectOption('realistic')
@@ -1877,17 +1885,27 @@ try{
   // hover-capable mouse by making any-hover:none false in the media rules.
   await phone.setViewportSize({width:1024,height:768})
   const backPad=phone.locator('[data-back=left]')
+  const forward=phone.getByRole('button',{name:'Forward',exact:true})
+  const backward=phone.getByRole('button',{name:'Backward',exact:true})
+  assert(await forward.isVisible() && await backward.isVisible())
   assert(await backPad.isVisible(),'wide touch-only tablet needs reverse')
   const style=phone.locator('style').first()
   const original=await style.textContent()
   await style.evaluate(el=>el.textContent=el.textContent.replaceAll('(any-hover:none)','(any-hover:hover)'))
   assert(await backPad.isHidden(),'hybrid tablet with mouse should use desktop controls')
+  assert(await forward.isHidden() && await backward.isHidden())
   assert(await phone.locator('aside').isVisible())
   await phone.setViewportSize({width:390,height:844})
   assert(await backPad.isVisible(),'narrow screens always offer touch controls')
   await style.evaluate((el,text)=>el.textContent=text,original)
-  for(const [width,height] of [[320,568],[480,320],[568,320],[844,390]]){
+  for(const [width,height] of [[320,568],[390,844],[480,320],[568,320],[640,320],[844,390],[950,340]]){
     await phone.setViewportSize({width,height})
+    assert(await phone.evaluate(()=>{
+      const box=id=>document.getElementById(id).getBoundingClientRect()
+      const wind=box('weather'),stamina=box('drink')
+      return wind.left===box('minimap').left && stamina.right===box('station').right &&
+        wind.top===stamina.top && wind.bottom===stamina.bottom
+    }),'Wind and stamina must share a row and align with the controls above at '+width)
     assert(await phone.locator('#minimap').evaluate(map=>{
       const bounds=map.getBoundingClientRect()
       const labels=[...map.querySelectorAll('text')].map(el=>el.getBoundingClientRect())
@@ -1895,7 +1913,9 @@ try{
         labels.slice(i+1).every(b=>a.right<b.left || b.right<a.left || a.bottom<b.top || b.bottom<a.top))
     }),'Minimap labels overlap or extend off the map at '+width)
     assert(await phone.evaluate(()=>{
-      const boxes=[...document.querySelectorAll('header,#telemetry,#minimap,#weather,#station,#drink,.pad,[data-back]')]
+      const buttons=[...document.querySelectorAll('#paddles button')]
+      if(buttons.some(b=>b.offsetHeight<44 || b.offsetWidth<44 || b.scrollWidth>b.clientWidth))return false
+      const boxes=[...document.querySelectorAll('header,#telemetry,#minimap,#weather,#station,#drink,#paddles button')]
         .map(el=>el.getBoundingClientRect())
       return boxes.every((a,i)=>a.left>=0 && a.right<=innerWidth && a.top>=0 && a.bottom<=innerHeight &&
         boxes.slice(i+1).every(b=>a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top))
@@ -1911,13 +1931,15 @@ try{
       return r.width>=44 && r.height>=44 && el.contains(document.elementFromPoint(r.x+22,r.y+22))
     }))
     await pause.tap()
+    assert(await forward.isDisabled() && await backward.isDisabled())
     await phone.locator('#resume').tap()
+    assert(await forward.isEnabled() && await backward.isEnabled())
     const checkMap=async()=>{
       assert(await map.isVisible())
       assert(await map.evaluate(el=>{
         const m=el.getBoundingClientRect()
         return m.left>=0 && m.right<=innerWidth && m.bottom<=innerHeight &&
-          [...document.querySelectorAll('.pad,[data-back],#station,#pickup,#auto,#fastForward div')].every(other=>{
+          [...document.querySelectorAll('#paddles button,#station,#pickup,#auto,#fastForward div')].every(other=>{
             const b=other.getBoundingClientRect()
             return !b.width || b.left>=m.right || b.right<=m.left || b.top>=m.bottom || b.bottom<=m.top
           })
@@ -2001,6 +2023,7 @@ try{
     await phone.locator('#pickup').tap()
     await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('Boarding'))
     assert(await left.isDisabled())
+    assert(await forward.isDisabled() && await backward.isDisabled())
     await phone.waitForFunction(()=>document.querySelector('#goal').textContent.includes('West pier'),null,{timeout:30000})
     const auto=phone.locator('#auto')
     assert(await auto.isVisible())
@@ -2008,6 +2031,7 @@ try{
     await auto.tap()
     await phone.waitForFunction(()=>document.querySelector('canvas').dataset.blade!=='dry')
     assert(await left.isDisabled())
+    assert(await forward.isDisabled() && await backward.isDisabled())
     await phone.waitForFunction(()=>document.querySelector('#fastForward span').textContent==='6×',null,{timeout:30000})
     assert.equal((await phone.locator('#fastForward div').textContent()).trim(),'FAST FORWARD6×')
     assert(parseFloat(await phone.locator('output').textContent())<=4.5)
@@ -2083,6 +2107,46 @@ try{
     assert.deepEqual(await phone.evaluate(()=>window.hits),['left','left'])
     await resetAndContinue(phone)
   }
+  const point=async(button,id)=>button.evaluate((el,id)=>{
+    const r=el.getBoundingClientRect()
+    return {x:r.x+r.width/2,y:r.y+r.height/2,id}
+  },id)
+  const send=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const heading=()=>phone.locator('#minimap .player').evaluate(el=>parseFloat(el.getAttribute('transform').split('rotate(')[1]))
+  for(const [width,height,mode] of [[390,844,'standard'],[568,320,'realistic']]){
+    await phone.setViewportSize({width,height})
+    await phone.locator('#openControls').tap()
+    await phone.locator('#steering').selectOption(mode)
+    await phone.keyboard.press('Escape')
+    await phone.waitForFunction(()=>!document.querySelector('[data-drive]').disabled)
+    const up=await point(forward,1),down=await point(backward,1)
+    const left=await point(phone.locator('[data-stroke=left]'),2)
+    const start=await heading()
+    await send('touchStart',up)
+    await phone.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>1)
+    assert(await forward.evaluate(el=>el.classList.contains('held')))
+    assert.equal(await heading(),start)
+    await send('touchEnd')
+    await send('touchStart',down)
+    await phone.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)<-1)
+    assert.equal(await heading(),start)
+    await send('touchStart',down,left)
+    await phone.waitForFunction(()=>document.querySelectorAll('#paddles .held').length===2)
+    await phone.waitForFunction(a=>parseFloat(document.querySelector('.player').getAttribute('transform').split('rotate(')[1])<a-1,start)
+    assert(parseFloat(await phone.locator('output').textContent())<0)
+    await send('touchCancel')
+    assert.equal(await phone.locator('#paddles .held').count(),0)
+    await resetAndContinue(phone)
+    await send('touchStart',up,left)
+    await phone.waitForFunction(([a,sign])=>{
+      const current=parseFloat(document.querySelector('.player').getAttribute('transform').split('rotate(')[1])
+      return (current-a)*sign>1 && parseFloat(document.querySelector('output').textContent)>0
+    },[start,mode==='standard'?-1:1])
+    await phone.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    assert.equal(await phone.locator('#paddles .held').count(),0)
+    await send('touchEnd')
+    await resetAndContinue(phone)
+  }
   assert.deepEqual(errors,[])
-  console.log('Portrait and landscape touch checks passed')
+  console.log('Portrait and landscape touch checks, one-thumb travel and steering passed')
 }finally{await browser.close();server.httpServer.close()}

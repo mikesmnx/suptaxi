@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SUP Taxi · Molos</title>
+<title>SUP Taxi · Limassol</title>
 <link rel="icon" type="image/svg+xml" href="/assets/paddle-v1.svg">
 <meta name="description" content="Paddle the Limassol waterfront, pick up passengers and earn fares in SUP Taxi, a 3D paddleboard game you can play in your browser.">
 <meta property="og:title" content="SUP Taxi · Limassol">
-<meta property="og:description" content="Run a paddleboard taxi along the Limassol waterfront. Pick up passengers, ride the waves and dock at the piers of Molos.">
+<meta property="og:description" content="Run a paddleboard taxi along the Limassol waterfront. Pick up passengers and take them to the beach, a yacht or a dolphin lookout.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://suptaxi.summonsense.com/">
-<meta property="og:image" content="https://suptaxi.summonsense.com/assets/sup-taxi-v1.png">
+<meta property="og:image" content="https://suptaxi.summonsense.com/assets/sup-taxi-v2.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -49,11 +49,15 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 #pause[aria-label="Pause"] .play,#pause[aria-label="Resume"] .bars{display:none}
 #reset{background:#ffffff1a;color:#ffda80}
 #pausePanel:not([hidden]){position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:16px;padding:6px 6px 6px 22px;letter-spacing:2px;background:#08263df5;border-radius:32px;border:1px solid #ffffff59;box-shadow:0 6px 24px #00213f55}
-#resume,#confirmReset{min-height:44px;background:#ffca53;color:#102f45;font-size:14px;font-weight:700}
-#resetPrompt{width:min(360px,92vw);padding:20px;background:#08263dfc;color:white;border:1px solid #ffffff59;border-radius:22px}
-#resetPrompt::backdrop{background:#02183180}
-#resetPrompt h2{margin:0;font-size:19px}
-#resetPrompt p{line-height:1.5;font-weight:400}
+#resume,#confirmReset,#welcome button{min-height:44px;background:#ffca53;color:#102f45;font-size:14px;font-weight:700}
+#resetPrompt,#welcome{width:min(360px,92vw);padding:20px;background:#08263dfc;color:white;border:1px solid #ffffff59;border-radius:22px}
+#resetPrompt::backdrop,#welcome::backdrop{background:#02183180}
+#resetPrompt h2,#welcome h2{margin:0;font-size:19px}
+#resetPrompt p,#welcome p{line-height:1.5;font-weight:400}
+#welcome{width:min(390px,92vw);text-align:center;text-wrap:pretty;font-size:15px}
+#welcome h2{font-size:23px;color:#83f0dc}
+#welcome strong{color:#ffda80}
+#welcome button{width:100%;font-size:16px}
 #resetPrompt form{display:flex;justify-content:flex-end;gap:12px}
 .pad{bottom:22px;gap:9px;padding:12px 18px;min-height:60px;touch-action:none;-webkit-touch-callout:none}
 .pad svg{width:26px;height:34px;fill:#ffca53}
@@ -69,8 +73,6 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
   header{top:10px;left:10px;padding:10px 12px;font-size:12px;gap:6px}
   #telemetry{top:10px;right:10px;padding-left:9px;font-size:12px;gap:3px}
-  .pad{bottom:max(16px,env(safe-area-inset-bottom));padding:10px 13px;font-size:14px}
-  [data-stroke=left]{left:10px}[data-stroke=right]{right:10px}
   .pad small{display:none}
   aside{display:none}
 }
@@ -93,14 +95,42 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 @media(max-height:500px) and (max-width:700px){
   header{font-size:10px;padding:8px}
 }
-[data-back]{display:none}
+#paddles{display:contents}
+[data-back],[data-drive]{display:none}
 @media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
-  [data-back]{display:block;position:fixed;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 68px);height:44px;min-width:68px;background:#08263de8;border:1px solid #ffffff59;color:#ffda80;touch-action:none;-webkit-touch-callout:none}
-  [data-back=left]{left:10px}[data-back=right]{right:10px}
-  [data-back]:active{background:#ffca53;color:#102f45}
-  [data-back]:disabled{opacity:.55}
+  body{
+    --drive-width:clamp(104px,32vw,134px);--turn-width:clamp(78px,22vw,94px);
+    --pad-left:max(10px,env(safe-area-inset-left));--pad-right:max(10px,env(safe-area-inset-right));
+    --pad-bottom:max(16px,env(safe-area-inset-bottom));--pad-gap:8px;
+  }
+  #paddles{position:fixed;bottom:var(--pad-bottom);left:var(--pad-left);right:var(--pad-right);display:grid;
+    grid-template-columns:var(--drive-width) 1fr repeat(2,var(--turn-width));grid-template-rows:48px 58px;
+    grid-template-areas:"forward . backLeft backRight" "backward . left right";gap:var(--pad-gap);pointer-events:none}
+  #paddles button{position:static;display:flex;align-items:center;justify-content:center;gap:5px;min-height:0;
+    padding:0;border-radius:20px;touch-action:none;pointer-events:auto;-webkit-touch-callout:none;white-space:nowrap}
+  #paddles .pad{flex-direction:column;font-size:12px;gap:2px}
+  .pad svg{height:24px;width:20px}
+  [data-stroke=left]{grid-area:left}
+  [data-stroke=right]{grid-area:right}
+  [data-back=left]{grid-area:backLeft}
+  [data-back=right]{grid-area:backRight}
+  [data-back],[data-drive]{background:#08263df2;border:1px solid #ffffff59;box-shadow:0 3px 14px #002b4733}
+  [data-back]{font-size:12px;color:#ffda80}
+  [data-drive]{font-size:14px;font-weight:700}
+  [data-drive] svg{width:17px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  [data-drive=forward]{grid-area:forward;background:#83f0dc;color:#08263d}
+  [data-drive=backward]{grid-area:backward;border-color:#83f0dc}
+  [data-drive=backward] svg{transform:rotate(180deg);color:#83f0dc}
+  [data-back]:active,[data-drive].held{background:#ffca53;border-color:#ffca53;color:#102f45;transform:translateY(2px)}
+  [data-drive].held svg{color:inherit}
+  [data-back]:disabled,[data-drive]:disabled{opacity:.55}
 }
-@media(max-height:500px) and (min-width:570px){[data-back]{bottom:105px}}
+@media(min-width:461px) and (max-width:629px) and (max-height:500px),(min-width:461px) and (max-height:345px){
+  body{--drive-width:92px;--turn-width:66px;--pad-gap:6px;--pad-bottom:max(10px,env(safe-area-inset-bottom))}
+  #paddles{grid-template-rows:46px 52px}
+  #paddles button{font-size:11px;gap:2px;border-radius:16px}
+  [data-drive] svg{width:15px}
+}
 #waypoint{position:fixed;top:0;left:0;width:36px;height:36px;pointer-events:none;filter:drop-shadow(0 2px 3px #502300aa)}
 #waypoint[hidden]{display:none}
 :is(#pickup,#auto){position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#ffca53;color:#08263d;box-shadow:0 3px 14px #002b4755;min-height:46px;font-size:15px;white-space:nowrap}
@@ -149,8 +179,34 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
   #story::before{font-size:35px;left:9px}
   #receipt{padding:5px 12px;line-height:1.25}
 }
-@media(max-height:365px) and (min-width:461px){
-  #fareNotes:has(#story:not([hidden])) #receipt{position:absolute;bottom:calc(100dvh - 174px);padding:4px 8px;font-size:11px}
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
+  :is(#pickup,#auto,#fareNotes){bottom:calc(var(--pad-bottom) + 126px)}
+  @media(min-width:461px) and (max-height:500px){
+    body{--drive-edge:calc(var(--pad-left) + var(--drive-width) + var(--pad-gap));--turn-edge:calc(var(--pad-right) + 2 * (var(--turn-width) + var(--pad-gap)))}
+    :is(#pickup,#auto,#fareNotes){bottom:var(--pad-bottom);left:var(--drive-edge);right:var(--turn-edge);
+      margin-inline:auto;transform:none;width:fit-content;max-width:calc(100vw - var(--drive-edge) - var(--turn-edge))}
+    #fareNotes{width:346px}
+    :is(#pickup,#auto){font-size:13px;white-space:normal;text-wrap:balance;padding:5px 9px}
+  }
+  @media(min-width:461px) and (max-height:400px){
+    /* A payout can still be visible when the next passenger starts speaking. */
+    #fareNotes:has(#story:not([hidden])) #receipt{position:fixed;top:57px;left:var(--map-edge,214px);right:136px;
+      margin:auto;width:fit-content;max-width:calc(100vw - var(--map-edge,214px) - 136px);font-size:11px;line-height:1.15;padding:5px 8px;border-radius:14px}
+  }
+  @media(max-width:730px){body{--map-edge:196px}}
+  @media(max-height:345px){body{--map-edge:178px}}
+  @media(max-width:460px) and (max-height:640px){
+    #fareNotes{gap:5px}
+    #pickup:not([hidden]) ~ #fareNotes{margin-bottom:54px}
+    #receipt{padding:6px 10px;font-size:11px;line-height:1.2}
+    #story{padding-block:8px}
+  }
+  @media(min-width:461px) and (max-width:569px) and (max-height:500px){
+    :is(#pickup,#auto,#story){font-size:12px}
+    #story{padding:6px 9px 6px 23px;line-height:1.2}
+    #story::before{font-size:25px;left:6px}
+    #pickup:not([hidden]) ~ #fareNotes{margin-bottom:54px}
+  }
 }
 #mapPanel{position:fixed;left:12px;top:76px;display:grid;justify-items:start;gap:8px;pointer-events:none}
 #mapPanel>*{pointer-events:auto}
@@ -180,7 +236,7 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
   #fastForward div{left:calc(50% + 28px);grid-template-columns:auto 38px}
   #fastForward div svg{display:none}
 }
-@media(min-width:461px) and (max-width:629px) and (max-height:345px){
+@media(min-width:461px) and (max-height:345px){
   #mapPanel{top:54px;gap:5px}
   #minimap{width:160px}
 }
@@ -264,16 +320,19 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 #drink i::before{content:'';display:block;height:100%;width:var(--level);background:var(--energy);border-radius:5px}
 #drink.low{--energy:#ff9b54}
 #openShop:not([hidden])~#drink{top:180px}
-@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
-  #drink{top:109px;right:10px;width:112px}
-  #openShop:not([hidden])~#drink{top:160px}
-}
 @media(max-height:500px) and (min-width:461px){
   #openShop{top:58px;right:140px}
   #drink,#openShop:not([hidden])~#drink{top:108px;right:10px}
 }
-@media(max-height:365px) and (min-width:540px){
-  #drink,#openShop:not([hidden])~#drink{right:86px}
+@media(max-width:850px),(hover:none) and (pointer:coarse) and (any-hover:none){
+  /* Let the map determine the top of both status panels, even when collapsed. */
+  #mapPanel{right:10px;grid-template-columns:1fr auto;align-items:start}
+  #minimap{grid-column:1/-1}
+  #weather{grid-area:2/1}
+  #drink{position:static;grid-area:2/2;width:112px;height:48px}
+  @media(max-width:460px),(min-height:501px){
+    #mapPanel:has(#openShop:not([hidden])){grid-template-rows:minmax(92px,auto) auto}
+  }
 }
 #arrival{position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto;width:min(370px,94vw);max-width:94vw;padding:14px;border:1px solid #ffffff59;background:#08263df5;box-shadow:0 6px 24px #00213f55;color:white;border-radius:22px}
 #arrival::backdrop{background:linear-gradient(transparent 45%,#0218315c)}
@@ -285,7 +344,7 @@ output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
 #arrival div button+button{background:#83f0dc}
 #arrival svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #arrival div button:active{transform:translateY(2px)}
-body:has(#arrival[open]) :is(.pad,[data-back],aside,#minimap,#drink,#waypoint,#station,#openShop,#auto,#telemetry,header){display:none}
+body:has(#arrival[open]) :is(#paddles,aside,#minimap,#drink,#waypoint,#station,#openShop,#auto,#telemetry,header){display:none}
 @media(max-height:460px){
   #arrival{padding:9px 63px 9px 12px;bottom:7px}
   #arrival h2{display:none}
@@ -298,13 +357,7 @@ body:has(#arrival[open]) :is(.pad,[data-back],aside,#minimap,#drink,#waypoint,#s
 #speakerControls:not([hidden]){display:flex}
 body:has(dialog[open]) #weather{display:none}
 @media(max-width:730px) and (min-height:501px){
-  #fastForward:not([hidden])~#mapPanel #weather{position:fixed;left:10px;top:232px}
-}
-@media(max-height:370px),(max-width:569px) and (max-height:400px){
-  #weather{margin-left:92px}
-}
-@media(min-width:461px) and (max-width:629px) and (max-height:345px){
-  #weather{margin-left:74px}
+  #fastForward:not([hidden])~#mapPanel{grid-template-rows:164px auto}
 }
 #openSound{color:#83f0dc}
 #openSound svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -458,6 +511,12 @@ body.launching canvas{visibility:hidden}
     <button id="nextSong" aria-label="Next track" title="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16l12-8Zm13 0h3v16h-3Z"/></svg></button>
   </span>
 </div>
+<button id="openShop" hidden aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7H17L18 18H2Z M7 9V5a3 3 0 0 1 6 0v4"/></svg>Shop</button>
+<button id="drink" disabled aria-keyshortcuts="F" title="Drink water (+40 stamina) · F">
+  <span><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M8 0 0 11h6L5 18l9-11H8z"/></svg><b id="stamina"></b></span>
+  <span><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0C6 3 1 8 1 11a6 6 0 0 0 12 0C13 8 8 3 7 0"/></svg><b id="bottles"></b></span>
+  <i></i>
+</button>
 </div>
 <dialog id="sound" aria-labelledby="soundTitle">
   <form method="dialog"><h2 id="soundTitle">Sound</h2><button type="button" id="mute">Mute all</button><button aria-label="Close sound settings">×</button></form>
@@ -468,8 +527,7 @@ body.launching canvas{visibility:hidden}
   <p id="soundError" role="status" hidden>Audio unavailable. Reload to try again.</p>
 </dialog>
 <button id="pickup" hidden aria-keyshortcuts="E" aria-describedby="story">Pick up · E</button>
-<button id="station" hidden aria-pressed="false" title="Free Auto return to the taxi station">Auto to station</button>
-<button id="openShop" hidden aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7H17L18 18H2Z M7 9V5a3 3 0 0 1 6 0v4"/></svg>Shop</button>
+<button id="station" hidden aria-pressed="false" title="Free ride to the taxi station and shop">Visit shop</button>
 <dialog id="arrival" aria-labelledby="arrivalTitle">
   <h2 id="arrivalTitle">Taxi station</h2>
   <form method="dialog"><button aria-label="Close station">×</button></form>
@@ -516,13 +574,14 @@ body.launching canvas{visibility:hidden}
   <div id="orderList"></div>
   <button id="cancelOrder" hidden>Cancel current order</button>
 </dialog>
-<button id="drink" disabled aria-keyshortcuts="F" title="Drink water (+40 stamina) · F">
-  <span><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M8 0 0 11h6L5 18l9-11H8z"/></svg><b id="stamina"></b></span>
-  <span><svg viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0C6 3 1 8 1 11a6 6 0 0 0 12 0C13 8 8 3 7 0"/></svg><b id="bottles"></b></span>
-  <i></i>
-</button>
 <button id="auto" hidden aria-pressed="false"><strong>Auto</strong><small></small></button>
 <div id="pausePanel" hidden><strong role="status">PAUSED</strong><button id="resume">Resume</button></div>
+<dialog id="welcome" aria-labelledby="welcomeTitle" aria-describedby="welcomeIntro welcomePickup">
+  <h2 id="welcomeTitle">Welcome aboard!</h2>
+  <p id="welcomeIntro">Give passengers a lift on your paddleboard along the Limassol waterfront and earn a fare for each ride.</p>
+  <p id="welcomePickup">Follow the <strong>yellow arrow</strong> to East pier, where your first passenger is waiting.</p>
+  <form method="dialog"><button autofocus>Start paddling</button></form>
+</dialog>
 <dialog id="resetPrompt" aria-labelledby="resetTitle" aria-describedby="resetDetail">
   <h2 id="resetTitle">Return to the main menu?</h2>
   <p id="resetDetail">This cancels your current order. Choose Continue to return to East pier with your balance and gear.</p>
@@ -543,21 +602,25 @@ body.launching canvas{visibility:hidden}
       <label>Graphics <select id="quality"><option value="full">High</option><option value="light">Low</option></select></label>
     </div>
     <div>
-      <p><strong>Turn</strong> Tap for one stroke or hold to keep turning. Touch buttons always paddle as you turn.</p>
-      <p><strong>Forward</strong> Hold W or both paddle buttons.</p>
+      <p><strong>Turn</strong> Tap for one stroke or hold to keep turning. On touchscreens, steer with your other thumb as you paddle.</p>
+      <p><strong>Forward</strong> Hold Forward, W or both paddle buttons.</p>
       <p><strong>Fast-forward</strong> Hold Shift with W or S for 3× game time. Each stroke uses twice the usual stamina.</p>
-      <p><strong>Brake and reverse</strong> Hold S or both Back buttons. Use A or D with S, or tap Back on one side, to steer.</p>
+      <p><strong>Brake and reverse</strong> Hold Backward, S or both Back buttons. Tap Back on one side for a single backstroke.</p>
       <p><strong id="rideStats"></strong><br>Manual tips reward smooth and fast rides, 5% each.</p>
       <p><strong>Pause</strong> Press P or tap the pause icon next to your balance.</p>
     </div>
   </section>
 </dialog>
+<div id="paddles" role="group" aria-label="Paddle controls">
+<button data-drive="forward"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 21V3M3 10l7-7 7 7"/></svg>Forward</button>
+<button data-drive="backward"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 21V3M3 10l7-7 7 7"/></svg>Backward</button>
 <button class="pad" data-stroke="left" aria-label="Left stroke" aria-keyshortcuts="A ArrowLeft">
 <svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
 <span><b>Left</b><small>A  /  ←</small></span></button>
 <button class="pad" data-stroke="right" aria-label="Right stroke" aria-keyshortcuts="D ArrowRight">
 <svg viewBox="0 0 26 34" aria-hidden="true"><path d="M17 1l8 5-1.6 2.5-2.7-1.7L12 21l.1 4.2-4.9 8.2Q2 33 0 29l4.8-8.1L9.4 19 18 5.2l-2.6-1.6Z"/></svg>
 <span><b>Right</b><small>D  /  →</small></span></button>
-<button data-back="left" aria-label="Left backstroke">↓ Back</button>
-<button data-back="right" aria-label="Right backstroke">↓ Back</button>
+<button data-back="left" aria-label="Left backstroke">↙ Back</button>
+<button data-back="right" aria-label="Right backstroke">Back ↘</button>
+</div>
 <script type="module" src="/src/main.ts"></script></body></html>

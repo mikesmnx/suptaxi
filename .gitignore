@@ -3,4 +3,4 @@ node_modules/
 dist/
 *.png
 !docs/*.png
-!public/assets/sup-taxi-v1.png
+!public/assets/sup-taxi-v2.png

@@ -65,6 +65,7 @@ try{
   await page.context().setOffline(true)
   await page.goto(pathToFileURL('SUP-Taxi.html').href)
   await page.locator('#newGame').tap()
+  await page.locator('#welcome button').tap()
   const settings=page.locator('#openSound'),play=page.locator('#playMusic')
   const close=page.locator('#sound form button:last-child')
   await settings.tap()
@@ -118,7 +119,7 @@ try{
     assert(await page.locator('#speakerControls').evaluate(el=>{
       const r=el.getBoundingClientRect()
       return r.width>=88 && r.height>=44 && r.left>=0 && r.right<=innerWidth &&
-        [...document.querySelectorAll('.pad,[data-back],#drink,#station,#minimap,#story')].every(button=>{
+        [...document.querySelectorAll('#paddles button,#drink,#station,#minimap,#story')].every(button=>{
           const b=button.getBoundingClientRect()
           return b.left>=r.right || b.right<=r.left || b.top>=r.bottom || b.bottom<=r.top
         })

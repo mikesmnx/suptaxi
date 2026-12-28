@@ -1,10 +1,12 @@
 # Paddling around Molos
 
-Choose **New Game** to start with €10 and two water bottles. This immediately replaces any saved progress. **Continue** restores your balance, completed trips, remaining supplies and upgrades. **Sound** toggles the master mute while keeping your individual volume levels. The game clock starts when you enter the bay.
+Choose **New Game** to start with €10 and two water bottles. This immediately replaces any saved progress. On the welcome screen, select **Start paddling** to start the clock and follow the yellow arrow to your first passenger. **Continue** skips the welcome screen and restores your balance, completed trips, remaining supplies and upgrades. **Sound** toggles the master mute while keeping your individual volume levels.
 
 Open **?** next to Reset for controls and settings. **Standard** is the default. Use A / ← to turn left and D / → to turn right. From rest, these keys turn the board in place. If you’re coasting, they steer without adding speed. Hold W or S to paddle while turning. The touch buttons paddle as they turn. Your steering choice is saved on this device when browser storage is available.
 
 Choose **Graphics → Low** on the main menu or in **? → Graphics** to reduce phone GPU load. Low caps rendering at one pixel per CSS pixel, uses half-resolution reflections and smaller shadows. **High** restores the original detail. The browser remembers this setting.
+
+On a phone, hold **Forward** with your left thumb to paddle straight. Hold **Backward** to brake and then reverse. Use your right thumb to steer while moving. Lift both thumbs to coast after the current stroke.
 
 The table describes Standard steering. In both modes a backstroke turns the nose toward the paddle side.
 
@@ -12,9 +14,9 @@ The table describes Standard steering. In both modes a backstroke turns the nose
 | --- | --- | --- |
 | Turn left | Tap or hold **Turn left** | A or Left Arrow |
 | Turn right | Tap or hold **Turn right** | D or Right Arrow |
-| Go straight | Hold both buttons | Hold W |
-| Brake and reverse | Hold both **↓ Back** buttons | Hold S |
-| Directional backstroke | Tap **↓ Back** on one side, or hold to repeat | Hold S and tap or hold A or D |
+| Go straight | Hold **Forward** or both paddle buttons | Hold W |
+| Brake and reverse | Hold **Backward** or both **Back** buttons | Hold S |
+| Directional backstroke | Tap **Back** on one side, or hold to repeat | Hold S and tap or hold A or D |
 | Manual fast-forward | — | Hold Shift with W or S |
 | Coast | Lift both thumbs | Release the keys |
 
@@ -40,7 +42,7 @@ All Auto modes **fast-forward game time** from 1× to 6× over five real seconds
 
 The striped beacon beside **West pier** marks the Old Port end of the route. Stay on the bay side of the orange buoys. The amber dashed line on the minimap shows this limit. At **Bay pier**, use the longer of the two jetties for pickups. To reach **Beach**, pass through the gap between the rock barriers on either side of the jetty and turn inside the turquoise cove. Beach to West is the longest fare.
 
-**Auto to station** is free when the board is empty. Follow the taxi station marker on the minimap or tap the button to return automatically. The paddler stops between the two moorings. Tap **Take over** to interrupt the return and regain pickup controls.
+**Visit shop** is free when the board is empty. Follow the taxi station marker on the minimap or tap the button to return automatically. The paddler stops between the two moorings. Tap **Take over** to interrupt the return and regain pickup controls.
 
 The other two **station paddlers** take turns carrying their own passengers. A turquoise dot on the minimap tracks the active taxi. The first paddler gets up after 18 game seconds. The next waits 35 game seconds after the previous paddler sits down. Trips continue offscreen and speed up with Auto. Pause and station menus stop them. Your orders and earnings stay separate. **Reset** returns both paddlers to their seats.
 
@@ -62,7 +64,7 @@ The **Effects** slider controls paddle strokes, drinking, purchases, fare payout
 
 **View orders** appears when you slow to 0.5 m/s or less within 3.25 metres of the station berth. The list pauses paddling and sorts offers by distance to pickup. Each row shows the pickup and destination, the distance to the passenger, the trip length and the full fare. Tap a row to reserve it. Close the list with × or Escape to keep your current selection.
 
-Use **Change order** at the station to switch or cancel. Paddle to the highlighted pickup and tap the boarding prompt or press **E**. The marker stays on the reserved pier until you board or select **Cancel order**. Canceling is free and restores nearby pickups and **Auto to station**.
+Use **Change order** at the station to switch or cancel. Paddle to the highlighted pickup and tap the boarding prompt or press **E**. The marker stays on the reserved pier until you board or select **Cancel order**. Canceling is free and restores nearby pickups and **Visit shop**.
 
 **Auto to pickup** is free with a reserved order. Paddle yourself or tap the button to travel to the highlighted pier. **Take over** lets you steer, and you can restart Auto for free. Canceling the order also stops pickup Auto. At the pier the board stops and waits for you to confirm boarding. The pickup leg never reduces the fare.
 
@@ -78,7 +80,7 @@ At any destination, approach the yellow marker from open water. Slow to 0.5 m/s 
 
 The prototype keeps a two-metre turning clearance for the board. The collision check covers land, both platforms and the mapped walkways.
 
-The splash follows the blade through the pull. Hold W or both touch buttons to paddle straight in sets of three left strokes and three right strokes. A backstroke brakes forward motion or moves you backward from rest. Pause freezes the current stroke. Resume finishes it, then you can hold again to keep paddling.
+The splash follows the blade through the pull. Hold W or **Forward** to paddle straight in sets of three left strokes and three right strokes. A backstroke brakes forward motion or moves you backward from rest. Pause freezes the current stroke. Resume finishes it, then you can hold again to keep paddling.
 
 
 
