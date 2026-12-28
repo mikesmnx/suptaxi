@@ -4,7 +4,8 @@
 set -euo pipefail
 site=/var/www/suptaxi.summonsense.com
 home=/var/lib/suptaxi
-account=suptaxi-deploy
+account=${1:?Pass the dedicated deployment username as the first argument}
+[[ $account =~ ^[a-z_][a-z0-9_-]{0,30}$ ]]
 [[ $EUID == 0 && $(readlink "$site/current") == releases/preview ]]
 [[ -f "$site/releases/preview/index.html" && ! -e "$site/releases/current" ]]
 [[ ! -e "$home" && ! -e /usr/local/bin/suptaxi-publish ]]

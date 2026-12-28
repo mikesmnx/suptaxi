@@ -41,21 +41,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-      - name: Publish to the Droplet
+      - name: Publish over SSH
         env:
           DEPLOY_KEY: ${{ secrets.SUPTAXI_DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.SUPTAXI_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.SUPTAXI_DEPLOY_USER }}
+          HOST_KEY: ${{ secrets.SUPTAXI_HOST_KEY }}
         run: |
           set -euo pipefail
+          : "${DEPLOY_KEY:?Missing deployment key}" "${DEPLOY_HOST:?Missing SSH host}"
+          : "${DEPLOY_USER:?Missing SSH user}" "${HOST_KEY:?Missing pinned host key}"
           keys=$(mktemp -d)
           trap 'rm -f "$keys/id" "$keys/hosts"; rmdir "$keys"' EXIT
           umask 077
           printf '%s\n' "$DEPLOY_KEY" > "$keys/id"
           unset DEPLOY_KEY
-          echo '167.99.102.215 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICbfue4QQJhrzzIpbY/3h+vpNOuBaVAxHMSYt3oca9BD' > "$keys/hosts"
+          printf '%s %s\n' "$DEPLOY_HOST" "$HOST_KEY" > "$keys/hosts"
+          unset HOST_KEY
           checksum=$(sha256sum site.tar | cut -d' ' -f1)
           ssh -T -i "$keys/id" -o IdentitiesOnly=yes -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keys/hosts" \
-            -o ConnectTimeout=15 suptaxi-deploy@167.99.102.215 \
+            -o ConnectTimeout=15 -l "$DEPLOY_USER" -- "$DEPLOY_HOST" \
             "publish $GITHUB_SHA $checksum" < site.tar
       - name: Verify the live HTML and JavaScript over HTTPS
         run: |

@@ -1,4 +1,5 @@
 node_modules/
+.tmp/
 dist/
 *.png
 !docs/*.png
