@@ -1,6 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>SUP Taxi · Molos</title>
+<title>SUP Taxi · Molos</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzA4MjYzZCIvPgogIDxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmRmNyIgc3Ryb2tlLXdpZHRoPSI0IiBkPSJNNiA2djhhMTAgOSAwIDAgMCAyMCAwVjYiLz4KICA8cGF0aCBmaWxsPSIjZmZjZTYxIiBkPSJNMTIgM2g4djNoLTIuNXY2cTMgMSAyLjUgNi00IDItOCAwLS41LTUgMi41LTZWNkgxMnoiLz4KICA8cGF0aCBmaWxsPSIjNjRmOGU2IiBkPSJNMyAyNXExMyAzIDI2LTFsLTIgNFExMyAzMSA1IDI4eiIvPgo8L3N2Zz4K">
+<meta name="description" content="Paddle the Limassol waterfront, pick up passengers and earn fares in SUP Taxi, a 3D paddleboard game you can play in your browser.">
+<meta property="og:title" content="SUP Taxi · Limassol">
+<meta property="og:description" content="Run a paddleboard taxi along the Limassol waterfront. Pick up passengers, ride the waves and dock at the piers of Molos.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://suptaxi.summonsense.com/">
+<meta property="og:image" content="https://suptaxi.summonsense.com/assets/sup-taxi-v1.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SUP Taxi logo above the turquoise water and skyline of Limassol, Cyprus.">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#134b61;color:white;font:600 14px system-ui}
 canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -406,12 +417,13 @@ body.launching canvas{visibility:hidden}
   // Installed before the module so a failed bundle request also has a way back.
   window.addEventListener('error',function(event){
     if(!document.body.classList.contains('loading'))return
-    if(event.target!==window && event.target.tagName!=='SCRIPT')return
+    if(event.target!==window && (event.target.tagName!=='SCRIPT' || event.target.type!=='module'))return
     const state=document.getElementById('loadState')
     state.querySelector('span').textContent='Couldn’t load the bay'
     state.querySelector('button').hidden=false
   },true)
 </script>
+
 <canvas aria-label="Molos bay. Drag to orbit and scroll to zoom."></canvas>
 <div id="fastForward" hidden>
   <svg id="trails" aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none"></svg>

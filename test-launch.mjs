@@ -1,10 +1,64 @@
 import assert from 'node:assert/strict'
 import {preview} from 'vite'
 import {chromium} from 'playwright-core'
+import {readFileSync} from 'node:fs'
+
+// Serve the build under the production origin without contacting the live
+// site or sending any analytics. Simulate a tracking blocker on every load.
+async function checkSharing(browser,local){
+  const origin='https://suptaxi.summonsense.com'
+  const page=await browser.newPage({hasTouch:true,viewport:{width:320,height:568}})
+  const external=[],paths=[]
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url())
+    if(url.origin!==origin){
+      external.push(url.href)
+      return route.abort('blockedbyclient')
+    }
+    paths.push(url.pathname)
+    const response=await page.request.get(new URL(url.pathname,local).href)
+    await route.fulfill({response})
+  })
+  const fresh=page.locator('#newGame')
+  const container='https://www.googletagmanager.com/gtm.js?id=GTM-KTZ6SVPN'
+  await page.goto(origin)
+  await fresh.waitFor()
+  assert.deepEqual(external,[container])
+  assert.deepEqual(await page.evaluate(()=>[dataLayer[0][2].analytics_storage,dataLayer[1].event]),['denied','gtm.js'])
+  assert(!paths.includes('/assets/sup-taxi-v1.png'))
+  const meta=await page.locator('meta[property]').evaluateAll(nodes=>Object.fromEntries(nodes.map(el=>[el.getAttribute('property'),el.content])))
+  assert.equal(meta['og:url'],origin+'/')
+  assert.equal(meta['og:type'],'website')
+  assert(meta['og:title'] && meta['og:description'] && meta['og:image:alt'])
+  assert.equal(meta['og:image'],origin+'/assets/sup-taxi-v1.png')
+  assert(await page.locator('meta[name=description]').getAttribute('content'))
+  assert.deepEqual(await page.evaluate(async url=>{
+    const icon=new Image(),card=new Image()
+    icon.src=document.querySelector('link[rel=icon]').href
+    card.src=url
+    await Promise.all([icon.decode(),card.decode()])
+    return [icon.src,card.naturalWidth,card.naturalHeight]
+  },meta['og:image']),[origin+'/assets/paddle-v1.svg',1200,630])
+  assert(await page.locator('#loadState button').evaluate(button=>button.hidden))
+  await fresh.tap()
+  await page.locator('#reset').tap()
+  await fresh.waitFor()
+  assert.deepEqual(external,[container])
+  await page.addInitScript(()=>Object.defineProperty(navigator,'globalPrivacyControl',{value:true}))
+  await page.reload()
+  await fresh.waitFor()
+  assert.deepEqual(external,[container])
+  await page.close()
+  const offline=readFileSync('SUP-Taxi.html','utf8')
+  assert(offline.includes('href="data:image/svg+xml;base64,'))
+  assert(!offline.includes('googletagmanager.com'))
+  console.log('Share metadata, preview, icon, consent, blocked analytics and offline exclusions passed')
+}
 
 const server=await preview({preview:{host:'127.0.0.1',port:0}})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
+  await checkSharing(browser,server.resolvedUrls.local[0])
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:2})
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
@@ -26,6 +80,7 @@ try{
   assert.equal(await credit.getAttribute('href'),'https://www.openstreetmap.org/copyright')
   await page.getByText('Retry',{exact:true}).tap()
   await fresh.waitFor()
+  assert.equal(await page.evaluate(()=>typeof window.dataLayer),'undefined')
   assert(await resume.isDisabled())
   assert.equal(await saved(),null)
   assert(await page.locator('#telemetry').isHidden())

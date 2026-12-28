@@ -62,3 +62,40 @@ Cold Vite production preview loads in fresh browser contexts, before gameplay or
 | Standalone | 8,612,626 | 8,039,410 | 6.7% |
 
 Sharp at effort 5 encoded the original 551,816-byte landscape JPEG as 482,444-byte WebP at quality 90 (39.31 dB RGB PSNR) and 360,058-byte AVIF at quality 75 (40.31 dB). All four variants use AVIF quality 75 at their existing dimensions. All four decoded in Chrome in both hosted and offline tests. Browsers without AVIF support get the CSS gradient.
+
+## Idle shadows and GPU trials (#67)
+
+Run `node profile.mjs --idle` for a stationary player and `node profile.mjs` for motion. Both routes cover nine locations, Calm and Strong wind, and 30 measured frames per location and wind after eight warmups. Each cell below reports a mean over 540 frames. Chrome on Windows used Intel UHD Graphics via ANGLE D3D11. The phone rows emulate a 390 × 844 viewport at DPR 2 on the same GPU. Desktop used 1280 × 720 at DPR 1. Frame intervals include browser scheduling. These tests do not measure phone battery use.
+
+| View | Idle ms | Moving ms | Idle shadow updates/s | Moving shadow updates/s |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop High | 24.54 | 24.78 | 40.76 | 40.35 |
+| Desktop Low | 23.52 | 23.98 | 42.52 | 41.70 |
+| Emulated phone High | 17.32 | 17.16 | 57.75 | 58.28 |
+| Emulated phone Low | 16.67 | 16.79 | 60.00 | 59.56 |
+
+Mean draw calls / triangles per frame, identical across quality settings for each viewport and route
+
+| View | Shadow | Reflection | Main |
+| --- | ---: | ---: | ---: |
+| Desktop idle | 33.44 / 55,242 | 61.89 / 264,459 | 67.81 / 281,546 |
+| Desktop moving | 33.52 / 55,304 | 62.12 / 261,098 | 68.23 / 279,918 |
+| Emulated phone idle | 33.44 / 55,242 | 50.78 / 217,320 | 56.25 / 235,598 |
+| Emulated phone moving | 33.52 / 55,304 | 51.36 / 221,906 | 57.24 / 239,630 |
+
+The map updated once per rendered frame in every run. The board's world matrix changed inside its shadow draw on all 2,160 stationary frames as the board rode the swell. That left zero opportunities to reuse the whole map without stale shadows. Frozen, clean frames already skip rendering.
+
+### Isolated desktop trials
+
+For each quality setting, run the baseline, opaque context and material-side shadows in order and then in reverse. Each number is the mean frame interval in ms for one run of 144 frames across four locations and both winds. Each pair shows the forward and reverse runs. All variants submitted 30 shadow draws and 67,276 shadow triangles per frame on this shorter route.
+
+| View | Baseline | Opaque | Material-side shadows |
+| --- | ---: | ---: | ---: |
+| High moving | 26.62 / 26.50 | 30.79 / 29.52 | 27.78 / 27.43 |
+| High idle | 26.28 / 31.48 | 28.36 / 29.17 | 24.42 / 24.77 |
+| Low moving | 26.04 / 50.23 | 34.95 / 53.35 | 31.02 / 53.01 |
+| Low idle | 25.35 / 44.67 | 31.13 / 50.23 | 23.26 / 47.57 |
+
+The explicit WebGL2 context reported `alpha: false` and kept a transparent reflection clear. It was slower in every moving run. Matching `shadowSide` to the final material's `side` improved High idle intervals but slowed every moving run. Low baseline times drifted substantially, so the Low comparisons alone are inconclusive. Neither experiment demonstrated a consistent improvement across gameplay. The renderer is unchanged.
+
+Separate captures at East, Palm, the yacht and the cafe covered both winds and both qualities. The opaque canvas matched the baseline pixel for pixel in all 16 comparisons. Changing shadow sides changed 15 of 16 frames, with the largest channel difference at the cafe (71/255). Launch and reset worked in all three versions.
