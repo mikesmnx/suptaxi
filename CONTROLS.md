@@ -2,27 +2,27 @@
 
 Choose **New Game** to start with €10 and two water bottles. This immediately replaces any saved progress. **Continue** restores your balance, completed trips, remaining supplies and upgrades. **Sound** toggles the master mute while keeping your individual volume levels. The game clock starts when you enter the bay.
 
-Open **?** next to Reset for controls and settings. **Realistic** (default) labels the paddle side, with a curved arrow showing the turn. **Standard** makes A / ← and the left button turn left, and D / → and the right button turn right. The paddler swaps sides to make these turns. The choice is saved on this device when browser storage is available.
+Open **?** next to Reset for controls and settings. **Standard** is the default. Use A / ← to turn left and D / → to turn right. From rest, these keys turn the board in place. If you’re coasting, they steer without adding speed. Hold W or S to paddle while turning. The touch buttons paddle as they turn. Your steering choice is saved on this device when browser storage is available.
 
 Choose **Graphics → Low** on the main menu or in **? → Graphics** to reduce phone GPU load. Low caps rendering at one pixel per CSS pixel, uses half-resolution reflections and smaller shadows. **High** restores the original detail. The browser remembers this setting.
 
-The table describes Realistic steering. In both modes a backstroke turns the nose toward the paddle side.
+The table describes Standard steering. In both modes a backstroke turns the nose toward the paddle side.
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
-| Turn right | Paddle on the left | A or Left Arrow |
-| Turn left | Paddle on the right | D or Right Arrow |
+| Turn left | Tap or hold **Turn left** | A or Left Arrow |
+| Turn right | Tap or hold **Turn right** | D or Right Arrow |
 | Go straight | Hold both buttons | Hold W |
 | Brake and reverse | Hold both **↓ Back** buttons | Hold S |
-| Directional backstroke | Tap **↓ Back** on one side, or hold to repeat | Hold S and tap A or D for each stroke |
+| Directional backstroke | Tap **↓ Back** on one side, or hold to repeat | Hold S and tap or hold A or D |
 | Manual fast-forward | — | Hold Shift with W or S |
 | Coast | Lift both thumbs | Release the keys |
 
 Hold either Shift key with W or S to run game time at **3×**. You can press the keys in either order. Release Shift to keep paddling at normal time. The speedometer always shows metres per game second. Auto has its own playback speed.
 
-Hold S to slow down and then back away from a pier with alternating strokes. Pressing A or D while holding S makes a single directional backstroke. Release the side key to resume alternating, or release S first to coast after that stroke.
+In **Realistic** mode, A / ← paddles on the left and turns right. D / → paddles on the right and turns left. Each stroke moves you forward. Hold S and tap A or D for a single directional backstroke. Release the side key to resume alternating, or release S first to coast after that stroke.
 
-Tap and release before the blade enters the water for a full turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Steering and straight strokes use the same forward power at equal stamina. Alternating strokes keep a roughly straight course. Each stroke adds speed, up to 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Use the mouse wheel to zoom.
+With Realistic steering or the touch buttons, tap and release before the blade enters the water for a sharp turn. Hold one side for gentler steering. A tap turns 20% more than three held strokes combined. Alternating strokes keep a roughly straight course. Top speed is 4.5 m/s. The chase camera settles behind you after the first stroke. Drag anywhere on the water to orbit. Use the mouse wheel to zoom.
 
 Passengers can board and get off at eight stops. The five shore landings are joined by **Yacht**, **Turtle Stop** and **Dolphin Stop**. Approach the yacht from the stern, where the teak swim platform meets the water. Look for the green sign in the east and tilt the camera down to see turtles swimming underwater over the reef. Watch for jumping dolphins by the blue sign near the western harbour limit.
 
@@ -78,7 +78,7 @@ At any destination, approach the yellow marker from open water. Slow to 0.5 m/s 
 
 The prototype keeps a two-metre turning clearance for the board. The collision check covers land, both platforms and the mapped walkways.
 
-The blade enters the water on the side you press. The board accelerates at the catch, and the splash follows the blade through the pull. Hold W or both touch buttons to paddle straight in sets of three left strokes and three right strokes. A backstroke brakes forward motion or moves you backward from rest. Keep S down and release and press the paddle key again for another backstroke. Pause freezes the current stroke. Resume finishes it, then you can hold again to keep paddling.
+The splash follows the blade through the pull. Hold W or both touch buttons to paddle straight in sets of three left strokes and three right strokes. A backstroke brakes forward motion or moves you backward from rest. Pause freezes the current stroke. Resume finishes it, then you can hold again to keep paddling.
 
 
 

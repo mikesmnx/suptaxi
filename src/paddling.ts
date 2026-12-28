@@ -103,6 +103,9 @@ export class Paddleboard {
   private held=new Map<string,Press>()
   private firstPress?:Press
   private steering=1
+  private standardStroke?:'pivot'|'steer'
+  private turnSide?:Side
+  private turnTap?:Side
   private guided?:AutoStroke
 
   reset(){
@@ -147,6 +150,11 @@ export class Paddleboard {
   press(id:string,side:Press['side']){
     this.hold(id,side,false)
   }
+  // Keep a brief keyboard tap until the next stroke, even between frames.
+  steer(side:Side|undefined){
+    this.turnSide=side
+    if(side)this.turnTap=side
+  }
   private hold(id:string,side:Press['side'],reverse:boolean){
     if(this.held.has(id))return
     const press={side,released:false,reverse}
@@ -174,6 +182,7 @@ export class Paddleboard {
   }
   clear(){
     this.manualFast=false
+    this.turnSide=this.turnTap=undefined
     this.held.clear()
     this.pending.length=0
     this.straightIndex=0
@@ -186,6 +195,7 @@ export class Paddleboard {
         const stroke=pilot(this)
         if(stroke){
           this.guided=stroke
+          this.standardStroke=undefined
           this.previousSide=this.side
           this.side=stroke.side
           this.reverse=stroke.power<0
@@ -196,8 +206,11 @@ export class Paddleboard {
     }
   }
   private tick(){
-    if(this.strokeAge>=cycle && (this.pending.length||this.held.size)){
+    const turn=this.turnTap??this.turnSide
+    if(this.strokeAge>=cycle && (turn||this.pending.length||this.held.size)){
       this.guided=undefined
+      this.turnTap=undefined
+      this.standardStroke=undefined
       this.firstPress=this.pending.shift()
       const tap=this.firstPress?.side
       const held=Array.from(this.held.values())
@@ -206,8 +219,12 @@ export class Paddleboard {
       this.reverse=this.firstPress ? !!this.firstPress.reverse : backing.length>0
       this.previousSide=this.side
       const straightHold=strokes.has('left')===strokes.has('right')
-      this.straight=tap==='both'||(!tap && straightHold)
-      if(this.straight){
+      this.straight=!turn && (tap==='both'||(!tap && straightHold))
+      if(turn){
+        this.standardStroke=this.firstPress || held.length?'steer':'pivot'
+        this.straightIndex=0
+        this.side=this.reverse?turn:turn==='left'?'right':'left'
+      }else if(this.straight){
         if(this.reverse){
           this.side=this.previousSide==='right'?'left':'right'
         }else{
@@ -230,14 +247,16 @@ export class Paddleboard {
       this.strength=.6+.4*Math.min(1,this.stamina/20)
       const power=this.guided?.power ?? (this.reverse ? -1 : this.strength)
       this.onBladeEntry?.(Math.min(power,this.strength))
-      const assisted=this.motor && !this.guided && !this.reverse
+      const assisted=this.motor && !this.guided && !this.reverse && this.standardStroke!=='pivot'
       const cost=this.guided || this.manualFast ? .5 : .25
       this.stamina=Math.max(0,this.stamina-cost*(assisted ? .75 : 1))
     }
     // Keep the tap threshold independent of the side-change animation.
     const threshold=catchTime-(this.side===this.previousSide?0:switchTime)
     if(before<threshold && this.strokeAge>=threshold){
-      this.steering=this.reverse?1:this.firstPress?.released?1.2:1/3
+      // A stationary sweep turns about 25 degrees. Use a smaller arc under way.
+      if(this.standardStroke)this.steering=this.standardStroke==='pivot'?1.7:1
+      else this.steering=this.reverse?1:this.firstPress?.released?1.2:1/3
     }
     if(before<exitTime && this.strokeAge>catchTime){
       if(!this.travelView)this.travelView=.001
@@ -251,7 +270,7 @@ export class Paddleboard {
       // Auto strokes for accurate docking when the paddler is tired.
       const impulse=(this.speed<0?power:Math.min(power,this.strength))*force
       const assist=this.motor && !this.guided && !this.reverse?1.2:1
-      this.speed=Math.max(-4.5,Math.min(4.5,this.speed+thrust*impulse*assist))
+      if(this.standardStroke!=='pivot')this.speed=Math.max(-4.5,Math.min(4.5,this.speed+thrust*impulse*assist))
       // A sweep turns the SUP only while the blade is submerged.
       if(this.guided)this.heading+=this.guided.yaw*force
       else if(!this.straight)this.turn+=(this.side==='left'?1.12:-1.12)*power*force*this.steering

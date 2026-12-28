@@ -8,13 +8,14 @@ export function bindStrokes(board:Paddleboard){
   const steering=document.querySelector<HTMLSelectElement>('#steering')!
   const storageKey='suptaxi.steering'
   try{
-    if(localStorage.getItem(storageKey)==='standard')steering.value='standard'
+    const saved=localStorage.getItem(storageKey)
+    if(saved==='standard'||saved==='realistic')steering.value=saved
   }catch{ /* Storage is optional. */ }
   function showMode(){
     const standard=steering.value==='standard'
-    document.querySelector('#steerHint')!.textContent=standard?'A turns left · D turns right':'A turns right · D turns left'
+    document.querySelector('#steerHint')!.textContent=standard?'A/D - turn':'A turns right · D turns left'
     document.querySelector('#steerGuide')!.textContent=standard
-      ? 'A or ← turns left. D or → turns right. The paddle moves to the opposite side to turn the board.'
+      ? 'A or ← turns left. D or → turns right. Turn in place or hold W or S to steer while moving.'
       : 'A or ← paddles on the left and turns right. D or → paddles on the right and turns left.'
     for(const pad of pads){
       const left=pad.dataset.stroke==='left'
@@ -32,12 +33,14 @@ export function bindStrokes(board:Paddleboard){
   let enabled=true
   // Track physical keys so either Shift can be released independently.
   const held=new Set<string>()
+  let turnKey=''
   function updatePlayback(){
     board.manualFast=(held.has('ShiftLeft') || held.has('ShiftRight')) &&
       (held.has('KeyW') || held.has('KeyS'))
   }
   function highlight(){
-    for(const pad of pads)pad.classList.toggle('held',[...active.values()].includes(pad.dataset.stroke as Side))
+    for(const pad of pads)pad.classList.toggle('held',keys[turnKey]===pad.dataset.stroke ||
+      [...active.values()].includes(pad.dataset.stroke as Side))
   }
   function press(id:string,side:Side){
     if(!enabled)return
@@ -58,6 +61,7 @@ export function bindStrokes(board:Paddleboard){
   }
   function clear(){
     held.clear()
+    turnKey=''
     active.clear()
     board.clear()
     highlight()
@@ -109,6 +113,13 @@ export function bindStrokes(board:Paddleboard){
     if(!keys[e.code])return
     e.preventDefault()
     if(e.repeat)return
+    // Keep keyboard steering independent of W/S and the two touch paddles.
+    if(steering.value==='standard'){
+      turnKey=e.code
+      board.steer(keys[turnKey])
+      highlight()
+      return
+    }
     // Only touch combines opposite pads. The latest keyboard side steers.
     for(const id of active.keys()){
       if(keys[id] && keys[id]!==keys[e.code])release(id)
@@ -117,6 +128,10 @@ export function bindStrokes(board:Paddleboard){
   })
   window.addEventListener('keyup',e=>{
     if(held.delete(e.code))updatePlayback()
+    if(e.code===turnKey){
+      turnKey=''
+      board.steer(undefined)
+    }
     release(e.code)
   })
   window.addEventListener('blur',clear)

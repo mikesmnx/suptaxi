@@ -13,6 +13,66 @@ try{
   const {AutoClock,autoPilot,stationPilot,stopAtStation}=await vite.ssrLoadModule('/src/auto.ts')
   const {routeDistance,station,stationBerth,stationDistance,waitingBoards,westLimit,offshoreLimit,shortJetty,belvedere,pierAxis}=await vite.ssrLoadModule('/src/route.ts')
   {
+    const {clearLookout}=await vite.ssrLoadModule('/src/wildlife.ts')
+    const {wildlife}=await vite.ssrLoadModule('/src/route.ts')
+    for(const stop of wildlife){
+      for(const [offset,range] of [[0,4.26],[.9,4.75],[-4,6],[2,13]]){
+        const x=stop.x+offset,z=stop.z+range
+        const clear=new Vector3(x,2,z+9)
+        const target=new Vector3(x,1,z-1.55)
+        clearLookout(clear,target,x,z)
+        assert.deepEqual(clear.toArray(),[x,2,z+9])
+        assert.deepEqual(target.toArray(),[x,1,z-1.55])
+        for(const radius of [3,9,24,40])for(let i=0;i<72;i++){
+          const a=i*Math.PI/36
+          const eye=new Vector3(x+radius*Math.sin(a),1.5,z+radius*Math.cos(a))
+          clearLookout(eye,target.clone(),x,z)
+          // Sight lines to the board must clear the rail, lifebuoy and sign.
+          for(let j=1;j<=200;j++){
+            const t=j/200,dx=offset+(eye.x-x)*t,dz=range+(eye.z-z)*t
+            if(Math.abs(dx)<=4 && Math.abs(dz)<=2.2)assert(eye.y*t>2.3)
+            if(Math.abs(dx)<=2 && Math.abs(dz+1.84)<=.2)assert(eye.y*t>3.25)
+          }
+        }
+      }
+    }
+    console.log('Both lookout camera orbits clear the railings and signs')
+  }
+  {
+    for(const side of ['left','right'])for(const motor of [true,false]){
+      const board=new Paddleboard(),sign=side==='left'?-1:1
+      board.motor=motor
+      const start=board.heading
+      board.steer(side)
+      board.steer(undefined)
+      board.advance(1)
+      assert((board.heading-start)*sign>.1)
+      board.steer(side)
+      board.advance(2)
+      assert((board.heading-start)*sign>1)
+      assert.deepEqual([board.x,board.z,board.speed],[0,0,0])
+      board.press('KeyW','both')
+      board.advance(1.5)
+      assert(board.speed>0)
+      board.release('KeyW')
+      board.advance(1)
+      const {heading,speed}=board
+      board.advance(1)
+      assert((board.heading-heading)*sign>.1 && board.speed<speed)
+      board.reset()
+      board.holdBack('KeyS','both')
+      board.steer(side)
+      board.advance(1)
+      assert(board.speed<0 && (board.heading-start)*sign>.1)
+      board.clear()
+      board.advance(5)
+      const stopped=board.heading
+      board.advance(1)
+      assert(Math.abs(board.heading-stopped)<.001)
+    }
+    console.log('Standard pivots, coasting, steering with W/S and key release passed')
+  }
+  {
     assert.equal(westLimit,berths[0].arrival.x-4)
     for(let z=-80;z<=offshoreLimit;z++){
       assert(blocked(westLimit-.01,z))
@@ -1666,6 +1726,18 @@ try{
   const shot=async name=>page.screenshot({path:name+'.png'})
   assert.equal(await page.locator('#balance').textContent(),balanceAfter(0))
   await shot('board')
+  const startArrow=await page.locator('#minimap .player').getAttribute('transform')
+  assert.equal(await page.locator('#steering').inputValue(),'standard')
+  await page.setViewportSize({width:900,height:540})
+  assert.match(await page.locator('aside').innerText(),/A\/D - turn · Shift \+ W\/S - acceleration/)
+  assert(await page.locator('aside').evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return [...document.querySelectorAll('.pad')].every(p=>{
+      const b=p.getBoundingClientRect()
+      return b.right<r.left || b.left>r.right
+    })
+  }),'Desktop hint overlaps a paddle')
+  await page.setViewportSize({width:960,height:540})
   {
     const keys=page.keyboard,badge=page.locator('#fastForward')
     const fast=()=>page.waitForFunction(()=>!document.querySelector('#fastForward').hidden &&
@@ -1750,6 +1822,23 @@ try{
   await page.waitForTimeout(900)
   await shot('onboard')
   await resetAndContinue(page,true)
+  for(const key of ['a','d','ArrowLeft','ArrowRight']){
+    const marker=page.locator('#minimap .player')
+    // Reset closes the menu before the next animation frame redraws the map.
+    await page.waitForFunction(t=>document.querySelector('#minimap .player').getAttribute('transform')===t,startArrow)
+    await page.keyboard.press(key)
+    await page.waitForFunction(t=>document.querySelector('#minimap .player').getAttribute('transform')!==t,startArrow)
+    const [position,angle]=(await marker.getAttribute('transform')).split('rotate(')
+    assert.equal(position,startArrow.split('rotate(')[0])
+    assert.equal(parseFloat(angle)<parseFloat(startArrow.split('rotate(')[1]),key==='a'||key==='ArrowLeft')
+    assert.equal(await page.locator('output').textContent(),'0.0 m/s')
+    await resetAndContinue(page)
+  }
+  await page.locator('#openControls').click()
+  await page.locator('#steering').selectOption('realistic')
+  await page.reload()
+  await page.locator('#continueGame').click()
+  assert.equal(await page.locator('#steering').inputValue(),'realistic')
   await page.keyboard.press('a')
   await page.waitForFunction(()=>parseFloat(document.querySelector('output').textContent)>0)
   await resetAndContinue(page)
@@ -1780,6 +1869,10 @@ try{
   await phone.route('https://www.googletagmanager.com/**',route=>route.fulfill({status:204}))
   await phone.goto(server.resolvedUrls.local[0])
   await phone.locator('#newGame').tap({timeout:30000})
+  assert.equal(await phone.locator('#steering').inputValue(),'standard')
+  await phone.locator('#openControls').tap()
+  await phone.locator('#steering').selectOption('realistic')
+  await phone.keyboard.press('Escape')
   // Chromium emulates a touch-only primary pointer. Simulate an additional
   // hover-capable mouse by making any-hover:none false in the media rules.
   await phone.setViewportSize({width:1024,height:768})
@@ -1885,6 +1978,7 @@ try{
     await resetAndContinue(phone)
     await phone.keyboard.press('d')
     await phone.waitForFunction(()=>window.hits.length===4)
+    assert.equal(await phone.locator('output').textContent(),'0.0 m/s')
     assert.deepEqual(await phone.evaluate(()=>window.hits.splice(2)),['right','left'])
     await resetAndContinue(phone)
     await phone.locator('#openControls').tap()

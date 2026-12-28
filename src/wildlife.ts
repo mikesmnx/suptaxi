@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { lookoutDeck } from './models'
-import { turtle, dolphin } from './route'
+import { turtle, dolphin, wildlife } from './route'
 import { collect, oval, sweep } from './sculpt'
 import { swell } from './sea'
 import { surface } from './surface'
@@ -39,8 +39,41 @@ function lookout(stop:typeof turtle){
   label.colorSpace=T.SRGBColorSpace
   const sign=new T.Mesh(new T.PlaneGeometry(3.64,.91),new T.MeshBasicMaterial({map:label,transparent:true}))
   sign.position.set(0,2.68,-1.757)
-  deck.add(sign)
+  const back=sign.clone()
+  back.rotation.y=PI
+  back.position.z=-1.97
+  deck.add(sign,back)
   return deck
+}
+
+// Raise only the rendered orbit. Leaving the deck restores the user's pitch and zoom.
+export function clearLookout(eye:T.Vector3,target:T.Vector3,x:number,z:number){
+  for(const stop of wildlife){
+    const dx=x-stop.x,dz=z-stop.z
+    if(Math.abs(dx)>48 || Math.abs(dz)>48)continue
+    const vx=eye.x-x,vz=eye.z-z,reach=Math.hypot(vx,vz)
+    if(reach<.01)return
+    // Test the whole eye-to-board segment against the 8 × 4.4 m footprint.
+    // The separating axes are the deck edges and the normal to the sight line.
+    const gap=Math.max(
+      Math.abs(dx+vx/2)-Math.abs(vx/2)-4,
+      Math.abs(dz+vz/2)-Math.abs(vz/2)-2.2,
+      (Math.abs(dx*vz-dz*vx)-4*Math.abs(vz)-2.2*Math.abs(vx))/reach)
+    if(gap>=1.9)return
+    // Clear the 2.3 m rails and the taller sign at the back, even at low zoom.
+    const rail=Math.hypot(Math.max(0,Math.abs(dx)-4),Math.max(0,Math.abs(dz)-2.2))
+    const sign=Math.hypot(Math.max(0,Math.abs(dx)-2),Math.max(0,Math.abs(dz+1.84)-.2))
+    const minimum=Math.max(Math.atan2(2.75,rail),Math.atan2(3.7,sign))
+    const pitch=Math.atan2(eye.y-1,reach)
+    if(pitch>=minimum)return
+    const angle=T.MathUtils.lerp(minimum,pitch,T.MathUtils.smoothstep(gap,.4,1.9))
+    const radius=Math.hypot(reach,eye.y-1),scale=radius*cos(angle)/reach
+    eye.set(x+vx*scale,1+radius*sin(angle),z+vz*scale)
+    // At close zoom a steep orbit would otherwise crop the paddler's head.
+    target.x=x+(target.x-x)*scale
+    target.z=z+(target.z-z)*scale
+    return
+  }
 }
 
 const part=()=>surface({hard:new Float32Array(),smooth:collect()},'joint')

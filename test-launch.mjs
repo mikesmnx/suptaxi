@@ -173,6 +173,7 @@ try{
   assert(await resume.isDisabled())
   await fresh.tap()
   assert.equal(await page.locator('#saveWarning').textContent(),'Session only')
+  assert.equal(await page.locator('#steering').inputValue(),'standard')
   await page.locator('#reset').tap()
   await resume.tap()
   assert.equal(await page.locator('#balance').textContent(),'€10.00')

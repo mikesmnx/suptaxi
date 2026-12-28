@@ -25,6 +25,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 aside{position:fixed;text-shadow:0 1px 5px #002637;pointer-events:none;bottom:22px;right:50%;transform:translateX(50%);white-space:nowrap;font-size:12px;background:#08263dc9;padding:7px 12px;border-radius:20px}
 @media(max-width:899px){aside{display:none}}
+@media(max-width:999px){aside{font-size:11px}}
 #telemetry,.pad{position:fixed;display:flex;align-items:center;background:#08263de8;border:1px solid #ffffff59;box-shadow:0 3px 14px #002b4733;border-radius:32px}
 #telemetry{top:22px;right:22px;gap:8px;padding:3px 4px 3px 15px}
 output{font-variant-numeric:tabular-nums;min-width:57px;text-align:center}
@@ -527,7 +528,7 @@ body.launching canvas{visibility:hidden}
   <p id="resetDetail">This cancels your current order. Choose Continue to return to East pier with your balance and gear.</p>
   <form method="dialog"><button autofocus>Cancel</button><button id="confirmReset" value="reset">Reset</button></form>
 </dialog>
-<aside>W forward · <span id="steerHint"></span> · Hold S to reverse · Drag to orbit · Scroll to zoom</aside>
+<aside>W forward · S reverse · <span id="steerHint"></span> · Shift + W/S - acceleration · Drag to orbit · Scroll to zoom</aside>
 <div id="fareNotes">
   <div id="receipt" role="status" hidden></div>
   <div id="story" role="status" hidden></div>
@@ -537,15 +538,15 @@ body.launching canvas{visibility:hidden}
   <form method="dialog"><h2 id="controlsTitle">Controls &amp; settings</h2><button autofocus>Done</button></form>
   <section>
     <div>
-      <label>Steering <select id="steering" aria-describedby="steerGuide"><option value="realistic">Realistic</option><option value="standard">Standard</option></select></label>
+      <label>Steering <select id="steering" aria-describedby="steerGuide"><option value="standard">Standard</option><option value="realistic">Realistic</option></select></label>
       <p id="steerGuide"></p>
       <label>Graphics <select id="quality"><option value="full">High</option><option value="light">Low</option></select></label>
     </div>
     <div>
-      <p><strong>Turn</strong> Tap for a sharp turn. Hold one side for gentler, repeated strokes.</p>
+      <p><strong>Turn</strong> Tap for one stroke or hold to keep turning. Touch buttons always paddle as you turn.</p>
       <p><strong>Forward</strong> Hold W or both paddle buttons.</p>
       <p><strong>Fast-forward</strong> Hold Shift with W or S for 3× game time. Each stroke uses twice the usual stamina.</p>
-      <p><strong>Brake and reverse</strong> Hold S or both Back buttons. Tap Back on one side or hold S and tap A or D to turn the nose left or right.</p>
+      <p><strong>Brake and reverse</strong> Hold S or both Back buttons. Use A or D with S, or tap Back on one side, to steer.</p>
       <p><strong id="rideStats"></strong><br>Manual tips reward smooth and fast rides, 5% each.</p>
       <p><strong>Pause</strong> Press P or tap the pause icon next to your balance.</p>
     </div>

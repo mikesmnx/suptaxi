@@ -15,7 +15,7 @@ import { boardSpray } from './spray'
 import { Paddleboard, startHeading } from './paddling'
 import { bindStrokes } from './controls'
 import { yacht, segments, landings, stops, turtle, dolphin, station, stationDistance, seawall } from './route'
-import { wildlifeStops } from './wildlife'
+import { clearLookout, wildlifeStops } from './wildlife'
 import * as T from 'three'
 import { motorYacht, trilogy, harbour, timberDecks, breakwaters, board, coast, scenery, walkways, promenade, horizon, sailboat } from './models'
 import ocean from './ocean.frag?raw'
@@ -697,6 +697,7 @@ function frame(now:number){
   // Briefly reveal the front seat without changing the player's orbit.
   angle+=.81*reveal
   camera.position.set(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal).add(target)
+  clearLookout(camera.position,target,x,z)
   // Lift the orbit when the yacht would come between the eye and the SUP.
   // Test the whole sight line so a zoomed-out camera also clears the cabin.
   if(Math.abs(x-yacht.x)<48 && Math.abs(z-yacht.z+12)<56){
