@@ -99,9 +99,12 @@ export function passengerRig(rider:Rider=riders[0]){
     }
     return Math.abs(p.x-pier.x)<4 && Math.abs(p.z-pier.z)<2.2?1.26:1.24
   }
-  const mesh=(smooth:typeof p.head)=>surface({hard:new Float32Array(),smooth},smooth===p.head?'head':'joint')
+  const mesh=(smooth:typeof p.head)=>surface({hard:new Float32Array(),smooth},
+    smooth===p.head?'head':smooth===p.trunk?'life':'joint')
   const root=mesh(p.hips),body=mesh(p.trunk),head=mesh(p.head)
   root.name=rider.style
+  body.name='Life jacket'
+  head.name='Head'
   body.scale.set(width,height,1)
   head.scale.set(1/width,1/height,1)
   root.add(body)
@@ -112,6 +115,10 @@ export function passengerRig(rider:Rider=riders[0]){
   const sides=[-1,1].map(s=>{
     const [thigh,shin,foot,upper,lower,hand]=limbs.map(part=>part.clone())
     foot.name=s<0?'Left foot':'Right foot'
+    upper.name=s<0?'Left upper arm':'Right upper arm'
+    hand.name=s<0?'Left hand':'Right hand'
+    thigh.scale.x=s
+    foot.scale.x=s
     hand.scale.x=s
     root.add(thigh,shin,foot,upper,lower,hand)
     return {s,thigh,shin,foot,upper,lower,hand}
@@ -119,6 +126,10 @@ export function passengerRig(rider:Rider=riders[0]){
   const axis=new T.Vector3(),dir=new T.Vector3(),joint=new T.Vector3()
   const base=new T.Vector3(),pole=new T.Vector3(),seat=new T.Vector3()
   const facing=new T.Quaternion()
+  // Keep the pivot in shirt coordinates for every pose, even on stairs.
+  function shoulder(side:number){
+    base.set(side*.173,.422,-.009).multiply(body.scale).applyQuaternion(body.quaternion)
+  }
   function segment(part:T.Group,a:T.Vector3,b:T.Vector3,len:number){
     part.position.copy(a)
     part.scale.y=axis.subVectors(b,a).length()/len
@@ -178,7 +189,11 @@ export function passengerRig(rider:Rider=riders[0]){
     }
 
     body.rotation.set(-.04-.37*lean+.017*sin(time*2.7),-.16*reach,.025*sin(time*1.6)+.09*reach)
-    head.rotation.set(-.07-.14*reach+.03*cos(time*1.4),.23*sin(time*.95)+.48*reach,.054*sin(time*1.7))
+    // Follow the approaching taxi, then look down as the transfer begins.
+    const dx=sup.position.x-root.position.x,dz=sup.position.z-root.position.z
+    const attention=(1-smoothstep(elapsed,0,.85))*(1-smoothstep(dx*dx+dz*dz,16,144))*smoothstep(dz,0,1.5)
+    const gaze=lerp(.23*sin(time*.95),T.MathUtils.clamp(Math.atan2(dx,dz),-.78,.78),attention)
+    head.rotation.set(-.07-.14*reach+.03*cos(time*1.4),gaze+.48*reach,.054*sin(time*1.7))
     for(const {s,thigh,shin,foot,upper,lower,hand} of sides){
       const step=smoothstep(elapsed,2.42+s*.09,3.49+s*.05)
       base.set(s*.102,0,0)
@@ -192,7 +207,7 @@ export function passengerRig(rider:Rider=riders[0]){
       foot.rotation.x=-.58*(1-lowerBody)*(1-support*release)
       pole.set(.34*s,1,-1)
       bend(thigh,shin,foot.position,.36,.35)
-      base.set(s*.179*width,.438*height,-.009).applyQuaternion(body.quaternion)
+      shoulder(s)
       hand.position.set(s*(.271+.268*reach),-.085+.278*reach+s*.064*reach,
         .102+.098*lean-.25*reach*turn)
       if(support>0){
@@ -201,7 +216,7 @@ export function passengerRig(rider:Rider=riders[0]){
         root.worldToLocal(seat)
         hand.position.lerp(seat,support)
       }
-      hand.rotation.z=s*.62*reach
+      hand.rotation.set(0,0,s*.62*reach)
       pole.set(.45*s,-.14,1)
       bend(upper,lower,hand.position,.292,.27)
     }
@@ -244,26 +259,32 @@ export function passengerRig(rider:Rider=riders[0]){
       const offset=s>0?0:1
       const beat=2*Math.floor((steps-offset)/2)+offset
       const phase=smoothstep(steps-beat,0,1)
-      footprint(walk,(beat-1)*stride,s,from)
-      footprint(walk,(beat+1)*stride,s,to)
+      // Centre each planted phase on the hips. Start with both feet
+      // together, then land half a stride ahead and roll past that foot.
+      footprint(walk,(beat<=1?0:beat-.5)*stride,s,from)
+      footprint(walk,(beat<0?0:beat+1.5)*stride,s,to)
       // Lift each foot clear of the stair riser before advancing it.
       const rise=to.y-from.y
-      const height=from.y
+      const treadY=from.y
       from.lerp(to,phase)
-      if(rise>.1)from.y=height+rise*smoothstep(phase,0,.4)
-      from.y+=.08*sin(PI*phase)
+      if(rise>.1)from.y=treadY+rise*smoothstep(phase,0,.4)
+      const swingLift=sin(PI*phase)*gait
+      from.y+=.075*swingLift
       root.worldToLocal(from)
       const plant=smoothstep(seconds,1.02,1.32)
       foot.position.set(.126*s,-.48+.447*tuck,-.358-.055*tuck).lerp(from,plant)
-      foot.rotation.x=-.58*(1-tuck)-.18*sin(2*PI*phase)
+      foot.rotation.x=-.58*(1-tuck)-(.28+.33*cos(PI*phase))*swingLift
       base.set(s*.102,0,0)
       pole.set(.34*s,1,-1)
       bend(thigh,shin,foot.position,.36,.35)
-      base.set(s*.179*width,.438*height,-.009).applyQuaternion(body.quaternion)
-      hand.position.set(s*(.271-.057*stand),-.085+.103*push+.042*swing*swing,
-        .102-.144*stand-.176*s*swing-.32*push)
-      hand.rotation.z=-s*(.38*push+1.28*stand)
-      pole.set(.45*s,-.14,1)
+      shoulder(s)
+      // Swing opposite the lead foot. Follow the shoulder in an arc so
+      // the elbow keeps a slight bend even at the ends of the stride.
+      const pendulum=.33*s*swing
+      hand.position.set(s*.271,-.085+.103*push,.102-.32*push)
+        .lerp(seat.set(base.x+s*.073,base.y-.54*cos(pendulum),base.z-.036-.54*sin(pendulum)),stand)
+      hand.rotation.set((.25+pendulum)*stand,0,-s*(.38*push+1.51*stand))
+      pole.set((.45-.29*stand)*s,-.14,1)
       bend(upper,lower,hand.position,.292,.27)
     }
     root.position.x+=offset*(1-smoothstep(seconds,2.1,4.2))
@@ -290,7 +311,7 @@ export function passengerRig(rider:Rider=riders[0]){
       foot.position.lerp(seat.set(s*.148,-.695,.09*s),rise)
       pole.set(.25*s,1,-1)
       bend(thigh,shin,foot.position,.36,.35)
-      base.set(s*.179*width,.438*height,-.009).applyQuaternion(body.quaternion)
+      shoulder(s)
       if(standing)hand.position.set(s*.246,.23,-.387)
       else hand.position.set(s*.269,-.084,.055)
       if(paddle && rise>.6){

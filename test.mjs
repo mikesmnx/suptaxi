@@ -826,6 +826,32 @@ try{
   console.log('Yacht stair climb and wildlife deck disembarkation passed')
   const group=new Group(),blade=new Vector3(),pose=rig(group)
   const {paddleLength}=await vite.ssrLoadModule('/src/sculpt.ts')
+  {
+    const {board}=await vite.ssrLoadModule('/src/models.ts')
+    const {surface}=await vite.ssrLoadModule('/src/surface.ts')
+    const sup=surface(board(),'crew')
+    assert.equal(sup.children.length,1)
+    const prints=[sup,group.getObjectByName('Torso'),group.getObjectByName('Head')]
+    for(const rider of riders){
+      const {root}=passengerRig(rider)
+      prints.push(root.getObjectByName('Head'),root.getObjectByName('Life jacket'))
+    }
+    for(const part of prints){
+      const {attributes:{position,uv},index}=part.children[0].geometry
+      assert.equal(position.count,uv.count)
+      assert(uv.array.some(v=>v>0))
+      assert(uv.array.every(v=>Number.isFinite(v) && (v===-1 || v>=0 && v<=1)))
+      // Separate UV islands from unprinted hardware, including at the seam.
+      for(let i=0;i<index.count;i+=3){
+        const u=[0,1,2].map(j=>uv.getX(index.getX(i+j)))
+        assert(Math.max(...u)-Math.min(...u)<.25)
+      }
+    }
+    const shaft=group.getObjectByName('Paddle').children[0].geometry
+    shaft.computeBoundingBox()
+    assert(Math.abs(shaft.boundingBox.min.y+paddleLength)<1e-5)
+    assert(shaft.attributes.position.array.every(Number.isFinite))
+  }
   const stance=group.getObjectByName('Stance').children[0].geometry.getAttribute('position')
   const soles=[]
   for(let i=0;i<stance.count;i++)if(stance.getY(i)<.25)soles.push([i,stance.getX(i),stance.getY(i),stance.getZ(i)])
@@ -833,6 +859,22 @@ try{
   const seatedBounds=riders.map(rider=>{
     const model=passengerRig(rider)
     const board=new Group(),bounds=new Box3()
+    // Both shoulders must stay in the same armholes as the passenger
+    // rises and walks, including on the yacht's progressively higher treads.
+    const jacket=model.root.getObjectByName('Life jacket')
+    function shoulder(side){
+      const arm=model.root.getObjectByName(side+' upper arm')
+      return jacket.worldToLocal(arm.getWorldPosition(new Vector3()))
+    }
+    model.update(dock,board,0,false,null)
+    const left=shoulder('Left'),right=shoulder('Right')
+    for(const destination of [0,stops.indexOf(yacht)]){
+      for(let i=0;i<100;i++){
+        model.depart(i/10,i/10,destination)
+        assert(shoulder('Left').distanceTo(left)<1e-5 && shoulder('Right').distanceTo(right)<1e-5,
+          rider.style+' shoulder detached on '+stops[destination].name)
+      }
+    }
     for(let i=0;i<16;i++){
       model.update(dock,board,i*.5,true,null)
       bounds.expandByObject(model.root,true)

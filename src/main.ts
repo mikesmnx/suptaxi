@@ -646,9 +646,6 @@ function frame(now:number){
   followHeading+=(heading-followHeading)*(1-Math.exp(-7*dt))
   const rotation=startHeading-followHeading
   floatBoard(sup,player,time)
-  sup.updateMatrix()
-  uniforms.worldToBoard.value.copy(sup.matrix).invert()
-  spray.update(sup,player.speed,time,dt)
   animateStation(time)
   // A moored hull follows long swells but stays fixed in plan.
   const stern=swell(yacht.x,yacht.z,time),bow=swell(yacht.x,yacht.z-21,time)
@@ -666,6 +663,10 @@ function frame(now:number){
       walkers[i]=null
     }
   })
+  // Boarding adds pitch and draft. Use the final pose for water and spray.
+  sup.updateMatrix()
+  uniforms.worldToBoard.value.copy(sup.matrix).invert()
+  spray.update(sup,player.speed,time,dt)
   pose(player,time,blade)
   uniforms.speed.value=player.speed
   // Expose the rendered contact side, independently of the input button.

@@ -1,25 +1,58 @@
 import * as T from 'three'
 import type { board } from './models'
 import detail from './detail.glsl?raw'
+import deck from './deck.svg?inline'
+import vest from './vest.webp?inline'
+import life from './passenger-vest.webp?inline'
+import driver from './paddler-head.webp?inline'
+import head from './passenger-faces.webp?inline'
 
 export const breeze={value:new T.Vector2()}
 
 // Keep flat faces separate from the shared rings of the sculpted surfaces.
-type Finish='crew'|'deck'|'land'|'foliage'|'joint'|'tower'|'glass'|'terrain'|'hull'|'chrome'|'head'
+const artwork={crew:deck,vest,life,driver,head}
+type Finish=keyof typeof artwork|'deck'|'land'|'foliage'|'joint'|'tower'|'glass'|'terrain'|'hull'|'chrome'|'blade'|'paddler'
+// Share the deck across all taxis. Inline URLs keep the standalone build offline.
+const prints=new Map<string,T.Texture>()
+function printedSurface(kind:Finish){
+  if(!(kind in artwork)||typeof document==='undefined')return null
+  const url=artwork[kind as keyof typeof artwork]
+  let texture=prints.get(url)
+  if(!texture){
+    texture=new T.TextureLoader().load(url)
+    texture.colorSpace=T.SRGBColorSpace
+    texture.anisotropy=2
+    prints.set(url,texture)
+  }
+  return texture
+}
 type Batch=ReturnType<typeof board> & {solid?:boolean}
 export function surface({hard,smooth,flex,solid}:Batch,kind:Finish,onboard={value:false}){
   const group=new T.Group()
   const material=new T.MeshStandardMaterial({
+    map:smooth.uv?printedSurface(kind):null,
     side:solid || !hard.length?T.FrontSide:T.DoubleSide,vertexColors:true,roughness:kind==='glass' ? .21 : kind==='chrome' ? .24 : .78,
     metalness:kind==='chrome' ? .72 : 0,shadowSide:T.DoubleSide
   })
   material.customProgramCacheKey=()=>kind
   material.onBeforeCompile=shader=>{
+    if(material.map){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        if(vMapUv.x>=0.){
+          #include <map_fragment>
+        }
+      `)
+    }
     shader.vertexShader='varying vec3 localPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nlocalPoint=position;')
     shader.uniforms.onboard=onboard
+    // Dye only the light cloth. Keep the navy webbing and gold insignia intact.
+    const tint=kind==='life'?`
+      float cloth=smoothstep(.08,.44,min(diffuseColor.b,diffuseColor.r));
+      diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,cloth);
+    `:'#include <color_fragment>'
     shader.fragmentShader='uniform bool onboard;\nvarying vec3 localPoint;\n'+shader.fragmentShader.replace(
-      '#include <color_fragment>','#include <color_fragment>\n'+
+      '#include <color_fragment>',tint+'\n'+
       '#define ON_'+(kind==='crew'?'BOARD':kind.toUpperCase())+'\n'+detail)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finish;')
     if(kind==='glass'){
@@ -56,7 +89,7 @@ export function surface({hard,smooth,flex,solid}:Batch,kind:Finish,onboard={valu
         }
         #include <opaque_fragment>`)
     }
-    if(kind==='crew'||kind==='joint'||kind==='head'){
+    if(kind in artwork||kind==='joint'||kind==='paddler'||kind==='blade'){
       // Warm reflected light along the sun-facing silhouette and cool fill
       // from the water underneath. Normals and view direction are in eye space.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -104,7 +137,10 @@ export function surface({hard,smooth,flex,solid}:Batch,kind:Finish,onboard={valu
     const data=new T.InterleavedBuffer(vertices,6)
     geometry.setAttribute('position',new T.InterleavedBufferAttribute(data,3,0))
     geometry.setAttribute('color',new T.InterleavedBufferAttribute(data,3,3))
-    if(vertices===smooth.vertices)geometry.setIndex(smooth.indices)
+    if(vertices===smooth.vertices){
+      geometry.setIndex(smooth.indices)
+      if(smooth.uv)geometry.setAttribute('uv',new T.BufferAttribute(smooth.uv,2))
+    }
     if(!terrain)geometry.computeVertexNormals()
     const sway=vertices===hard && flex && moving
     if(sway)geometry.setAttribute('flex',new T.BufferAttribute(flex,1))

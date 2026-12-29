@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="2048" viewBox="0 0 512 2048">
+  <defs>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#03435e"/><stop offset=".35" stop-color="#00b6c1"/><stop offset="1" stop-color="#073652"/>
+    </linearGradient>
+    <linearGradient id="foam" x2=".95" y2=".22">
+      <stop stop-color="#088893"/><stop offset=".5" stop-color="#33c5bc"/><stop offset="1" stop-color="#11929d"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffda59"/><stop offset="1" stop-color="#ff6424"/>
+    </linearGradient>
+    <pattern id="tread" width="16" height="26" patternUnits="userSpaceOnUse">
+      <path d="M0 0 8 13 0 26 M16 0 8 13 16 26" fill="none" stroke="#03495b" stroke-width="2.8" opacity=".52"/>
+      <path d="M0 2 8 15 0 28 M16 2 8 15 16 28" fill="none" stroke="#dbfff6" stroke-width="1.5" opacity=".6"/>
+    </pattern>
+    <path id="pad" d="M256 494 Q396 494 411 659 Q465 1024 427 1388 Q420 1452 366 1452 H146 Q92 1452 85 1388 Q47 1024 101 659 Q116 494 256 494Z"/>
+    <path id="bird" d="M0 0 Q14 -2 23 10 Q37 -5 54 -5 Q35 1 23 18 Q12 6 0 0" fill="#fff6d8"/>
+  </defs>
+  <rect width="512" height="2048" fill="#fff4d8"/>
+  <path fill="url(#sea)" d="M256 68C42 74 31 846 38 1164S73 1980 256 1980S467 1500 474 1164S470 74 256 68"/>
+  <!-- Sun and breaking wave at the bow. -->
+  <circle cx="256" cy="285" r="95" fill="url(#sun)"/>
+  <use href="#bird" x="203" y="156"/><use href="#bird" x="268" y="197"/>
+  <path fill="#fff5dc" d="M95 305 Q141 286 242 336 T435 293 L443 534H61Z"/>
+  <path fill="#ff712e" d="M82 309 C180 291 309 433 442 301 L423 425 L71 508Z"/>
+  <path fill="#062c46" d="M72 331 C155 302 303 438 442 325 L449 648H52Z"/>
+  <path fill="#03bbb7" d="M35 484C212 518 314 322 350 438 Q233 392 227 576L53 672Z"/>
+  <path fill="#fff7df" d="M42 437C224 505 284 300 360 438C255 384 195 551 45 511Z"/>
+  <path fill="#55e4d7" d="M61 399Q142 450 250 404 Q145 484 54 434Z"/>
+  <path fill="#f37834" d="M456 390Q378 416 332 564L445 815Z"/>
+  <!-- Diamond EVA deck with routed channels and a contrasting kick pad. -->
+  <use href="#pad" fill="url(#foam)" stroke="#062e48" stroke-width="18"/>
+  <use href="#pad" fill="url(#tread)" stroke="#a5f8e2" stroke-width="5"/>
+  <path d="M256 498V1452 M100 759H413 M78 1241H434 M82 1008H430" stroke="#075065" stroke-width="8"/>
+  <path d="M256 498V1452 M100 759H413 M78 1241H434 M82 1008H430" stroke="#95e9db" stroke-width="2"/>
+  <g fill="#09334a">
+    <path d="M207 562H305L324 593L256 674L188 593Z"/>
+    <path d="M77 1510L435 1510L419 1752Q256 1800 93 1752Z"/>
+  </g>
+  <path fill="#ffb238" d="M214 584H298L289 598H223Z M224 605H287L256 645Z"/>
+  <path d="M62 1493H450M94 1742L256 1771L418 1742" fill="none" stroke="#ff8234" stroke-width="16"/>
+  <path d="M120 1805L256 1830L392 1805" fill="none" stroke="#55e1cf" stroke-width="12"/>
+  <path d="M153 1908Q256 1960 359 1908" fill="none" stroke="#ffd04d" stroke-width="15"/>
+  <text x="256" y="1868" text-anchor="middle" fill="#fff7df" font-family="Arial,sans-serif" font-weight="900" font-style="italic" font-size="43">SUP TAXI</text>
+</svg>

@@ -1,33 +1,56 @@
 vec3 p=localPoint;
 float finish=roughness;
 #ifdef ON_BOARD
-  finish=mix(.19,.42,smoothstep(.04,.18,p.y));
-  if(p.y<.218 && abs(p.x)<.55){
+  finish=mix(.16,.36,smoothstep(.04,.18,p.y));
+  if(vMapUv.x>=0.){
     float foot=length((vec2(abs(p.x),p.z)-vec2(.21,.57-sign(p.x)*.104))*vec2(1.,.61));
     float seat=onboard?length((p.xz-vec2(.045,-.84))*vec2(1.,.72)):1.;
     diffuseColor.rgb*=1.-.7*max(1.-smoothstep(.028,.22,foot),1.-smoothstep(.09,.36,seat));
-    if(diffuseColor.g>.15 && diffuseColor.g>diffuseColor.r*1.6){
-      finish=.76;
-      float ribs=sin(460.*p.x+50.*abs(p.z));
-      diffuseColor.rgb*=.94+.14*ribs*(1.-smoothstep(.005,.022,fwidth(p.x)));
-      if(length(max(abs(p.xz)-vec2(.21,.89),0.))>.128)diffuseColor.rgb=vec3(.94,.78,.57);
-    }
-  }else if(diffuseColor.b>diffuseColor.r || diffuseColor.g<.24*diffuseColor.r){
-    // Woven life jackets and jersey fabric.
+    if(p.z>-.98 && p.z<.85 && diffuseColor.g>diffuseColor.r*1.6)finish=.8;
+    // Soft contact under the carry handles.
+    vec2 h=max(abs(vec2(p.x,min(abs(p.z),abs(p.z-1.73))))-vec2(.10,.024),0.);
+    diffuseColor.rgb*=1.-.47*exp(-dot(h,h)*1200.);
+  }
+#elif defined(ON_BLADE)
+  finish=.27;
+  float weave=sin(540.*(p.x+p.y))*sin(540.*(p.z-p.y));
+  diffuseColor.rgb*=1.+.24*weave*(1.-smoothstep(.003,.01,fwidth(p.y)));
+  if(p.y< -1.42){
+    // Bold split chevron and a warm tip read across the full stroke.
+    float across=abs(dot(p.xz,vec2(.913,-.408)));
+    float mark=-p.y-.65*across;
+    float aa=clamp(fwidth(mark),.001,.025);
+    float stripe=smoothstep(1.63-aa,1.63+aa,mark)-smoothstep(1.72-aa,1.72+aa,mark);
+    float trim=smoothstep(1.74-aa,1.74+aa,mark)-smoothstep(1.76-aa,1.76+aa,mark);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.71,.64),stripe);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.85,.56),trim);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.245,.013),smoothstep(1.80-aa,1.80+aa,mark));
+    finish=.18;
+  }
+#elif defined(ON_VEST) || defined(ON_LIFE)
+  if(vMapUv.x>=0.){
+    float zip=1.-smoothstep(.002,.012,abs(vMapUv.x-.75));
+    finish=mix(.82,.31,zip);
+    diffuseColor.rgb*=1.08-.32*smoothstep(.80,1.,vMapUv.y);
+  }else{
+    diffuseColor.rgb*=.75+.25*smoothstep(.1,.17,abs(p.y-.116));
+  }
+#elif defined(ON_PADDLER)
+  if(diffuseColor.b>diffuseColor.r){
+    // Suppress fine fabric relief when it would fall below a pixel.
     float fold=sin(106.*p.y+12.*p.z+1.6*sin(p.x*21.));
-    diffuseColor.rgb*=.98+.04*fold+.04*sin(p.y*540.)*sin((p.x+p.z)*400.);
-  }else if(p.z<-.5 && p.y>1.){
-    diffuseColor.rgb*=.93+.09*sin(length(p.xz-vec2(0.,-.946))*600.);
+    diffuseColor.rgb*=.94+.08*fold*(1.-smoothstep(.01,.035,fwidth(p.y)));
+    finish=.84;
   }else{
     diffuseColor.rgb*=vec3(1.,.91,.86);
-    diffuseColor.rgb*=.88+.12*smoothstep(.22,.37,p.y);
+    finish=.57;
   }
-  if(p.y>.26 && p.z>0. && p.y<1.6){
-    diffuseColor.rgb*=1.-.22*exp(-abs(p.y-1.06)*40.);
+#elif defined(ON_HEAD) || defined(ON_DRIVER)
+  if(vMapUv.x>=0.){
+    // The eyewear catches a moving highlight as the head turns.
+    finish=.66;
+    if(p.z<-.08 && diffuseColor.b>diffuseColor.r*1.35)finish=.17;
   }
-#elif defined(ON_HEAD)
-  // Tinted lenses project beyond the face on both head rigs.
-  if(p.z<-.115 && abs(p.x)<.127 && diffuseColor.b>diffuseColor.g && diffuseColor.g<.08)finish=.18;
 #elif defined(ON_HULL)
   finish=mix(.19,.49,smoothstep(.15,.55,p.y));
   if(diffuseColor.r>diffuseColor.b*2.)finish=.73;

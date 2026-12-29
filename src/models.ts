@@ -1,6 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three'
 import { basin as marina, beach, belvedere, cafes, harbourLine, lookouts, pierAxis, quay, reefs, seawall, inland, scenePoint, segments, shore, landings, shortJetty } from './route'
-import { collect, oval, sweep } from './sculpt'
+import { collect, oval, panel, sweep } from './sculpt'
 type V = [number, number, number]
 const {sin,cos,PI}=Math
 let seed=17
@@ -57,8 +57,8 @@ function palm(x:number,z:number,h:number){
   }
   flexible.push({start,end:data.length,x,z,flag:false})
 }
-function complete():{hard:Float32Array,smooth:ReturnType<typeof collect>,flex?:Float32Array}{
-  const smooth=collect()
+function complete(print?:number[]):{hard:Float32Array,smooth:ReturnType<typeof collect>,flex?:Float32Array}{
+  const smooth=collect(print)
   const hard=new Float32Array(data)
   data.length=0
   if(!flexible.length)return {hard,smooth}
@@ -1323,25 +1323,42 @@ export function supMotor(){
 }
 
 export function board(){
-  // Rounded inflatable rail, tapered nose, raised traction pad.
-  const point=(i:number,y:number,r:number):V=>{
-    const a=i*PI/48,z=cos(a)
-    return [r*.49*Math.sign(sin(a))*Math.pow(Math.abs(sin(a)),.8)*(1+.12*z),y+.09*Math.pow(Math.max(0,-z),6),r*2*z]
+  // Longitudinal stations share the rail outline. Lift only the bow, keeping
+  // the stance, seat and stern mounts level with the original 204 mm pad.
+  const width=(a:number)=>.49*Math.pow(Math.abs(sin(a)),.8)*(1+.12*cos(a))
+  const rocker=(z:number)=>.09*Math.pow(Math.max(0,-z*.5),6)
+  const print:number[]=[]
+  panel(12,48,(s,t)=>{
+    const a=PI*(1-t),z=1.88*cos(a),x=.94*width(a)*(2*s-1)
+    print.push(.5+x,.5-z/4)
+    return [x,.195+rocker(z)+.009*(1-(2*s-1)**8)*Math.min(1,8*sin(a)),z,0xffffff]
+  })
+  const rail=[
+    [.94,.195,0xfff5dc],[.963,.184,0xffefcd],[.975,.171,0x0c4557],
+    [.982,.159,0x062b42],[.986,.151,0x1acfc0],[.991,.142,0x0b3451],
+    [.995,.127,0x052a40],[.999,.12,0xffad38],[1,.105,0xff7624],
+    [.997,.058,0xf9561a],[.99,.047,0xfa9b36],[.98,.034,0x063852],
+    [.966,.018,0x082b46],[.932,0,0x05253d]
+  ]
+  panel(96,rail.length-1,(s,t)=>{
+    const a=2*PI*s,[r,h,c]=rail[Math.round(t*(rail.length-1))]
+    const z=2*r*cos(a)
+    return [r*width(a)*(s<.5?1:-1),h+rocker(z),z,c]
+  })
+  // Flush anchor patches, tie-down loops and raised webbing handles.
+  const ink=0x0d293e
+  for(const z of [0,1.73]){
+    for(const s of [-1,1])oval(.092*s,.206,z,.046,.009,.038,ink)
+    sweep([-.106,.207,z],[.106,.207,z],[[0,.013,.024],[.1,.023,.027],[.9,.023,.027],[1,.013,.024]],ink)
+    sweep([-.067,.223,z],[.067,.223,z],[[0,.01,.024],[1,.01,.024]],0x235064)
   }
-  const rings=[[0,.94,0xff7127],[.036,.984,0xfe6316],[.083,1,0xff6b20],[.133,.994,0xff9027],[.162,.978,0xff9a27],[.183,.947,0xfff2d1],[.2,.83,0xfff3d9],[.202,.8,0x197e86],[.204,.79,0x36b8b2]]
-  for(let i=0;i<96;i++){
-    for(let j=1;j<rings.length;j++){
-      const [a,b]=rings[j-1],[y,r,c]=rings[j]
-      quad(point(i,a,b),point(i+1,a,b),point(i+1,y,r),point(i,y,r),c,j<6?.9-.18*sin(i*PI/48):1)
-    }
-    tri(point(i,.204,.79),point(i+1,.204,.79),[0,.204,0],0x36b8b2)
-  }
-  sweep([-.088,.224,1.73],[.088,.224,1.73],[[0,.013],[.1,.028],[.9,.028],[1,.013]],0x172b3a)
   for(const x of [-.21,.21]){
-    sweep([x,.23,1.12],[-x,.23,1.52],[[0,.009],[1,.009]],0x193745)
-    for(const z of [1.12,1.52])oval(x,.228,z,.031,.013,.031,0x25364a)
+    sweep([x,.223,1.12],[-x,.23,1.52],[[0,.009],[1,.009]],ink)
+    for(const z of [1.12,1.52]){
+      oval(x,.207,z,.043,.008,.047,ink)
+      oval(x,.216,z,.024,.012,.024,0xf6a235,10)
+    }
   }
-  for(const z of [1.12,1.52])box(0,.235,z,.44,.02,.025,0x193745)
-  box(0,.238,0,.19,.045,.045,0x173241)
-  return complete()
+  for(const z of [1.12,1.52])sweep([-.21,.223,z],[.21,.223,z],[[0,.008],[1,.008]],ink)
+  return complete(print)
 }

@@ -68,15 +68,16 @@ function stanceMesh(mesh:T.Group){
 
 export function rig(sup:T.Group,vest?:number,shirt?:number){
   const parts=limbParts(),body=paddlerParts(vest,shirt)
-  const mesh=(smooth:typeof parts.upper)=>surface({hard:new Float32Array(),smooth},smooth===body.head?'head':'joint')
-  const legs=mesh(body.stance),trunk=mesh(body.trunk),head=mesh(body.head)
+  const mesh=(smooth:typeof parts.upper,kind:'paddler'|'driver'|'vest'|'blade'='paddler')=>
+    surface({hard:new Float32Array(),smooth},kind)
+  const legs=mesh(body.stance),trunk=mesh(body.trunk,'vest'),head=mesh(body.head,'driver')
   const flexLegs=stanceMesh(legs)
   legs.name='Stance'
   trunk.name='Torso'
   head.name='Head'
   trunk.add(head)
   head.position.set(0,.71,-.027)
-  const paddle=mesh(parts.paddle)
+  const paddle=mesh(parts.paddle,'blade')
   paddle.name='Paddle'
   const upper=mesh(parts.upper),lower=mesh(parts.lower),hand=mesh(parts.hand)
   const arms=[-1,1].map(side=>({
@@ -122,7 +123,8 @@ export function rig(sup:T.Group,vest?:number,shirt?:number){
     trunk.position.set(shift,1.055-flex,.54+flex*.48)
     trunk.rotation.set(-hinge,twist,-.067*lateral*(1+loaded),'YXZ')
     // Counter-rotate at the neck to keep the gaze down the course.
-    head.rotation.set(hinge-.13,-twist*.79-.12*lateral,.05*lateral,'YXZ')
+    const glance=.19*(1-loaded)*sin(time*1.36)
+    head.rotation.set(hinge-.13+.025*sin(2.6*time),-twist*.79-.12*lateral+glance,.05*lateral,'YXZ')
 
     const grip=paddle.position
     grip.set(.178*lateral,1.854-.141*loaded-.07*power+.025*arc+breath,.034-.149*extension+.052*arc)

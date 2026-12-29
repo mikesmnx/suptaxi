@@ -68,7 +68,7 @@ export function createStation(scene:T.Scene,dispatch:Dispatch){
   const {smoothstep,lerp}=T.MathUtils
   const point=new T.Vector3(),axis=new T.Vector3(),down=new T.Vector3(0,-1,0)
   const facing=new T.Quaternion(),flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
-  const paddle=surface({hard:new Float32Array(),smooth:limbParts().paddle},'joint')
+  const paddle=surface({hard:new Float32Array(),smooth:limbParts().paddle},'blade')
   const drivers=waitingBoards.map(({side},i)=>{
     const mesh=surface(board(),'crew')
     const paddler=dispatch.boards[i]

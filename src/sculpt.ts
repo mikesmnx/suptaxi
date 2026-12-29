@@ -3,10 +3,22 @@ export const paddleLength=1.94
 export type V=[number,number,number]
 const {sin,cos,PI}=Math
 const buffer:number[]=[],indices:number[]=[]
-export function collect(){
-  const result={vertices:new Float32Array(buffer),indices:indices.slice()}
+export function collect(print?:number[]){
+  // The printed surface comes first. Hardware in the same batch uses vertex colours.
+  const uv=print?new Float32Array(buffer.length/3).fill(-1):undefined
+  if(uv && print)uv.set(print)
+  const result={vertices:new Float32Array(buffer),indices:indices.slice(),uv}
   buffer.length=indices.length=0
   return result
+}
+// Share vertices along curved panels, splitting only at the UV seam.
+export function panel(cols:number,rows:number,point:(u:number,v:number)=>[number,number,number,number]){
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const [x,y,z,c]=point(i/cols,j/rows)
+    const k=buffer.length/6
+    buffer.push(x,y,z,c>>16,(c>>8)&255,c&255)
+    if(i && j)indices.push(k-cols-2,k-1,k,k-cols-2,k,k-cols-1)
+  }
 }
 // Share each ring across its neighbours so the lighting follows the contour.
 export function sweep(from:V,to:V,sections:number[][],col:number,sides=12,roll=0){
@@ -58,23 +70,39 @@ function contour(rows:Section[],color:number,tilt=0){
   }
 }
 
+// One continuous shorts leg, with the fabric folding back under the hem.
+// The piping follows the outside seam, including on the mirrored left leg.
+function shortsLeg(rows:Section[],cloth:number,trim:number,s=1){
+  panel(32,rows.length-1,(u,v)=>{
+    const row=Math.round(v*(rows.length-1))
+    const [x,y,z,w,d]=rows[row]
+    const a=2*PI*(u-.5),side=cos(a),back=s*sin(a)
+    const piping=Math.abs(a)<.1 && row>1 && row<rows.length-1
+    const fold=.003*sin(5*a+2*v)*sin(PI*v)
+    return [x+s*(w+fold)*side,y,z+(d+fold)*back,piping||row===2?trim:cloth]
+  })
+}
+
 function legs(s:number,skin:number,navy:number){
   const x=.21*s,z=.57-.104*s
   // A planted heel, arch and low toe box rather than a round-ended foot.
-  contour([[x,.21,z-.063,.062,.137],[x,.222,z-.068,.07,.15],
-    [x,.25,z-.066,.066,.148],[x,.267,z-.052,.061,.116],
-    [x,.30,z-.01,.05,.07],[x,.34,z,.046,.048]],skin)
-  contour([[x,.26,z,.048,.052],[x,.32,z,.05,.05],
-    [x,.42,z-.02,.046,.055],[x,.54,z-.047,.069,.079],
-    [x,.607,z-.07,.081,.087],[x,.68,z-.105,.072,.077],
-    [x,.727,z-.13,.069,.078],[x,.77,z-.127,.083,.086],
-    [.186*s,.85,z-.09,.099,.107],[.172*s,.88,z-.09,.068,.075]],skin)
+  contour([[x,.21,z-.063,.058,.132],[x,.222,z-.064,.065,.141],
+    [x,.244,z-.062,.063,.138],[x,.26,z-.047,.058,.107],
+    [x,.285,z-.015,.05,.069],[x,.315,z,.046,.049],[x,.326,z,0,0]],skin)
+  contour([[x,.26,z,.048,.052],[x,.31,z,.047,.049],
+    [x,.345,z-.005,.043,.045],[x,.41,z-.018,.046,.052],
+    [x,.485,z-.029,.058,.068],[x,.557,z-.048,.074,.084],
+    [x-.006*s,.604,z-.068,.077,.089],[x-.005*s,.65,z-.098,.071,.077],
+    [x,.69,z-.12,.064,.068],[x,.729,z-.135,.071,.078],
+    [x,.754,z-.135,.075,.081],[.202*s,.785,z-.128,.08,.086],
+    [.189*s,.859,z-.09,.098,.107],[.172*s,.9,z-.09,.072,.081]],skin)
   const front=z-.095
-  contour([[.19*s,.802,front,.098,.104],[.19*s,.81,front,.12,.13],
-    [.186*s,.834,front,.121,.133],[.18*s,.851,front,.117,.127],
-    [.158*s,.954,(front+.54)/2,.133,.154],[.11*s,1.044,.535,.113,.163],
-    [.096*s,1.068,.54,.087,.118],[.082*s,1.078,.54,.071,.104]],navy)
-  limb([.30*s,.826,front],[.237*s,1.04,.55],.005,.004,0x446089)
+  shortsLeg([[.19*s,.79,front,.08,.09],[.19*s,.785,front,.116,.127],
+    [.19*s,.795,front,.118,.128],[.19*s,.805,front,.117,.127],
+    [.186*s,.827,front,.114,.124],[.18*s,.849,front,.119,.13],
+    [.165*s,.894,.72*front+.28*.54,.122,.14],
+    [.146*s,.966,.37*front+.63*.54,.127,.164],
+    [.11*s,1.032,.54,.118,.161],[.092*s,1.071,.54,.093,.132]],navy,0x36bcb5,s)
 }
 
 // The hip, neck and shoulders are the animation pivots in stroke.ts.
@@ -84,137 +112,183 @@ export function paddlerParts(orange=0xff7416,teal=0x058da0){
     legs(s,skin,navy)
     const x=.21*s,z=.57-.104*s
     for(let i=0;i<5;i++)oval(x+s*(i-2)*.021,.232,z-.191+i*.005,.016-i*.001,.019,.035-i*.003,skin,10)
-    // Double-stitched hem and side piping.
-    contour([[.19*s,.821,z-.095,.122,.133],[.19*s,.833,z-.095,.123,.135]],0x36557b)
   }
-  contour([[0,.941,.52,.153,.144],[0,1.008,.535,.226,.183],
+  contour([[0,.896,.518,0,0],[0,.91,.52,.115,.115],[0,.946,.53,.188,.169],
+    [0,.99,.538,.225,.189],[0,1.042,.54,.226,.18],
     [0,1.074,.54,.199,.161],[0,1.11,.54,.164,.125]],navy)
   const stance=collect()
 
   // Local origin at the waist. The jacket has its own continuous profile
   // and a smaller shirt underneath, including at the arm openings.
   const ring=(y:number,w:number,d:number):Section=>[0,y,0,w,d]
-  contour([ring(-.068,.17,.129),ring(-.031,.233,.186),ring(.015,.231,.187),
-    ring(.039,.226,.173),ring(.062,.222,.174),ring(.107,.199,.15),
-    ring(.27,.181,.13),ring(.485,.211,.125),ring(.534,.213,.12),
-    ring(.584,.206,.109),ring(.62,.119,.099),ring(.635,.086,.084)],teal)
+  // Match the padded rolls to the stitched seams and recess the waist belts.
+  // U wraps around the body, with the back and front each using half the print.
+  const jacket=[
+    [.112,.203,.151],[.122,.226,.173],[.146,.23,.178],
+    [.155,.225,.174],[.198,.223,.171],[.215,.23,.182],
+    [.235,.223,.174],[.277,.227,.173],[.292,.234,.182],
+    [.32,.235,.184],[.331,.23,.179],[.345,.236,.185],
+    [.41,.245,.18],[.426,.239,.17],[.441,.245,.175],
+    [.505,.237,.16],[.52,.228,.151],[.533,.23,.156],
+    [.562,.222,.145],[.581,.202,.131],[.602,.148,.113],[.61,.115,.096]
+  ]
+  const print:number[]=[]
+  panel(32,jacket.length-1,(u,v)=>{
+    const [y,w,d]=jacket[Math.round((1-v)*(jacket.length-1))]
+    const a=PI-2*PI*u
+    // Keep lettering on the broad part of the back. Curve the armholes in.
+    const inset=Math.max(0,1-Math.abs(y-.502)/.137)*cos(a)**6
+    print.push(u,(y-.112)/.498)
+    return [(w-.054*inset)*cos(a),y,d*sin(a),0xffffff]
+  })
+  contour([ring(-.068,.17,.129),ring(-.031,.224,.18),ring(.015,.227,.184),
+    ring(.027,.211,.167),ring(.05,.218,.173),ring(.104,.199,.15),
+    ring(.27,.181,.13),ring(.485,.19,.124),ring(.534,.208,.12),
+    ring(.584,.199,.109),ring(.62,.119,.099),ring(.635,.086,.084),ring(.637,0,0)],teal)
   contour([ring(.005,.232,.188),ring(.016,.233,.19)],0x076079)
-  contour([ring(.115,.19,.154),ring(.129,.22,.174),ring(.16,.224,.177),
-    ring(.385,.235,.179),ring(.483,.228,.161),ring(.56,.211,.151),
-    ring(.598,.16,.122),ring(.61,.113,.096)],orange)
-  contour([ring(.119,.206,.164),ring(.132,.223,.177)],0xcd4612)
-  for(const y of [.205,.278]){
-    contour([ring(y,.233,.183),ring(y+.038,.234,.184)],0x1b2537)
-    for(const s of [-1,1]){
-      oval(s*.147,y+.02,.144,.039,.026,.014,0x344055,12)
-      oval(s*.147,y+.02,.155,.018,.012,.006,0xa5ad9e,10)
-    }
-  }
+  contour([ring(.102,.199,.149),ring(.112,.219,.163),ring(.124,.226,.174)],0x132d40)
   for(const s of [-1,1]){
-    sweep([s*.143,.305,.15],[s*.146,.534,.112],[[0,.013],[.47,.018],[1,.015]],0x303443,12)
-    sweep([s*.146,.531,.114],[s*.14,.567,-.092],[[0,.017],[.29,.061],[.62,.061],[1,.036]],0xff831d,14)
-    limb([s*.143,.421,.15],[s*.144,.477,.139],.019,.02,0xffe6a8)
-    limb([s*.012,.328,-.181],[s*.012,.486,-.166],.012,.011,0x442f30)
-    limb([s*.012,.486,-.166],[s*.012,.59,-.133],.012,.011,0x442f30)
-    for(let i=0;i<2;i++)limb([s*.075,.431+i*.03,.17],[0,.404+i*.03,.182],.009,.009,0xffefc6)
+    sweep([s*.143,.548,.105],[s*.14,.567,-.092],
+      [[0,.026],[.28,.062],[.64,.062],[1,.028]],orange,16)
+    sweep([s*.144,.56,.091],[s*.14,.568,-.092],
+      [[0,.024],[.27,.049],[.62,.052],[1,.022]],0x162f3d,14)
+    // Raised reflective patches lie over the shoulder seams.
+    sweep([s*.14,.604,.04],[s*.14,.614,-.036],[[0,.03,.009],[1,.03,.009]],0xffedc4,12)
   }
-  contour([ring(.6,.139,.108),ring(.625,.123,.107),ring(.644,.093,.092)],0x045067)
+  contour([ring(.596,.139,.108),ring(.625,.123,.107),ring(.644,.093,.092),ring(.644,.071,.071)],0x04354c)
+  contour([ring(.619,.124,.108),ring(.628,.122,.106)],0x46d5c6)
   limb([0,.585,0],[0,.767,-.033],.091,.077,skin)
-  const trunk=collect()
+  const trunk=collect(print)
 
-  // Head local to the base of the skull, facing the bow (-Z).
-  const hair=0x402523,frame=0x182338
-  contour([[0,-.013,-.086,.053,.064],[0,.015,-.07,.088,.103],
-    [0,.063,-.045,.111,.127],[0,.115,-.026,.123,.137],
-    [0,.196,-.016,.12,.128],[0,.246,-.01,.085,.092]],skin)
-  contour([[0,-.019,-.094,.04,.055],[0,-.002,-.081,.081,.099],
-    [0,.033,-.059,.101,.125],[0,.057,-.052,.106,.12]],0x653727)
-  oval(0,.039,-.18,.042,.007,.006,0xb56245)
-  oval(0,.084,-.169,.024,.029,.026,skin)
-  oval(0,.191,.004,.137,.133,.151,hair,26)
-  contour([[0,.05,.069,.086,.038],[0,.087,.043,.115,.086],
-    [0,.151,.02,.134,.119],[0,.211,.01,.133,.136]],hair)
+  return {stance,trunk,head:driverHead()}
+}
+
+// Separate projections meet just behind the temples. The scanline widths
+// keep the colour inside the painted hairline rather than sampling sky.
+function driverHead(){
+  // Height, radius, front and rear depth, source row and half-widths in pixels.
+  const profile=[
+    [.353,.003,-.041,-.039,48,2,2],[.348,.051,-.099,.021,54,104,96],
+    [.329,.104,-.158,.085,81,170,157],[.301,.14,-.178,.123,125,236,231],
+    [.27,.157,-.184,.149,177,261,261],[.244,.162,-.16,.16,220,286,286],
+    [.221,.155,-.15,.163,275,313,306],[.193,.148,-.154,.154,326,302,291],
+    [.173,.143,-.164,.151,357,286,276],[.149,.141,-.169,.144,401,277,265],
+    [.124,.137,-.169,.134,454,260,239],[.101,.132,-.166,.124,497,245,222],
+    [.081,.13,-.166,.111,541,238,216],[.061,.124,-.171,.094,582,232,210],
+    [.038,.119,-.171,.079,638,226,196],[.01,.108,-.16,.048,703,211,182],
+    [-.011,.086,-.158,.005,767,176,154],[-.027,.058,-.142,-.039,825,115,98],
+    [-.035,.001,-.102,-.1,856,1,1]
+  ]
+  const print:number[]=[]
+  for(const front of [false,true]){
+    panel(32,profile.length-1,(u,v)=>{
+      const [y,r,bow,back,row,faceWidth,hairWidth]=profile[Math.round(v*(profile.length-1))]
+      const a=(front?0:PI)-PI*u
+      const x=r*cos(a),side=sin(a)
+      const nose=front?.04*Math.exp(-((x/.032)**2+((y-.081)/.033)**2)):0
+      const hair=Math.min(1,Math.max(0,(y-.195)*14))*sin(v*PI*2)
+      const tuft=hair*(.009*sin(a*7+v*9)+.005*cos(a*13-v*6))
+      const lens=front?.012*Math.exp(-(((Math.abs(x)-.067)/.052)**4+((y-.133)/.035)**4)):0
+      print.push(((front?1331:447)-(front?faceWidth:hairWidth)*cos(PI*u))/1774,1-row/887)
+      return [x+cos(a)*tuft,y+tuft*.65,(bow+back)/2+side*((back-bow)/2+tuft)-nose-lens,0xffffff]
+    })
+  }
   for(const s of [-1,1]){
-    oval(s*.122,.102,.008,.024,.041,.028,skin)
-    oval(s*.132,.104,.01,.016,.026,.017,0xb75f40)
-    limb([s*.108,.051,-.04],[s*.124,.179,-.019],.013,.018,hair)
-    limb([s*.126,.134,.02],[s*.115,.13,-.147],.009,.011,frame)
-    oval(s*.062,.126,-.15,.064,.043,.024,frame,20)
-    oval(s*.062,.126,-.161,.057,.036,.019,0x20485c,18)
-    limb([s*.029,.143,-.178],[s*.078,.151,-.174],.004,.003,0x8bcbd9)
+    oval(s*.133,.088,-.005,.023,.043,.028,0xf79b63,14)
+    oval(s*.147,.09,-.01,.012,.026,.018,0xc45c37,12)
+    oval(s*.154,.082,-.019,.008,.014,.009,0xe68c56,10)
+    sweep([s*.14,.143,.012],[s*.121,.153,-.119],[[0,.005],[.26,.009],[1,.012]],0x172334,10)
+    oval(s*.136,.146,-.065,.006,.004,.014,0xe5b25b,8)
   }
-  limb([-.02,.13,-.17],[.02,.13,-.17],.009,.009,frame)
-  // Layer tapered, swept locks along the hairline and over the crown.
-  contour([[0,.176,-.04,.132,.122],[0,.214,-.047,.149,.153],
-    [-.021,.269,-.063,.148,.146],[-.008,.315,-.04,.121,.134],
-    [.031,.341,-.024,.059,.068],[.053,.346,-.02,.001,.004]],0x512b20)
-  for(let i=0;i<6;i++){
-    const x=-.115+i*.041
-    const y=.254+.056*sin((i+.3)*.51)
-    sweep([x-.02,y-.042,-.16],[x+.059,y+.025,.053],
-      [[0,.008],[.15,.033],[.37,.047],[.66,.038],[1,.002]],
-      i%2?0x60321f:0x492518,14)
+  return collect(print)
+}
+
+// Horizontal centres in the two rows of the portrait sheet, independent
+// of the draw order and of the station staff's custom clothing.
+const portraits:Record<Rider['style'],[number,number]>={
+  straw:[203,0],cap:[601,0],puff:[991,0],bucket:[1387,0],braid:[1786,0],
+  quiff:[203,397],visor:[597,397],curls:[991,397],crop:[1387,397],bun:[1786,397]
+}
+function portrait({style,hair,skin}:Rider){
+  const [centre,top]=portraits[style]
+  const shades=style==='straw'||style==='cap'||style==='visor'||style==='curls'
+  const bearded=style==='cap'||style==='bucket'||style==='curls'
+  // Front and rear halves share the same perimeter at the ears. Pin eyes,
+  // nose and mouth to their rows to keep the features aligned in profile.
+  const rows=[
+    [.145,.001,.005,.01,21,1],[.118,.086,0,.088,47,83],
+    [.081,.111,0,.117,88,111],[.044,.12,0,.13,133,117],
+    [.021,.121,0,.133,161,119],[.001,.12,0,.134,188,115],
+    [-.023,.116,-.005,.129,220,110],[-.039,.113,-.009,.124,238,108],
+    [-.052,.111,-.012,.12,255,107],[-.07,.103,-.022,.114,278,103],
+    [-.085,.095,-.031,.103,301,96],[-.104,.081,-.04,.091,328,80],
+    [-.121,.059,-.054,.068,354,55],[-.134,.028,-.071,.041,371,30],
+    [-.139,.001,-.077,.002,376,1]
+  ]
+  const uv:number[]=[]
+  panel(24,rows.length-1,(u,v)=>{
+    const [y,r,z,d,line,width]=rows[Math.round(v*(rows.length-1))]
+    const x=r*cos(PI*u)
+    const nose=.028*Math.exp(-((x/.023)**2+((y+.039)/.023)**2))
+    const lens=shades?.012*Math.exp(-(((Math.abs(x)-.055)/.046)**4+(y/.028)**4)):0
+    uv.push((centre-width*cos(PI*u))/1983,1-(top+line)/793)
+    return [x,y,z-d*sin(PI*u)-nose-lens,0xffffff]
+  })
+  panel(12,rows.length-1,(u,v)=>{
+    const [y,r,z,d]=rows[Math.round(v*(rows.length-1))]
+    return [-r*cos(PI*u),y,z+d*sin(PI*u),y>-.03?hair:skin]
+  })
+  for(const s of [-1,1]){
+    oval(s*.118,-.018,0,.021,.036,.02,skin,10)
+    if(shades)sweep([s*.12,.008,.01],[s*.104,.018,-.095],[[0,.005],[1,.009]],0x15344a,8)
+    if(!bearded && style!=='quiff' && style!=='crop')
+      oval(s*.124,-.051,0,.009,.014,.009,0xffcb49,8)
+    if(bearded)limb([s*.108,.008,0],[s*.081,-.096,-.045],.014,.016,style==='bucket'?0xdfd5bd:hair)
   }
-  for(let i=-4;i<=4;i++){
-    const x=i*.025,z=.134-.004*i*i
-    sweep([x,.101,z-.032],[x+.017,.268,z-.041],
-      [[0,.002],[.32,.031],[.66,.042],[1,.015]],i%2?0x512c20:0x43231a,12)
-  }
-  return {stance,trunk,head:collect()}
+  return uv
 }
 
 // Local origins are the seat, neck and proximal joint of each limb.
 export function passengerParts(rider:Rider){
   const {style,skin,hair,shorts:denim,shirt,vest}=rider
   const navy=0x172b47
-  contour([[0,-.12,0,.108,.085],[0,-.093,0,.18,.124],[0,-.032,0,.207,.158],
-    [0,.054,0,.193,.149],[0,.087,0,.166,.133]],denim)
-  for(const s of [-1,1]){
-    oval(s*.094,.005,.123,.068,.053,.019,denim,18)
-    limb([s*.042,.03,.143],[s*.14,.028,.137],.005,.005,0xa0bdd1)
-  }
+  contour([[0,-.12,0,0,0],[0,-.115,0,.111,.086],[0,-.092,0,.176,.124],
+    [0,-.051,0,.193,.137],[0,-.015,0,.209,.15],
+    [0,.037,0,.193,.145],[0,.076,0,.159,.124]],denim)
   const hips=collect()
+  // Match the horizontal padding and belt recesses to the passenger print.
+  const jacket=[
+    [.118,.161,.129],[.133,.182,.153],[.148,.184,.155],
+    [.155,.179,.149],[.179,.179,.149],[.19,.184,.156],
+    [.215,.181,.148],[.247,.182,.149],[.258,.189,.158],
+    [.299,.196,.163],[.309,.192,.157],[.322,.198,.164],
+    [.37,.201,.16],[.384,.192,.15],[.397,.197,.153],
+    [.438,.184,.14],[.456,.172,.12],[.476,.151,.108],[.493,.104,.091]
+  ]
+  const print:number[]=[]
+  panel(24,jacket.length-1,(u,v)=>{
+    const [y,w,d]=jacket[Math.round((1-v)*(jacket.length-1))]
+    const a=PI-2*PI*u
+    const inset=Math.max(0,1-Math.abs(y-.421)/.099)*cos(a)**6
+    print.push(u,(y-.118)/.375)
+    return [(w-.04*inset)*cos(a),y,d*sin(a)-.009*v,vest]
+  })
   contour([[0,.036,0,.19,.157],[0,.065,0,.198,.158],[0,.092,0,.178,.141],
-    [0,.16,0,.149,.124],[0,.431,0,.177,.122],[0,.5,0,.079,.077]],shirt)
-  contour([[0,.129,0,.157,.128],[0,.148,0,.178,.147],[0,.26,0,.178,.147],
-    [0,.355,-.013,.191,.157],[0,.438,0,.18,.122],[0,.492,0,.125,.095],
-    [0,.497,0,.07,.07]],vest)
-  for(const y of [.178,.24]){
-    contour([[0,y,0,.182,.151],[0,y+.031,0,.183,.152]],navy)
-    oval(0,y+.015,-.151,.032,.024,.01,0x39435b)
-  }
+    [0,.16,0,.149,.124],[0,.431,0,.165,.117],[0,.472,0,.148,.096],
+    [0,.5,0,.079,.077],[0,.502,0,0,0]],shirt)
+  contour([[0,.112,0,.159,.129],[0,.124,0,.172,.147]],navy)
   for(const s of [-1,1]){
-    limb([s*.112,.274,.116],[s*.101,.446,.09],.014,.016,0x67c6ef)
-    oval(s*.113,.286,.117,.026,.014,.009,0xffd675)
-    limb([s*.11,.45,.083],[s*.105,.457,-.086],.047,.048,vest)
+    sweep([s*.102,.436,.091],[s*.101,.453,-.09],
+      [[0,.026],[.28,.05],[.64,.049],[1,.028]],vest)
+    sweep([s*.102,.474,.068],[s*.101,.494,-.054],[[0,.013],[.5,.018],[1,.014]],navy)
   }
+  contour([[0,.479,0,.111,.095],[0,.495,0,.104,.091],[0,.512,0,.071,.071],
+    [0,.512,0,.053,.05]],navy)
   limb([0,.447,0],[0,.61,-.024],.066,.064,skin)
-  const trunk=collect()
-  contour([[0,-.129,-.061,.026,.036],[0,-.112,-.043,.065,.078],
-    [0,-.051,-.012,.108,.119],[0,.027,0,.119,.13],[0,.105,0,.106,.112],
-    [0,.15,0,.01,.01]],skin)
-  const shades=style==='straw'||style==='cap'||style==='visor'||style==='curls'
-  const angular=style==='cap'||style==='curls'
-  oval(0,-.041,-.131,angular?.022:.016,.026,.017,skin)
-  for(const s of [-1,1]){
-    if(shades){
-      const tint=style==='visor'?0x782944:angular?0x123a48:navy
-      oval(s*.049,.003,-.124,.045,angular?.026:.033,.014,tint,20)
-      limb([s*.089,.014,-.125],[s*.118,.012,.014],.007,.006,tint)
-      limb([s*.044,.021,-.134],[s*.065,.012,-.136],.003,.002,0xaccfe2)
-    }else{
-      oval(s*.046,.001,-.119,.022,.012,.009,0xffebdb)
-      oval(s*.044,.001,-.127,.011,.013,.005,0x2a181a)
-      oval(s*.044-.003,.005,-.132,.003,.003,.002,0xffffff)
-      limb([s*.023,.025,-.13],[s*.069,.028,-.106],.006,.004,hair)
-    }
-    if(!angular && style!=='bucket' && style!=='quiff')
-      oval(s*.114,-.047,.001,.012,.019,.012,0xffc950)
-    limb([0,-.075,-.127],[s*.031,-.066,-.124],.005,.004,0x852f28)
-  }
-  if(shades)limb([-.02,.012,-.13],[.02,.012,-.13],.006,.006,navy)
+  const trunk=collect(print)
+  const face=portrait(rider)
   if(style==='straw'){
-    oval(0,.026,.056,.136,.147,.124,0x50251d,24)
+    oval(0,.026,.056,.136,.147,.124,hair,16)
     for(let j=-6;j<=6;j++){
       const lock:Section[]=[]
       for(let i=0;i<=12;i++){
@@ -232,11 +306,10 @@ export function passengerParts(rider:Rider){
     contour([[0,.096,0,.159,.154],[0,.134,0,.151,.146]],0x302640,.19)
   }else{
     // Short hair follows the skull below the crown, leaving the face clear.
-    oval(0,.029,.054,.126,.127,.106,hair,20)
-    oval(0,.102,0,.129,.072,.135,hair,20)
+    oval(0,.029,.054,.126,.127,.106,hair,16)
+    oval(0,.107,0,.129,.068,.134,hair,16)
     for(const s of [-1,1]){
       oval(s*.113,.046,.006,.02,.062,.066,hair)
-      oval(s*.114,-.009,0,.019,.032,.018,skin)
     }
     if(style==='cap'||style==='bucket'){
       const cap=style==='cap'
@@ -246,8 +319,8 @@ export function passengerParts(rider:Rider){
         oval(0,.091,-.131,.135,.015,.106,fabric,24)
         oval(0,.202,0,.022,.015,.022,0xed4935)
       }else{
-        contour([[0,.032,0,.217,.207],[0,.049,0,.215,.205],
-          [0,.101,0,.142,.144]],fabric,-.08)
+        contour([[0,.057,0,.136,.142],[0,.065,0,.217,.207],[0,.077,0,.215,.205],
+          [0,.101,0,.142,.144]],fabric,-.06)
         contour([[0,.093,0,.149,.153],[0,.123,0,.146,.148]],vest)
       }
       contour([[0,.064,0,.14,.149],[0,.11,0,.143,.146],
@@ -258,15 +331,7 @@ export function passengerParts(rider:Rider){
         oval(0,.084,.144,.069,.016,.009,shirt)
       }
     }
-    if(style==='cap'||style==='bucket'||style==='curls'){
-      const beard=style==='bucket'?0xe9e5d7:hair
-      contour([[0,-.153,-.065,.017,.024],[0,-.132,-.064,.065,.069],
-        [0,-.089,-.041,.097,.097],[0,-.062,-.026,.108,.088]],beard)
-      for(const s of [-1,1]){
-        limb([s*.109,.015,0],[s*.078,-.093,-.072],.015,.026,beard)
-        limb([0,-.062,-.135],[s*.049,-.08,-.126],.012,.013,beard)
-      }
-    }
+
     if(style==='puff'||style==='curls'){
       const high=style==='puff'
       const y=high?.161:.101,z=high?.078:.015
@@ -285,7 +350,7 @@ export function passengerParts(rider:Rider){
       for(let i=-3;i<=3;i++){
         const x=i*.032
         sweep([x,.082,-.093],[x+.038,.167-.004*i*i,.066],
-          [[0,.019],[.24,.045],[.55,.058],[.92,.036],[1,.002]],i%2?hair:0x6a402b)
+          [[-.04,0],[0,.019],[.24,.045],[.55,.058],[.92,.036],[1,0]],i%2?hair:0x6a402b)
       }
     }
     if(style==='visor'){
@@ -308,29 +373,49 @@ export function passengerParts(rider:Rider){
       }
     }
   }
-  const head=collect()
+  const head=collect(face)
   // Long bones point along -Y. Cuffs overlap the underlying skin.
   const bone=(length:number,rows:number[][],color:number=skin)=>sweep([0,0,0],[0,-length,0],rows,color,18)
-  bone(.36,[[.28,.092],[.56,.096],[.89,.072],[1,.071]])
-  bone(.36,[[-.24,.036],[-.12,.096],[.13,.11],[.49,.104],[.53,.1]],denim)
-  bone(.36,[[.47,.107],[.54,.106]],shirt)
-  oval(0,-.36,0,.072,.077,.075,skin,18)
+  bone(.36,[[.33,.092],[.54,.093],[.67,.085],[.83,.07],[.93,.068],[1,.07],
+    [1.08,.065],[1.14,.051],[1.18,.032],[1.2,0]])
+  shortsLeg([[0,-.214,0,.081,.081],[0,-.219,0,.104,.108],
+    [0,-.213,0,.106,.11],[0,-.205,0,.104,.109],[0,-.189,0,.102,.107],
+    [0,-.16,0,.105,.112],[0,-.124,0,.103,.113],[0,-.052,0,.112,.119],
+    [0,-.012,0,.105,.111],[0,.03,0,.088,.093],[0,.069,0,0,0]],denim,shirt)
   const thigh=collect()
-  bone(.35,[[0,.064],[.17,.071],[.34,.073],[.69,.048],[.93,.035],[1,.038]])
+  bone(.35,[[-.09,0],[0,.057],[.12,.06],[.24,.067],
+    [.36,.07],[.48,.065],[.62,.052],[.8,.038],[.93,.032],[1,.035],[1.03,0]])
   const shin=collect()
-  contour([[0,-.059,-.041,.039,.096],[0,-.044,-.054,.054,.112],
-    [0,-.012,-.028,.047,.08],[0,.024,0,.035,.041]],skin)
+  // The foot rotates independently when dangling over a pier. Close both
+  // ends and round the heel so the ankle stays covered through the pivot.
+  contour([[0,-.059,-.043,0,0],[0,-.059,-.043,.038,.095],
+    [0,-.047,-.045,.053,.103],[0,-.029,-.042,.051,.097],
+    [0,-.009,-.017,.043,.066],[0,.019,0,.038,.041],[0,.036,0,0,0]],skin)
+  for(let i=0;i<5;i++)oval((i-2)*.018,-.042,-.144+i*.004,.012-i*.0007,.015,.029-i*.002,skin,8)
   const foot=collect()
-  bone(.292,[[.14,.058],[.46,.057],[.89,.041],[1,.041]])
-  bone(.292,[[-.21,.008],[-.13,.056],[.06,.074],[.34,.067],[.4,.065]],shirt)
-  oval(0,-.292,0,.043,.045,.044,skin)
+  bone(.292,[[.24,.057],[.44,.059],[.57,.057],[.74,.048],[.88,.041],
+    [1,.042],[1.09,.035],[1.15,0]])
+  bone(.292,[[-.22,0],[-.17,.044],[-.09,.064],[.06,.074],[.25,.071],
+    [.33,.067],[.4,.07],[.43,.068],[.43,.053]],shirt)
+  bone(.292,[[.4,.071],[.43,.07]],navy)
+  bone(.292,[[.38,.071],[.4,.071]],vest)
   const upper=collect()
-  bone(.27,[[0,.04],[.23,.049],[.67,.035],[1,.025]])
-  bone(.27,[[.81,.033],[.87,.032]],0xf8bd4c)
+  bone(.27,[[-.09,0],[0,.036],[.09,.039],[.21,.048],[.34,.046],
+    [.54,.038],[.76,.031],[.91,.026],[1.04,.025]])
+  bone(.27,[[.79,.033],[.88,.031]],navy)
+  bone(.27,[[.81,.034],[.85,.033]],0xf8bd4c)
   const lower=collect()
-  oval(0,0,0,.044,.026,.044,skin)
-  for(let i=-1.5;i<2;i++)limb([.014,0,i*.018],[.098-.009*i*i,-.023,i*.022],.012,.009,skin)
-  limb([.005,0,-.019],[.046,-.016,-.063],.015,.01,skin)
+  // Palm lies flat on the dock. Knuckles taper to individually curled tips.
+  sweep([-.024,0,0],[.067,-.006,0],[[0,0],[.16,.022,.027],[.48,.024,.038],
+    [.74,.021,.039],[.94,.014,.033],[1,0]],skin,12)
+  for(let i=0;i<4;i++){
+    const z=(i-1.5)*.018
+    const end=[.114,.122,.113,.097][i]
+    sweep([.038,-.007,z],[end,-.022,z*1.16],[[0,.009],[.22,.011],[.56,.009],
+      [.63,.0095],[.92,.008],[1,0]],skin,8)
+  }
+  limb([0,0,-.021],[.036,-.007,-.048],.015,.013,skin)
+  limb([.033,-.006,-.047],[.068,-.021,-.054],.013,.009,skin)
   return {hips,trunk,head,thigh,shin,foot,upper,lower,hand:collect()}
 }
 
@@ -338,25 +423,50 @@ export function passengerParts(rider:Rider){
 export function limbParts(){
   const skin=0xf59a60,teal=0x058da0
   const root:V=[0,0,0],end:V=[0,-.34,0]
-  sweep(root,end,[[0,.079],[.45,.085],[.6,.083],[.82,.065],[1,.055]],skin,24)
-  sweep(root,[0,-.19,0],[[-.48,.01],[-.37,.063],[-.19,.087],[.15,.104],
-    [.53,.102],[.84,.093],[.91,.097],[1,.098],[1.025,.08]],teal,24)
-  sweep([0,-.17,0],[0,-.19,0],[[0,.097],[.3,.102],[1,.1]],0x06657a,24)
+  // Rounded deltoid and a fitted short sleeve. The elbow is enclosed by
+  // the next segment through the full bend, without a separate ball joint.
+  sweep(root,end,[[.3,.076],[.49,.082],[.62,.079],[.8,.064],[.96,.055],
+    [1,.056],[1.08,.049],[1.14,.031],[1.16,0]],skin,18)
+  sweep(root,end,[[-.28,0],[-.25,.049],[-.17,.085],[.01,.106],
+    [.19,.105],[.32,.094],[.4,.098],[.47,.09],[.54,.092],[.56,.075]],teal,20)
+  sweep(root,end,[[.483,.093],[.55,.093],[.566,.085]],0x043954,20)
+  sweep(root,end,[[.467,.092],[.483,.094]],0x79f2db,20)
   const upper=collect()
-  sweep(root,end,[[0,.058],[.15,.071],[.31,.073],[.6,.059],[.85,.044],[1,.042]],skin,22)
-  oval(0,0,0,.061,.061,.061,skin,20)
+  sweep(root,end,[[-.11,0],[-.045,.044],[.02,.052],[.14,.063],[.24,.068],[.36,.065],
+    [.6,.053],[.87,.04],[.95,.037],[1.018,.035],[1.06,0]],skin,18)
+  // Narrow wrap at the wrist with a contrasting woven stripe.
+  sweep(root,end,[[.808,.043],[.82,.047],[.926,.045],[.931,.04]],0x11384b,16)
+  sweep(root,end,[[.838,.0475],[.875,.047]],0xf8ae24,16)
   const lower=collect()
-  oval(.018,0,.014,.046,.061,.047,skin,18)
+  oval(.021,0,.015,.04,.055,.041,skin,16)
+  // Sweep one continuous tube per finger around the shaft. Its inner
+  // edge touches the handle and the knuckles stay on the outside.
   for(let j=0;j<4;j++){
-    const y=.035-j*.023
-    limb([.044,y,.008],[.022,y,-.031],.016,.014,skin)
-    limb([.022,y,-.031],[-.016,y,-.026],.014,.012,skin)
+    const y=.036-j*.024
+    panel(10,12,(u,t)=>{
+      const arc=.38-(3.05-.085*j)*t
+      const angle=2*PI*u
+      const r=(.014-.0006*j)*(1-.13*t)*Math.min(1,12*t,10*(1-t))
+      const radius=.041-.009*t-.001*j-r*cos(angle)
+      return [radius*cos(arc),y+.004*t*t-r*sin(angle),radius*sin(arc),skin]
+    })
   }
-  limb([.038,.017,.031],[-.019,.046,.011],.022,.015,skin)
+  limb([.039,.016,.027],[-.023,.046,.023],.021,.016,skin)
+  limb([-.009,.045,.03],[-.033,.031,-.007],.016,.013,skin)
   const hand=collect()
-  sweep(root,[0,-paddleLength,0],[[0,.018],[.68,.018],[.748,.05,.016],[.812,.091,.014],
-    [.925,.106,.012],[.94,.098,.011],[.965,.083,.01],[.99,.049,.008],[1,.003,.003]],0x182c42,24,.42)
-  limb([-.085,0,0],[.085,0,0],.023,.023,0x20345a)
-  for(const y of [.12,.56,1.31,1.34])sweep([0,-y,0],[0,-y-.016,0],[[0,.02],[1,.02]],0xf8a032,14)
+  const carbon=0x172b42
+  sweep(root,[0,-paddleLength,0],[[0,.018],[.3,.017],[.68,.016],[.715,.017]],carbon,20)
+  sweep([-.086,0,0],[.086,0,0],[[0,0],[.04,.022,.021],[.2,.027,.028],
+    [.5,.024,.033],[.8,.027,.028],[.96,.022,.021],[1,0]],carbon,16)
+  for(const y of [.088,.51,.55,1.31,1.337])
+    sweep([0,-y,0],[0,-y-.014,0],[[0,.0185],[1,.0185]],0xffb534,16)
+  // Curved power face and a thicker central spine taper to the contact point.
+  const widths=[.016,.03,.046,.064,.08,.092,.1,.104,.104,.101,.091,.065,.003]
+  panel(28,widths.length-1,(u,t)=>{
+    const a=2*PI*u,w=widths[Math.round(t*(widths.length-1))]
+    const x=w*cos(a),spine=(1-t)*Math.pow(sin(a),8)
+    const z=-(.006+.012*spine)*sin(a)+.012*t*(1-t)*4*cos(2*a)
+    return [x*cos(.42)+z*sin(.42),-paddleLength*(.7+.3*t),z*cos(.42)-x*sin(.42),carbon]
+  })
   return {upper,lower,hand,paddle:collect()}
 }
